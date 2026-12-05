@@ -19,8 +19,15 @@ import {
   planVisualCapture,
   plannedCaptures,
   type VisualCapture,
+  type VisualPlan,
   type VisualState,
 } from './parameters';
+
+/** What a capture needs from the story's plan besides its mode and state. */
+type CaptureOptions = Pick<
+  Extract<VisualPlan, { kind: 'capture' }>,
+  'target' | 'threshold' | 'ignore'
+>;
 
 /** The part of the composed story (addon-vitest puts it on the test context) this hook uses. */
 interface ComposedStory {
@@ -244,10 +251,52 @@ async function applyState(state: VisualState, target: string | undefined): Promi
   }
 }
 
+// What an ignored element is painted with: a flat colour no Pharos token
+// uses, so a masked area is easy to tell apart in a capture.
+const IGNORE_COLOR = '#ff00ff';
+
+/**
+ * Paints a flat box over every element of the story's `ignore` selectors, so
+ * what they show is the same in every capture; their size and position still
+ * count. Drawn on the page rather than through the screenshot's `mask`
+ * option, which left the elements unmasked in this setup (an element inside
+ * the test iframe). A selector that matches nothing fails the story: it is a
+ * typo, or the element is gone and the selector should go too.
+ */
+function paintOverIgnored(selectors: readonly string[]): HTMLElement[] {
+  const elements = selectors.flatMap(function elementsOf(selector) {
+    const found = Array.from(document.body.querySelectorAll(selector));
+    if (found.length === 0) {
+      throw new Error(`parameters.visual.ignore "${selector}" matched no element of the story.`);
+    }
+    return found;
+  });
+  return elements.map(function paintOver(element) {
+    const box = element.getBoundingClientRect();
+    const cover = document.createElement('div');
+    cover.setAttribute(FRAME_ATTRIBUTE, '');
+    Object.assign(cover.style, {
+      position: 'absolute',
+      left: `${box.left + window.scrollX}px`,
+      top: `${box.top + window.scrollY}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      background: IGNORE_COLOR,
+      zIndex: '2147483647',
+      pointerEvents: 'none',
+      margin: '0',
+      padding: '0',
+      border: '0',
+    });
+    document.body.appendChild(cover);
+    return cover;
+  });
+}
+
 async function captureOne(
   story: ComposedStory,
   capture: VisualCapture,
-  target: string | undefined,
+  options: CaptureOptions,
 ): Promise<void> {
   await page.viewport(capture.settings.width, BASE_SCREEN.height);
   await resetPointer();
@@ -261,13 +310,21 @@ async function captureOne(
   try {
     await story.run({ canvasElement: canvas });
     await settleAssets();
-    if (capture.state !== undefined) await applyState(capture.state, target);
+    if (capture.state !== undefined) await applyState(capture.state, options.target);
     leftovers.push(freezeMotion());
     const frame = placeFrame(canvas);
-    leftovers.push(frame);
+    leftovers.push(frame, ...paintOverIgnored(options.ignore));
     // Through a locator, not the element: Vitest compares a locator's
     // screenshot once, while an element is retried until the hook times out.
-    await expect.element(page.elementLocator(frame)).toMatchScreenshot(capture.reference);
+    // Merged over the project's comparison settings (vitest.config.ts).
+    await expect
+      .element(page.elementLocator(frame))
+      .toMatchScreenshot(
+        capture.reference,
+        options.threshold === undefined
+          ? undefined
+          : { comparatorName: 'pixelmatch', comparatorOptions: { threshold: options.threshold } },
+      );
   } finally {
     for (const leftover of leftovers) leftover.remove();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -292,7 +349,7 @@ afterEach(async function captureStory(context: TestContext & { story?: ComposedS
   if (!story) return;
   const plan = planVisualCapture(story.id, story.parameters.visual);
   const captures = plannedCaptures(story.id, plan);
-  const target = plan.kind === 'capture' ? plan.target : undefined;
+  const options: CaptureOptions = plan.kind === 'capture' ? plan : { ignore: [] };
   // Before anything can fail: the reporter needs every story's references,
   // also those of a story whose test failed, to tell orphans from the rest.
   await recordArtifact(task, {
@@ -304,7 +361,7 @@ afterEach(async function captureStory(context: TestContext & { story?: ComposedS
   // the artifacts carry — every difference at once, not one per push.
   const failures: string[] = [];
   for (const capture of captures) {
-    const [outcome] = await Promise.allSettled([captureOne(story, capture, target)]);
+    const [outcome] = await Promise.allSettled([captureOne(story, capture, options)]);
     if (outcome.status === 'fulfilled') continue;
     const message = failureMessage(outcome.reason);
     const what =

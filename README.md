@@ -86,6 +86,10 @@ A story says how it is captured with its `visual` parameter:
 - `{ states: ['hover', 'focus'] }` also captures it hovered and with keyboard
   focus, in every mode — on the first element the keyboard reaches, or on the
   one `target: '<css selector>'` names;
+- `{ threshold: 0.05 }` compares that story with its own colour tolerance
+  instead of the global 0.01, and `{ ignore: ['<css selector>'] }` paints the
+  matching elements over in every capture so their content is not compared
+  (regenerate the reference after adding it);
 - `{ disable: true }` does not capture it.
 
 ## Contributing

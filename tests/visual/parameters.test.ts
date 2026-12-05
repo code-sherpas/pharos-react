@@ -9,6 +9,7 @@ describe('planVisualCapture', () => {
       kind: 'capture',
       modes: [['base', { width: 1200 }]],
       states: [],
+      ignore: [],
     });
   });
 
@@ -26,6 +27,7 @@ describe('planVisualCapture', () => {
         ['small-phone', { width: 320 }],
       ],
       states: [],
+      ignore: [],
     });
   });
 
@@ -35,7 +37,34 @@ describe('planVisualCapture', () => {
       modes: [['base', { width: 1200 }]],
       states: ['hover', 'focus'],
       target: 'input',
+      ignore: [],
     });
+  });
+
+  it('keeps a threshold of its own and the elements it leaves out of the comparison', () => {
+    expect(planVisualCapture(STORY, { threshold: 0.05, ignore: ['[data-clock]'] })).toEqual({
+      kind: 'capture',
+      modes: [['base', { width: 1200 }]],
+      states: [],
+      threshold: 0.05,
+      ignore: ['[data-clock]'],
+    });
+  });
+
+  it('refuses a threshold outside 0 to 1, or that is not a number', () => {
+    expect(() => planVisualCapture(STORY, { threshold: 1.5 })).toThrow('from 0 to 1');
+    expect(() => planVisualCapture(STORY, { threshold: -0.1 })).toThrow('from 0 to 1');
+    expect(() => planVisualCapture(STORY, { threshold: '0.1' })).toThrow('from 0 to 1');
+  });
+
+  it('refuses an ignore that is not a list of selectors', () => {
+    expect(() => planVisualCapture(STORY, { ignore: [] })).toThrow('at least one CSS selector');
+    expect(() => planVisualCapture(STORY, { ignore: '.clock' })).toThrow(
+      'at least one CSS selector',
+    );
+    expect(() => planVisualCapture(STORY, { ignore: ['.clock', ' '] })).toThrow(
+      'at least one CSS selector',
+    );
   });
 
   it('refuses a key it does not know, so a typo cannot pass silently', () => {

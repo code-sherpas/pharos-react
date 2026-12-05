@@ -335,7 +335,14 @@ screen) and compares it with
   element the story rendered that Tab reaches (`tabindex` ≥ 0, enabled,
   visible), or the one `target: '<css selector>'` names. Stories without
   `states` get no state captures: ask for them where the component has a
-  hover or focus style worth guarding. Unknown keys fail the story.
+  hover or focus style worth guarding. `threshold` (0–1) replaces the global
+  0.01 for that story only — raising it lets real changes through, so only
+  for a story that cannot be made stable otherwise. `ignore` lists CSS
+  selectors whose elements are painted over with flat magenta in every
+  capture: what they show may change, their size and position still count,
+  and each selector must match something. Adding or changing `ignore`
+  changes the reference: regenerate it. No story needs either today. Unknown
+  keys fail the story.
 - **Strict comparison.** `threshold: 0.01`, zero pixels allowed, anti-aliased
   pixels ignored: enough to catch a one-step token change (the closest Pharos
   ramp steps are 0.012 apart; Vitest's default 0.1 misses primary-600 →
