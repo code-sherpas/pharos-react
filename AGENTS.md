@@ -318,12 +318,13 @@ is captured full screen) and compares it with
 `tests/visual/references/<story id>__<mode>.png`.
 
 - **Only in the pinned container.** References are generated and compared only
-  in `mcr.microsoft.com/playwright:v<playwright version>-noble`, the version in
-  `pnpm-lock.yaml`. `pnpm test:visual` / `pnpm test:visual:update` run it
-  through Docker (`scripts/visual-tests.sh`); CI's `visual tests` job runs in
-  the same image. Bumping Playwright means updating `PLAYWRIGHT_VERSION` in the
-  script and the job's `container.image`, then the references — the script
-  refuses to run while they disagree.
+  in `mcr.microsoft.com/playwright:v<playwright version>-noble`, the version
+  `pnpm-lock.yaml` installs for the library. `pnpm test:visual` /
+  `pnpm test:visual:update` run it through Docker (`scripts/visual-tests.sh`);
+  CI reads the image from the lockfile (the script's `--print-image`) and
+  runs the `visual tests` job in it. A Playwright bump —
+  Dependabot's included — moves the image with it; then the references are
+  regenerated.
 - **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
   name to `{ width }` and replaces the default `base` mode (1200 × 900);
   `disable: true` skips the story. Unknown keys fail the story.
@@ -331,10 +332,16 @@ is captured full screen) and compares it with
   pixels ignored: enough to catch a one-step token change (the closest Pharos
   ramp steps are 0.012 apart; Vitest's default 0.1 misses primary-600 →
   primary-700).
-- **Accepting a change** is committing the new references with the change;
-  the pull request's diff shows them and merging accepts them. The merge
-  queue runs the check on main plus the change, so a stale reference is
-  rejected there.
+- **Accepting a change** is committing the new references with the change:
+  add the `update-visual-references` label to the pull request (the
+  `Update visual references` workflow regenerates them in the pinned
+  container, commits them with the code-sherpas-releases App so CI runs again,
+  and removes the label; only for branches of this repository and for people
+  with write access — a fork's pull request is never touched) or run
+  `pnpm test:visual:update` and commit. The pull request's diff shows the old
+  and new captures and merging it accepts them. The merge queue runs the check
+  on main plus the change, so a stale reference is rejected there: bring the
+  branch up to date and add the label again.
 - **No network in a story.** A story that loads an image from the internet
   renders differently whenever that service does: use local assets
   (`stories/assets/`).
@@ -418,7 +425,8 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 - `pnpm test:storybook` — story a11y (axe) in a real Chromium (needs Playwright).
 - `pnpm test:visual` — every story compared with its reference capture, in the
   pinned Playwright container (needs Docker). `pnpm test:visual:update`
-  rewrites the references after an intended change.
+  rewrites the references after an intended change; on a pull request, the
+  `update-visual-references` label does the same.
 - `pnpm test:e2e` — Playwright e2e over the consumer harness (run `pnpm build` first).
 - `pnpm dev:demo` — run the `examples/saas-demo` app locally (Vite dev).
 - `pnpm typecheck` — `tsc --noEmit`.
