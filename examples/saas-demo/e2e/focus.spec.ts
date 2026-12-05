@@ -4,7 +4,7 @@ import { signIn } from './helpers';
 // The focus-return contract: every Pharos overlay moves focus into itself on
 // open and returns it to the trigger on Escape (the Base UI focus-guard
 // pattern the preview.ts a11y config deliberately excludes from axe). A
-// regression here is invisible to unit/Storybook/Chromatic but breaks keyboard
+// regression here is invisible to unit/Storybook/visual tests but breaks keyboard
 // users — exactly what the harness is for.
 test.describe('Overlay focus return', () => {
   test.beforeEach(async ({ page }) => {

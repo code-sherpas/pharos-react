@@ -31,8 +31,11 @@ on:
 
 permissions: {}
 
+# One regeneration per pull request at a time; a new one replaces the one in
+# progress. The label's name is part of the group so that adding any other
+# label (which runs this workflow too, and does nothing) never cancels it.
 concurrency:
-  group: update-visual-references-${{ github.event.pull_request.number }}
+  group: update-visual-references-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 env:
