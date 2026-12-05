@@ -53,6 +53,9 @@
   max-height: var(--available-height);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A control that takes focus scrolls into view clear of the edge, focus
+   * ring included, rather than flush against it. */
+  scroll-padding-block: var(--pharos-spacing-4);
   padding: var(--pharos-spacing-4);
 
   background-color: var(--pharos-color-base-white);

@@ -101,16 +101,23 @@ export interface PopoverContentProps extends ComponentProps<typeof BasePopover.P
 }
 
 /**
- * When the popover fits on neither side of its axis — a low window, long
- * content — it stays on that axis and shrinks to the room left there,
- * scrolling its content (`max-height: var(--available-height)` in the CSS),
- * instead of jumping to the trigger's flank and covering what sits beside
- * it. Base UI's Popover falls back to the other axis by default
+ * When a popover opening above or below its trigger fits on neither — a low
+ * window, long content — it stays on that axis and shrinks to the room left
+ * there, scrolling its content (`max-height: var(--available-height)` in the
+ * CSS), instead of jumping to the trigger's flank and covering what sits
+ * beside it. Base UI's Popover falls back to the other axis by default
  * (`fallbackAxisSide: 'end'`, meant for popups that do not scroll); its Menu
  * and Select already stay on theirs (`'none'`), so DropdownMenu, Select and
- * Combobox behave the same way. With room on the chosen side nothing changes.
+ * Combobox behave the same way. A popover opening to the left or right keeps
+ * Base UI's default: in a narrow window it may still drop below the trigger
+ * rather than shrink to a sliver beside it. With room on the chosen side
+ * nothing changes.
  */
 const STAY_ON_THE_TRIGGERS_AXIS = { fallbackAxisSide: 'none' } as const;
+
+function collisionAvoidanceFor(side: PopoverContentProps['side']) {
+  return side === 'top' || side === 'bottom' ? STAY_ON_THE_TRIGGERS_AXIS : undefined;
+}
 
 export function PopoverContent({
   side = 'bottom',
@@ -129,7 +136,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
-        collisionAvoidance={STAY_ON_THE_TRIGGERS_AXIS}
+        collisionAvoidance={collisionAvoidanceFor(side)}
       >
         <BasePopover.Popup
           data-pharos-slot="popover-content"
