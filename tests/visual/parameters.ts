@@ -2,19 +2,26 @@
 // how the visual tests capture it. Read by tests/visual/capture-stories.ts.
 //
 //   parameters: { visual: { modes: { mobile: { width: 375 } } } }
+//   parameters: { visual: { states: ['hover', 'focus'] } }
 //   parameters: { visual: { disable: true } }
 //
-// The shape is meant to grow: a mode will also be able to ask for reduced
-// motion or right-to-left, and the parameter for hover / focus `states`, a
-// per-story `threshold` and elements to `ignore`. Until each lands, a key the
-// harness does not know fails the story, so a typo never silently captures
-// the wrong thing.
+// A key the harness does not know fails the story, so a typo never silently
+// captures the wrong thing.
 
 /** One variant a story is captured in. Every mode renders the story from scratch. */
 export interface VisualMode {
   /** Width of the screen, in CSS pixels. The height stays at the base screen's. */
   readonly width: number;
 }
+
+/**
+ * An interaction state captured on top of the story's own capture, in every
+ * mode: `hover` puts the pointer over the target, `focus` gives it keyboard
+ * focus (what `:focus-visible` matches).
+ */
+export type VisualState = 'hover' | 'focus';
+
+export const VISUAL_STATES: readonly VisualState[] = ['hover', 'focus'];
 
 export interface VisualParameters {
   /** `true` and the story has no reference capture at all. */
@@ -25,6 +32,17 @@ export interface VisualParameters {
    * to it, as Chromatic's `viewports` did.
    */
   readonly modes?: Readonly<Record<string, VisualMode>>;
+  /**
+   * Interaction states to capture as well, each its own reference in every
+   * mode, each rendered from scratch. A story that names none gets none.
+   */
+  readonly states?: readonly VisualState[];
+  /**
+   * CSS selector of the element the states are applied to. By default, the
+   * first element the story rendered that the keyboard can reach (document
+   * order, `tabindex` ≥ 0, enabled, visible). Only with `states`.
+   */
+  readonly target?: string;
 }
 
 /** The base screen every story is captured on unless a mode says otherwise. */
@@ -34,14 +52,28 @@ export const DEFAULT_MODES: Readonly<Record<string, VisualMode>> = {
   base: { width: BASE_SCREEN.width },
 };
 
-const KNOWN_PARAMETER_KEYS = new Set(['disable', 'modes']);
+const KNOWN_PARAMETER_KEYS = new Set(['disable', 'modes', 'states', 'target']);
 const KNOWN_MODE_KEYS = new Set(['width']);
 const MODE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** What a story asked for, once checked: either nothing, or the modes to capture. */
+/** What a story asked for, once checked: either nothing, or what to capture. */
 export type VisualPlan =
   | { readonly kind: 'disabled' }
-  | { readonly kind: 'capture'; readonly modes: ReadonlyArray<[string, VisualMode]> };
+  | {
+      readonly kind: 'capture';
+      readonly modes: ReadonlyArray<[string, VisualMode]>;
+      readonly states: readonly VisualState[];
+      readonly target?: string;
+    };
+
+/** One reference a story is compared with: a mode, and maybe a state in it. */
+export interface VisualCapture {
+  readonly reference: string;
+  readonly mode: string;
+  readonly settings: VisualMode;
+  /** `undefined` for the story as it renders, with no interaction. */
+  readonly state?: VisualState;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -78,7 +110,7 @@ function readMode(storyId: string, name: string, value: unknown): VisualMode {
  */
 export function planVisualCapture(storyId: string, parameter: unknown): VisualPlan {
   if (parameter === undefined) {
-    return { kind: 'capture', modes: Object.entries(DEFAULT_MODES) };
+    return { kind: 'capture', modes: Object.entries(DEFAULT_MODES), states: [] };
   }
   if (!isRecord(parameter)) {
     throw new Error(`${storyId}: parameters.visual must be an object.`);
@@ -93,24 +125,86 @@ export function planVisualCapture(storyId: string, parameter: unknown): VisualPl
   if (parameter.disable !== undefined && parameter.disable !== false) {
     throw new Error(`${storyId}: parameters.visual.disable must be a boolean.`);
   }
-  if (parameter.modes === undefined) {
-    return { kind: 'capture', modes: Object.entries(DEFAULT_MODES) };
-  }
-  if (!isRecord(parameter.modes) || Object.keys(parameter.modes).length === 0) {
+  const modes =
+    parameter.modes === undefined
+      ? Object.entries(DEFAULT_MODES)
+      : readModes(storyId, parameter.modes);
+  const states = readStates(storyId, parameter.states);
+  const target = readTarget(storyId, parameter.target, states);
+  return { kind: 'capture', modes, states, ...(target === undefined ? {} : { target }) };
+}
+
+function readModes(storyId: string, value: unknown): Array<[string, VisualMode]> {
+  if (!isRecord(value) || Object.keys(value).length === 0) {
     throw new Error(`${storyId}: parameters.visual.modes must name at least one mode.`);
   }
-  const modes = Object.entries(parameter.modes).map(function checkMode([name, value]) {
-    return [name, readMode(storyId, name, value)] as [string, VisualMode];
+  return Object.entries(value).map(function checkMode([name, mode]) {
+    return [name, readMode(storyId, name, mode)] as [string, VisualMode];
   });
-  return { kind: 'capture', modes };
+}
+
+function isVisualState(value: unknown): value is VisualState {
+  return VISUAL_STATES.includes(value as VisualState);
+}
+
+function readStates(storyId: string, value: unknown): VisualState[] {
+  if (value === undefined) return [];
+  const allowed = VISUAL_STATES.map((state) => `"${state}"`).join(', ');
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${storyId}: parameters.visual.states must list at least one of ${allowed}.`);
+  }
+  const unknown = value.filter((state) => !isVisualState(state));
+  if (unknown.length > 0) {
+    throw new Error(
+      `${storyId}: parameters.visual.states has unknown states: ${unknown.map(String).join(', ')} (allowed: ${allowed}).`,
+    );
+  }
+  if (new Set(value).size !== value.length) {
+    throw new Error(`${storyId}: parameters.visual.states names a state twice.`);
+  }
+  return value as VisualState[];
+}
+
+function readTarget(
+  storyId: string,
+  value: unknown,
+  states: readonly VisualState[],
+): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new Error(`${storyId}: parameters.visual.target must be a CSS selector.`);
+  }
+  if (states.length === 0) {
+    throw new Error(
+      `${storyId}: parameters.visual.target only applies to \`states\`, and none are listed.`,
+    );
+  }
+  return value;
+}
+
+/** Every reference a plan expects, in the order they are captured. */
+export function plannedCaptures(storyId: string, plan: VisualPlan): VisualCapture[] {
+  if (plan.kind === 'disabled') return [];
+  return plan.modes.flatMap(function capturesOfMode([mode, settings]) {
+    return [undefined, ...plan.states].map(function capture(state): VisualCapture {
+      return {
+        reference: referenceName(storyId, mode, state),
+        mode,
+        settings,
+        ...(state === undefined ? {} : { state }),
+      };
+    });
+  });
 }
 
 /**
- * The reference file name, without extension: story and mode, never browser or
- * system. Vitest keeps only word characters and single dashes in a name, so
- * the fields are joined with `__`, which no story id or mode name contains:
- * `components-button--primary` in mode `base` → `components-button__primary__base`.
+ * The reference file name, without extension: story, mode and state, never
+ * browser or system. Vitest keeps only word characters and single dashes in a
+ * name, so the fields are joined with `__`, which no story id, mode name or
+ * state contains: `components-button--primary` in mode `base` →
+ * `components-button__primary__base`, and hovered → `…__base__hover`.
  */
-export function referenceName(storyId: string, mode: string): string {
-  return `${storyId.replace('--', '__')}__${mode}`;
+export function referenceName(storyId: string, mode: string, state?: VisualState): string {
+  const name = `${storyId.replace('--', '__')}__${mode}`;
+  return state === undefined ? name : `${name}__${state}`;
 }

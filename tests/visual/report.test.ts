@@ -79,10 +79,25 @@ describe('summaryMarkdown', () => {
     const text = summary({ failures: [BUTTON_DIFFERENCE] });
     expect(text).toContain('### 1 visual difference');
     expect(text).toContain(
-      '| `components-button--primary` | base | Screenshot does not match the stored reference. 4209 pixels (ratio 0.38) differ. | actual, reference, diff |',
+      '| `components-button--primary` | base | — | Screenshot does not match the stored reference. 4209 pixels (ratio 0.38) differ. | actual, reference, diff |',
     );
     expect(text).toContain('`visual-differences` artifact');
     expect(text).toContain('`update-visual-references` label');
+  });
+
+  it('names the interaction state of a capture that differs', () => {
+    const text = summary({
+      failures: [
+        {
+          ...BUTTON_DIFFERENCE,
+          reference: 'components-button__primary__base__hover',
+          state: 'hover',
+        },
+      ],
+    });
+    expect(text).toContain(
+      '| `components-button--primary` | base | hover | Screenshot does not match',
+    );
   });
 
   it('says which images a story without a reference left', () => {
