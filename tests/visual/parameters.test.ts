@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { planVisualCapture, referenceName } from './parameters';
+import { planVisualCapture, plannedCaptures, referenceName } from './parameters';
 
 const STORY = 'components-dialog--compact';
 
 describe('planVisualCapture', () => {
-  it('captures a story that says nothing on the base screen', () => {
+  it('captures a story that says nothing on the base screen, with no states', () => {
     expect(planVisualCapture(STORY, undefined)).toEqual({
       kind: 'capture',
       modes: [['base', { width: 1200 }]],
+      states: [],
     });
   });
 
@@ -24,6 +25,16 @@ describe('planVisualCapture', () => {
         ['phone', { width: 375 }],
         ['small-phone', { width: 320 }],
       ],
+      states: [],
+    });
+  });
+
+  it('keeps the states a story asks for and the element it names for them', () => {
+    expect(planVisualCapture(STORY, { states: ['hover', 'focus'], target: 'input' })).toEqual({
+      kind: 'capture',
+      modes: [['base', { width: 1200 }]],
+      states: ['hover', 'focus'],
+      target: 'input',
     });
   });
 
@@ -55,10 +66,54 @@ describe('planVisualCapture', () => {
     expect(() => planVisualCapture(STORY, { modes: {} })).toThrow('at least one mode');
     expect(() => planVisualCapture(STORY, { disable: 'yes' })).toThrow('must be a boolean');
   });
+
+  it('refuses states it does not know, an empty or repeated list, and a lone state', () => {
+    expect(() => planVisualCapture(STORY, { states: ['active'] })).toThrow(
+      'unknown states: active',
+    );
+    expect(() => planVisualCapture(STORY, { states: [] })).toThrow('at least one of');
+    expect(() => planVisualCapture(STORY, { states: 'hover' })).toThrow('at least one of');
+    expect(() => planVisualCapture(STORY, { states: ['hover', 'hover'] })).toThrow('twice');
+  });
+
+  it('refuses a target that is not a selector, or that has no state to apply', () => {
+    expect(() => planVisualCapture(STORY, { states: ['focus'], target: '' })).toThrow(
+      'must be a CSS selector',
+    );
+    expect(() => planVisualCapture(STORY, { states: ['focus'], target: 3 })).toThrow(
+      'must be a CSS selector',
+    );
+    expect(() => planVisualCapture(STORY, { target: 'button' })).toThrow('none are listed');
+  });
+});
+
+describe('plannedCaptures', () => {
+  it('expects one reference per mode, and one more per state in every mode', () => {
+    const plan = planVisualCapture(STORY, {
+      modes: { base: { width: 1200 }, phone: { width: 375 } },
+      states: ['hover', 'focus'],
+    });
+    expect(plannedCaptures(STORY, plan).map((capture) => capture.reference)).toEqual([
+      'components-dialog__compact__base',
+      'components-dialog__compact__base__hover',
+      'components-dialog__compact__base__focus',
+      'components-dialog__compact__phone',
+      'components-dialog__compact__phone__hover',
+      'components-dialog__compact__phone__focus',
+    ]);
+  });
+
+  it('expects no reference from a story that disables its capture', () => {
+    expect(plannedCaptures(STORY, { kind: 'disabled' })).toEqual([]);
+  });
 });
 
 describe('referenceName', () => {
   it('names a reference by story and mode, with nothing about browser or system', () => {
     expect(referenceName(STORY, 'phone')).toBe('components-dialog__compact__phone');
+  });
+
+  it('adds the state after the mode', () => {
+    expect(referenceName(STORY, 'phone', 'focus')).toBe('components-dialog__compact__phone__focus');
   });
 });

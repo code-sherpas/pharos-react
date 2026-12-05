@@ -80,8 +80,13 @@ the run's `visual-differences` artifact has the actual capture, the reference
 and the difference of each (locally: `visual-test-results/`).
 
 A story says how it is captured with its `visual` parameter:
-`{ modes: { phone: { width: 375 } } }` captures it at that width instead of
-the 1200 × 900 base screen, and `{ disable: true }` does not capture it.
+
+- `{ modes: { phone: { width: 375 } } }` captures it at that width instead of
+  the 1200 × 900 base screen;
+- `{ states: ['hover', 'focus'] }` also captures it hovered and with keyboard
+  focus, in every mode — on the first element the keyboard reaches, or on the
+  one `target: '<css selector>'` names;
+- `{ disable: true }` does not capture it.
 
 ## Contributing
 

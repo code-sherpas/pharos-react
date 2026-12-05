@@ -31,6 +31,9 @@ export const WithLabel: Story = {
 
 /** All resting states side by side (each labelled for a11y). */
 export const States: Story = {
+  // The visual tests also capture the first (unchecked) one hovered — the
+  // checked one does not change on hover — and with keyboard focus.
+  parameters: { visual: { states: ['hover', 'focus'] } },
   render: () => (
     <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
       <Checkbox aria-label="Unchecked" />

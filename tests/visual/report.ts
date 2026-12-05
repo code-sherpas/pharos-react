@@ -2,11 +2,13 @@
 // the file system and of Vitest so they can be unit tested: which references
 // are orphans, whether a run can tell, and what the check's summary says.
 
-/** A story's mode whose capture failed, as the capture hook recorded it. */
+/** A story's capture (a mode, maybe a state in it) that failed, as the capture hook recorded it. */
 export interface VisualFailure {
   readonly reference: string;
   readonly storyId: string;
   readonly mode: string;
+  /** The interaction state captured (`hover`, `focus`), if any. */
+  readonly state?: string;
   readonly message: string;
   /** Which of the three images the run left for it. */
   readonly images: {
@@ -102,21 +104,21 @@ export interface SummaryInput {
 
 /**
  * The Markdown the check's summary shows (and the local run prints): every
- * story and mode that differs, with the images the artifact carries, and the
+ * story, mode and state that differs, with the images the artifact carries, and the
  * orphans. Empty when there is nothing to say.
  */
 export function summaryMarkdown(input: SummaryInput): string {
   const sections: string[] = [];
   if (input.failures.length > 0) {
     const rows = input.failures.map(function failureRow(failure) {
-      return `| \`${failure.storyId}\` | ${failure.mode} | ${escapeCell(whatHappened(failure.message))} | ${imagesCell(failure.images)} |`;
+      return `| \`${failure.storyId}\` | ${failure.mode} | ${failure.state ?? '—'} | ${escapeCell(whatHappened(failure.message))} | ${imagesCell(failure.images)} |`;
     });
     sections.push(
       [
         `### ${input.failures.length} visual ${input.failures.length === 1 ? 'difference' : 'differences'}`,
         '',
-        '| Story | Mode | What happened | Images |',
-        '| --- | --- | --- | --- |',
+        '| Story | Mode | State | What happened | Images |',
+        '| --- | --- | --- | --- | --- |',
         ...rows,
         '',
         `The actual capture, the reference and the difference of each one are in the \`${input.artifactName}\` artifact of this run, in a folder named after the reference.`,

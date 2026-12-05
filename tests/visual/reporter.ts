@@ -102,6 +102,7 @@ export default class VisualReporter implements Reporter {
             reference: failure.reference,
             storyId: failure.storyId,
             mode: failure.mode,
+            ...(failure.state === undefined ? {} : { state: failure.state }),
             message: failure.message,
             images: this.collectImages(failure.reference),
           });

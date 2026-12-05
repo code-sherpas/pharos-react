@@ -2,18 +2,25 @@
 //
 // addon-vitest turns every story into a test that renders it and runs its
 // `play`. This hook runs after that test body and captures the story: for
-// each of its modes it renders the story again from scratch on a screen of
-// that width, freezes animations, waits for fonts and images, crops to the
-// story's content plus whatever overlays it opened, and compares the result
-// with the reference PNG in tests/visual/references/.
+// each of its modes — and, in each mode, for each interaction state the story
+// asks for — it renders the story again from scratch on a screen of that
+// width, puts it in that state, freezes animations, waits for fonts and
+// images, crops to the story's content plus whatever overlays it opened, and
+// compares the result with the reference PNG in tests/visual/references/.
 //
 // References are only meaningful when generated in the pinned container
 // (scripts/visual-tests.sh): run `pnpm test:visual` / `pnpm test:visual:update`.
 import { afterEach, beforeAll, expect, recordArtifact } from 'vitest';
 import type { TestContext } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import type { VisualFailureArtifact, VisualPlanArtifact } from './artifacts';
-import { BASE_SCREEN, planVisualCapture, referenceName } from './parameters';
+import {
+  BASE_SCREEN,
+  planVisualCapture,
+  plannedCaptures,
+  type VisualCapture,
+  type VisualState,
+} from './parameters';
 
 /** The part of the composed story (addon-vitest puts it on the test context) this hook uses. */
 interface ComposedStory {
@@ -189,8 +196,60 @@ function createCanvas(layout: unknown): HTMLElement {
   return canvas;
 }
 
-async function captureMode(story: ComposedStory, reference: string, width: number): Promise<void> {
-  await page.viewport(width, BASE_SCREEN.height);
+/**
+ * The element a state is applied to: the story's `target` selector, or the
+ * first element the story rendered that the keyboard reaches with Tab —
+ * document order, `tabindex` 0 or more, not disabled, visible. A visually
+ * hidden form input (Base UI keeps one next to its Checkbox / Switch button,
+ * with `tabindex="-1"`) is not reachable, so the button is the one chosen.
+ */
+function stateTarget(target: string | undefined): HTMLElement {
+  if (target !== undefined) {
+    const element = document.body.querySelector(target);
+    if (!(element instanceof HTMLElement)) {
+      throw new Error(`parameters.visual.target "${target}" matched no element of the story.`);
+    }
+    return element;
+  }
+  for (const element of document.body.querySelectorAll<HTMLElement>('*')) {
+    if (element.tabIndex < 0) continue;
+    if (element.matches(':disabled')) continue;
+    if (!isCapturable(element)) continue;
+    const box = element.getBoundingClientRect();
+    if (box.width > 1 && box.height > 1) return element;
+  }
+  throw new Error(
+    'The story rendered no element the keyboard can reach to hover or focus. Name one with parameters.visual.target.',
+  );
+}
+
+/**
+ * Puts the target in the state, the way a person would: the real pointer
+ * over it for `hover`; for `focus`, a key press first, so the focus that
+ * follows counts as keyboard focus and `:focus-visible` matches, as it does
+ * after Tab.
+ */
+async function applyState(state: VisualState, target: string | undefined): Promise<void> {
+  const element = stateTarget(target);
+  if (state === 'hover') {
+    await userEvent.hover(element);
+    return;
+  }
+  await userEvent.keyboard('{Shift}');
+  element.focus();
+  if (!element.matches(':focus-visible')) {
+    throw new Error(
+      `The ${element.tagName.toLowerCase()} chosen for "focus" did not take keyboard focus (:focus-visible).`,
+    );
+  }
+}
+
+async function captureOne(
+  story: ComposedStory,
+  capture: VisualCapture,
+  target: string | undefined,
+): Promise<void> {
+  await page.viewport(capture.settings.width, BASE_SCREEN.height);
   await resetPointer();
   window.scrollTo(0, 0);
   const canvas = createCanvas(story.parameters.layout);
@@ -202,14 +261,16 @@ async function captureMode(story: ComposedStory, reference: string, width: numbe
   try {
     await story.run({ canvasElement: canvas });
     await settleAssets();
+    if (capture.state !== undefined) await applyState(capture.state, target);
     leftovers.push(freezeMotion());
     const frame = placeFrame(canvas);
     leftovers.push(frame);
     // Through a locator, not the element: Vitest compares a locator's
     // screenshot once, while an element is retried until the hook times out.
-    await expect.element(page.elementLocator(frame)).toMatchScreenshot(reference);
+    await expect.element(page.elementLocator(frame)).toMatchScreenshot(capture.reference);
   } finally {
     for (const leftover of leftovers) leftover.remove();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 }
 
@@ -230,29 +291,33 @@ afterEach(async function captureStory(context: TestContext & { story?: ComposedS
   const { story, task } = context;
   if (!story) return;
   const plan = planVisualCapture(story.id, story.parameters.visual);
-  const modes = plan.kind === 'capture' ? plan.modes : [];
-  const references = modes.map(([mode]) => referenceName(story.id, mode));
+  const captures = plannedCaptures(story.id, plan);
+  const target = plan.kind === 'capture' ? plan.target : undefined;
   // Before anything can fail: the reporter needs every story's references,
   // also those of a story whose test failed, to tell orphans from the rest.
   await recordArtifact(task, {
     type: 'pharos-visual:plan',
-    references,
+    references: captures.map((capture) => capture.reference),
   } satisfies VisualPlanArtifact);
   if (task.result?.state === 'fail') return;
-  // Every mode is captured even after one fails, so the check reports — and
+  // Every capture is taken even after one fails, so the check reports — and
   // the artifacts carry — every difference at once, not one per push.
   const failures: string[] = [];
-  for (const [mode, { width }] of modes) {
-    const reference = referenceName(story.id, mode);
-    const [outcome] = await Promise.allSettled([captureMode(story, reference, width)]);
+  for (const capture of captures) {
+    const [outcome] = await Promise.allSettled([captureOne(story, capture, target)]);
     if (outcome.status === 'fulfilled') continue;
     const message = failureMessage(outcome.reason);
-    failures.push(`Mode "${mode}" (${reference}):\n${message}`);
+    const what =
+      capture.state === undefined
+        ? `Mode "${capture.mode}"`
+        : `Mode "${capture.mode}", ${capture.state}`;
+    failures.push(`${what} (${capture.reference}):\n${message}`);
     await recordArtifact(task, {
       type: 'pharos-visual:failure',
-      reference,
+      reference: capture.reference,
       storyId: story.id,
-      mode,
+      mode: capture.mode,
+      ...(capture.state === undefined ? {} : { state: capture.state }),
       message,
     } satisfies VisualFailureArtifact);
   }

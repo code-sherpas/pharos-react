@@ -56,6 +56,8 @@ export const Playground: Story = {};
 
 export const Primary: Story = {
   args: { intent: 'primary', children: 'Primary action' },
+  // The visual tests also capture it hovered and with keyboard focus.
+  parameters: { visual: { states: ['hover', 'focus'] } },
 };
 
 export const Secondary: Story = {

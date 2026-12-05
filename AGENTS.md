@@ -311,11 +311,12 @@ a flow.**
 Every story is a visual test; Chromatic is no longer used. The `visual` Vitest
 project (`vitest.config.ts`) runs addon-vitest's story tests with
 `tests/visual/capture-stories.ts` as setup file: after a story's test (render +
-`play`), it renders the story again from scratch in each of its modes, freezes
-animations and transitions, waits for fonts and images, crops to the story's
-content plus the overlays it opened (a modal, whose backdrop covers the screen,
-is captured full screen) and compares it with
-`tests/visual/references/<story id>__<mode>.png`.
+`play`), it renders the story again from scratch in each of its modes — and
+for each interaction state it asks for, in each mode — freezes animations and
+transitions, waits for fonts and images, crops to the story's content plus the
+overlays it opened (a modal, whose backdrop covers the screen, is captured full
+screen) and compares it with
+`tests/visual/references/<story id>__<mode>[__<state>].png`.
 
 - **Only in the pinned container.** References are generated and compared only
   in `mcr.microsoft.com/playwright:v<playwright version>-noble`, the version
@@ -327,7 +328,14 @@ is captured full screen) and compares it with
   regenerated.
 - **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
   name to `{ width }` and replaces the default `base` mode (1200 × 900);
-  `disable: true` skips the story. Unknown keys fail the story.
+  `disable: true` skips the story. `states: ['hover', 'focus']` adds a
+  capture per state in every mode, each rendered from scratch: `hover` puts
+  the real pointer over the target, `focus` gives it keyboard focus (a key
+  press, then focus, so `:focus-visible` matches). The target is the first
+  element the story rendered that Tab reaches (`tabindex` ≥ 0, enabled,
+  visible), or the one `target: '<css selector>'` names. Stories without
+  `states` get no state captures: ask for them where the component has a
+  hover or focus style worth guarding. Unknown keys fail the story.
 - **Strict comparison.** `threshold: 0.01`, zero pixels allowed, anti-aliased
   pixels ignored: enough to catch a one-step token change (the closest Pharos
   ramp steps are 0.012 apart; Vitest's default 0.1 misses primary-600 →
