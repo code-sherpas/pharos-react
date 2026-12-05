@@ -212,7 +212,13 @@ const CHANGES = Array.from({ length: 24 }, function changeLine(_, index) {
  * keys and the mouse wheel scroll it. With room to spare a popover never
  * scrolls and looks as it always did. */
 export const LowWindow: Story = {
-  parameters: { layout: 'fullscreen', chromatic: { viewports: [844] } },
+  parameters: {
+    layout: 'fullscreen',
+    // A landscape phone's width; the options / content run past the 900px
+    // capture height, so the capture shows the surface held to the window
+    // and scrolled by the play function.
+    visual: { modes: { 'landscape-phone': { width: 844 } } },
+  },
   render: () => (
     <div style={{ padding: 'var(--pharos-spacing-4)' }}>
       <Popover>
