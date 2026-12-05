@@ -122,14 +122,30 @@ jobs:
   # pull request's diff then shows. Separate from `story accessibility
   # (axe)`, whose check name main's ruleset requires and which runs on the
   # host's Chromium.
+  #
+  # A required check that is skipped counts as passed, so this job must never
+  # be skipped: it runs even when `visual tests image` failed (`!cancelled()`)
+  # and then fails: with no image the job either cannot start its container
+  # (a failed job) or runs on the runner itself, where its first step fails.
   visual-tests:
     name: visual tests
     needs: visual-tests-image
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     container:
       image: ${{ needs.visual-tests-image.outputs.image }}
       options: --ipc=host
     steps:
+      - name: Check the pinned container image
+        env:
+          IMAGE_JOB: ${{ needs.visual-tests-image.result }}
+          IMAGE: ${{ needs.visual-tests-image.outputs.image }}
+        run: |
+          if [ "$IMAGE_JOB" != success ] || [ -z "$IMAGE" ]; then
+            echo "::error::The pinned container image could not be read from pnpm-lock.yaml (job 'visual tests image': $IMAGE_JOB). Nothing was compared; fix that job and run the check again."
+            exit 1
+          fi
+
       # Only the commit under test (actions/checkout's default depth of 1):
       # the references are plain files in it, no history needed.
       - uses: actions/checkout@v7
