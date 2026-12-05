@@ -1,0 +1,196 @@
+name: Update visual references
+
+# Accepting a visual change from the pull request itself, without Docker — from
+# the web or the phone: add the `update-visual-references` label and this
+# workflow regenerates every reference in the pinned container (the same
+# `scripts/visual-tests.sh --update` as `pnpm test:visual:update`), commits whatever moved to the pull request's branch and
+# removes the label. The commit is made with the code-sherpas-releases GitHub
+# App's token, so CI runs again on it (a push made with the workflow's own
+# GITHUB_TOKEN would start no workflow); the pull request's diff then shows the
+# old and new captures, and merging it accepts them.
+#
+# Who and what it acts on:
+#   • only pull requests from a branch of this repository. From a fork it does
+#     nothing at all: its code never runs next to the App's token;
+#   • only when whoever added the label can write to the repository (the
+#     triage role can label, and it is refused here);
+#   • Dependabot's pull requests too: someone with write access reviews the
+#     render change and adds the label. Should GitHub run it with Dependabot's
+#     secrets, RELEASE_APP_PRIVATE_KEY must also exist under Settings → Secrets
+#     and variables → Dependabot.
+#
+# The pull request's code runs in `regenerate`, which has no secret and a
+# read-only token; the App's token only exists in `commit` and `finish`, which
+# run no code from the pull request. If the branch moves while the references
+# are regenerated, nothing is pushed: add the label again.
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: update-visual-references-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  LABEL: update-visual-references
+
+jobs:
+  prepare:
+    name: check the request
+    if: >-
+      github.event.label.name == 'update-visual-references'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - name: Check that whoever added the label can write to the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .permission)
+          if [[ "$permission" != admin && "$permission" != write ]]; then
+            echo "::error::$SENDER cannot write to $GITHUB_REPOSITORY (permission: $permission), so the label does not update the references."
+            exit 1
+          fi
+
+      # The pinned container follows the pull request's own lockfile, so a
+      # Playwright bump (Dependabot's included) regenerates in its new image.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            pnpm-lock.yaml
+            scripts/visual-tests.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Read the pinned container image
+        id: image
+        run: echo "image=$(bash scripts/visual-tests.sh --print-image)" >> "$GITHUB_OUTPUT"
+
+  regenerate:
+    name: regenerate the references
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container:
+      image: ${{ needs.prepare.outputs.image }}
+      options: --ipc=host
+    steps:
+      # The branch's head, not GitHub's merge commit: the references are
+      # committed onto the branch. If main changed the same captures, bring
+      # the branch up to date with main and add the label again.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Regenerate every reference
+        run: bash scripts/visual-tests.sh --in-container --update
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: visual-references
+          path: tests/visual/references/
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    name: commit the references
+    needs: regenerate
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          # Client ID of the code-sherpas-releases GitHub App (public, see release.yml).
+          client-id: Iv23lieM49a0M6cNMdHW
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Check that the branch has not moved
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]]; then
+            echo "::error::The branch moved while the references were being regenerated. Add the label again."
+            exit 1
+          fi
+
+      # Replaced wholesale, so a reference the update deleted is deleted here
+      # too.
+      - name: Remove the current references
+        run: rm -rf tests/visual/references
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: visual-references
+          path: tests/visual/references
+
+      - name: Commit and push what moved
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SENDER: ${{ github.event.sender.login }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git add --all tests/visual/references
+          if git diff --cached --quiet; then
+            echo "The references already match what the stories render: nothing to commit." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          {
+            echo "### Visual references updated"
+            echo
+            echo '```'
+            git diff --cached --name-status
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git commit --quiet \
+            -m "test(visual): update visual references" \
+            -m "Regenerated in the pinned container by the $LABEL label on pull request #$PR_NUMBER, added by $SENDER."
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+
+  finish:
+    name: remove the label
+    needs: [prepare, regenerate, commit]
+    # Whatever happened, the label goes, so adding it again asks again. Not
+    # when the request was ignored (another label, a fork).
+    if: always() && needs.prepare.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: Iv23lieM49a0M6cNMdHW
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Remove the label
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/$LABEL" --silent \
+            || echo "The label was already gone."

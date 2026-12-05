@@ -71,6 +71,10 @@ the version in `pnpm-lock.yaml`, so you need Docker:
   change, then commit them: the pull request's diff shows the old and new
   captures, and merging it accepts them.
 
+Without Docker, add the `update-visual-references` label to the pull request
+(you need write access, and the branch must be in this repository): CI
+regenerates the references, commits them to the branch and removes the label.
+
 A story says how it is captured with its `visual` parameter:
 `{ modes: { phone: { width: 375 } } }` captures it at that width instead of
 the 1200 × 900 base screen, and `{ disable: true }` does not capture it.

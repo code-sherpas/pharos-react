@@ -6,21 +6,43 @@
 # pnpm-lock.yaml. References are generated only there, so a run on any machine
 # gives the same pixels as CI.
 #
-#   bash scripts/visual-tests.sh            # compare (pnpm test:visual)
-#   bash scripts/visual-tests.sh --update   # rewrite the references (pnpm test:visual:update)
+#   bash scripts/visual-tests.sh               # compare (pnpm test:visual)
+#   bash scripts/visual-tests.sh --update      # rewrite the references (pnpm test:visual:update)
+#   bash scripts/visual-tests.sh --print-image # print the pinned image and exit
 #
 # Anything else is passed on to Vitest, e.g. one stories file:
 #   pnpm test:visual src/components/Button.stories.tsx
+# CI runs inside the same image (.github/workflows/ci.yml, job `visual-tests`,
+# and .github/workflows/update-visual-references.yml), which it takes from
+# --print-image, and calls this script with --in-container.
 #
-# CI already runs inside that image (.github/workflows/ci.yml, job
-# `visual-tests`) and calls this script with --in-container.
-#
-# Bumping Playwright: change PLAYWRIGHT_VERSION here and the `container.image`
-# of the `visual-tests` job in ci.yml, then run --update and commit what moved.
+# The image follows pnpm-lock.yaml: bumping Playwright there (by hand or by
+# Dependabot) moves the image here and in CI with it; then regenerate the
+# references (--update, or the `update-visual-references` label) and commit
+# what moved.
 
 set -euo pipefail
 
-PLAYWRIGHT_VERSION=1.61.1
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# The `playwright` version the lockfile installs for the library itself (the
+# root importer), read without installing anything so CI can pick the
+# container image before it starts it.
+lockfile_playwright_version() {
+  awk '
+    /^importers:/ { in_importers = 1; next }
+    in_importers && /^[^ ]/ { in_importers = 0 }
+    in_importers && /^  [^ ]/ { in_root = ($0 == "  .:"); want = 0 }
+    in_importers && in_root && /^      playwright:$/ { want = 1; next }
+    want && /^        version:/ { sub(/\(.*/, "", $2); print $2; exit }
+  ' "$repo_root/pnpm-lock.yaml"
+}
+
+PLAYWRIGHT_VERSION=$(lockfile_playwright_version)
+if [[ -z "$PLAYWRIGHT_VERSION" ]]; then
+  echo "error: could not read the playwright version of the root importer in pnpm-lock.yaml." >&2
+  exit 1
+fi
 IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble"
 
 in_container=false
@@ -28,21 +50,21 @@ update=false
 vitest_extra=()
 for arg in "$@"; do
   case "$arg" in
+    --print-image)
+      echo "$IMAGE"
+      exit 0
+      ;;
     --in-container) in_container=true ;;
     --update) update=true ;;
     *) vitest_extra+=("$arg") ;;
   esac
 done
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-
 check_pinned_versions() {
   local installed
   installed=$(node -p "require('playwright/package.json').version")
   if [[ "$installed" != "$PLAYWRIGHT_VERSION" ]]; then
-    echo "error: pnpm-lock.yaml installs playwright $installed but the visual tests are pinned to $PLAYWRIGHT_VERSION." >&2
-    echo "       Set PLAYWRIGHT_VERSION in scripts/visual-tests.sh and the visual-tests container image in" >&2
-    echo "       .github/workflows/ci.yml to $installed, then run \`pnpm test:visual:update\` and commit the references." >&2
+    echo "error: node_modules has playwright $installed but pnpm-lock.yaml pins $PLAYWRIGHT_VERSION." >&2
     exit 1
   fi
   local revision

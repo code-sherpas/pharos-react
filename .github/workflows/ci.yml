@@ -86,23 +86,44 @@ jobs:
       - name: Story accessibility tests
         run: pnpm test:storybook
 
+  # The pinned container's image, read from pnpm-lock.yaml (the official
+  # Playwright image of the version the lockfile installs), so a Playwright
+  # bump — Dependabot's included — runs `visual tests` in its new image with
+  # nothing to edit by hand.
+  visual-tests-image:
+    name: visual tests image
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            pnpm-lock.yaml
+            scripts/visual-tests.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Read the pinned container image
+        id: image
+        run: echo "image=$(bash scripts/visual-tests.sh --print-image)" >> "$GITHUB_OUTPUT"
+
   # Every story captured after its `play` and compared with its reference PNG
   # in tests/visual/references/ (tests/visual/capture-stories.ts). Runs in the
-  # pinned container — the official Playwright image of the version in
-  # pnpm-lock.yaml — the only place references are generated, so it gives the
-  # same pixels as `pnpm test:visual` on any machine. scripts/visual-tests.sh
-  # refuses to run if the image and the lockfile disagree. It always runs, on
+  # pinned container, the only place references are generated, so it gives
+  # the same pixels as `pnpm test:visual` on any machine. It always runs, on
   # every change, and in the merge queue it compares what main renders with
-  # the queued change. A change it reports is accepted by committing the new
-  # references (`pnpm test:visual:update`), which the pull request's diff
-  # then shows. Separate from `story accessibility (axe)`, whose check name
-  # main's ruleset requires and which runs on the host's Chromium.
+  # the queued change. A change it reports is accepted by committing
+  # the new references: the `update-visual-references` label
+  # (update-visual-references.yml) or `pnpm test:visual:update`, which the
+  # pull request's diff then shows. Separate from `story accessibility
+  # (axe)`, whose check name main's ruleset requires and which runs on the
+  # host's Chromium.
   visual-tests:
     name: visual tests
+    needs: visual-tests-image
     runs-on: ubuntu-latest
     container:
-      # Keep in step with PLAYWRIGHT_VERSION in scripts/visual-tests.sh.
-      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      image: ${{ needs.visual-tests-image.outputs.image }}
       options: --ipc=host
     steps:
       # Only the commit under test (actions/checkout's default depth of 1):
