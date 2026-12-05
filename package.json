@@ -157,6 +157,8 @@
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
     "test:storybook": "vitest run --project storybook",
+    "test:visual": "bash scripts/visual-tests.sh",
+    "test:visual:update": "bash scripts/visual-tests.sh --update",
     "test:e2e": "pnpm --filter @examples/saas-demo test:e2e",
     "dev:demo": "bash scripts/check-node-version.sh && pnpm --filter @examples/saas-demo dev",
     "typecheck": "tsc --noEmit",
@@ -168,7 +170,7 @@
     "changeset": "changeset",
     "release": "pnpm build && changeset publish",
     "prepublishOnly": "pnpm build",
-    "prepare": "husky && bash scripts/snapshot-pharos-tokens.sh"
+    "prepare": "husky"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs,json,md,mdx,css,yml,yaml}": "prettier --write"
@@ -203,7 +205,6 @@
     "@typescript-eslint/parser": "^8.59.0",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/browser-playwright": "^4.1.10",
-    "chromatic": "^17.4.1",
     "eslint": "^10.2.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",

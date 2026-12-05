@@ -53,7 +53,7 @@ export const Default: Story = {
   ),
 };
 
-/** `defaultOpen` so Chromatic captures the docked panel + backdrop. */
+/** `defaultOpen` so the visual tests capture the docked panel + backdrop. */
 export const Right: Story = {
   render: () => (
     <Sheet defaultOpen>

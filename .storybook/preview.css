@@ -52,7 +52,7 @@
 }
 
 /* Layout for the multi-component overview gallery (Pharos/Overview).
- * One Chromatic snapshot covers every published component, so the layout
+ * One visual capture covers every published component, so the layout
  * has to be deterministic — fixed gaps, no auto-fit reflow that would
  * change baselines when a viewport tweaks. */
 

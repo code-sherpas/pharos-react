@@ -67,7 +67,7 @@ export const Default: Story = {
   ),
 };
 
-/** `defaultOpen` so Chromatic captures the popup and the option rows. */
+/** `defaultOpen` so the visual tests capture the popup and the option rows. */
 export const OpenList: Story = {
   render: () => (
     <Combobox items={FRUITS} defaultOpen>
@@ -96,8 +96,8 @@ const TIMEZONES = [
 ];
 
 /** Options longer than the control wrap onto as many lines as they need,
- * instead of hiding the end that tells them apart. `defaultOpen` so Chromatic
- * captures it. */
+ * instead of hiding the end that tells them apart. `defaultOpen` so the visual tests
+ * capture it. */
 export const LongOptions: Story = {
   render: () => (
     <Combobox items={TIMEZONES} defaultOpen defaultValue={TIMEZONES[0]}>

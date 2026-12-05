@@ -55,7 +55,7 @@ export const Default: Story = {
   ),
 };
 
-/** `defaultOpen` so Chromatic captures the popup surface and option states. */
+/** `defaultOpen` so the visual tests capture the popup surface and option states. */
 export const OpenListbox: Story = {
   render: () => (
     <Select defaultOpen defaultValue="organization" items={VISIBILITY}>
@@ -79,7 +79,7 @@ const DELIVERY = {
 };
 
 /** Options longer than the trigger wrap onto as many lines as they need; the
- * check mark stays on the first line. `defaultOpen` so Chromatic captures it. */
+ * check mark stays on the first line. `defaultOpen` so the visual tests capture it. */
 export const LongOptions: Story = {
   render: () => (
     <Select defaultOpen defaultValue="scheduled" items={DELIVERY}>
