@@ -157,4 +157,32 @@ describe('DropdownMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Account' }));
     expect(await screen.findByRole('group', { name: 'Session' })).toBeInTheDocument();
   });
+
+  // Layout — the menu no taller than the window, scrolling its options — needs
+  // a real browser: the LowWindow story and examples/saas-demo's
+  // e2e/low-window.spec.ts cover it. What jsdom can pin is the keyboard half:
+  // in a menu longer than any window, the arrow keys still reach the last option.
+  it('reaches the last option of a long menu with the arrow keys', async () => {
+    const user = userEvent.setup();
+    const projects = Array.from({ length: 40 }, function projectName(_, index) {
+      return `Project ${index + 1}`;
+    });
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Move to project</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {projects.map(function projectItem(project) {
+            return <DropdownMenuItem key={project}>{project}</DropdownMenuItem>;
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    screen.getByRole('button', { name: 'Move to project' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Project 1' })).toHaveFocus());
+
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Project 40' })).toHaveFocus());
+  });
 });

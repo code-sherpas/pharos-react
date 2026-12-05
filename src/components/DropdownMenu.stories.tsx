@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -209,4 +210,56 @@ export const Sides: Story = {
       ))}
     </div>
   ),
+};
+
+/* More projects than any window shows at once: what a low window — a phone
+ * held sideways, a small laptop window — does to every menu. */
+const PROJECTS = Array.from({ length: 40 }, function projectName(_, index) {
+  return `Project ${index + 1}`;
+});
+
+/** A menu with more options than the window has room for — a phone held
+ * sideways, a small laptop window. It stays inside the window, no taller
+ * than the room between its trigger and the window's edge, and scrolls its
+ * options; the arrow keys reach the last one and bring it into view. With
+ * room to spare a menu never scrolls and looks as it always did. */
+export const LowWindow: Story = {
+  parameters: { layout: 'fullscreen', chromatic: { viewports: [844] } },
+  render: () => (
+    <div style={{ padding: 'var(--pharos-spacing-4)' }}>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button intent="secondary">Move to project</Button>} />
+        <DropdownMenuContent>
+          {PROJECTS.map(function projectItem(project) {
+            return <DropdownMenuItem key={project}>{project}</DropdownMenuItem>;
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    canvas.getByRole('button', { name: 'Move to project' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const first = await page.findByRole('menuitem', { name: 'Project 1' });
+    await waitFor(() => expect(first).toHaveFocus());
+
+    const menu = page.getByRole('menu');
+    const shown = menu.getBoundingClientRect();
+    await expect(shown.top).toBeGreaterThanOrEqual(0);
+    await expect(shown.bottom).toBeLessThanOrEqual(window.innerHeight);
+    await expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+
+    // From the first option, ArrowUp wraps to the last one, which scrolls into view.
+    await userEvent.keyboard('{ArrowUp}');
+    const last = page.getByRole('menuitem', { name: 'Project 40' });
+    await waitFor(() => expect(last).toHaveFocus());
+    await waitFor(() => {
+      const box = last.getBoundingClientRect();
+      const visible = menu.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(Math.floor(visible.top));
+      expect(box.bottom).toBeLessThanOrEqual(Math.ceil(visible.bottom));
+    });
+  },
 };

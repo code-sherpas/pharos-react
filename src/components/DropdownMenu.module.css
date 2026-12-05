@@ -28,10 +28,23 @@
   z-index: var(--pharos-z-index-popover);
 }
 
-/* === Floating surface (Menu.Popup) === */
+/* === Floating surface (Menu.Popup) ===
+ * A low window — a phone held sideways, a small laptop window — may not
+ * have room for every row. The surface never grows past the space Base UI
+ * measures between the trigger and the viewport edge (`--available-height`,
+ * set on the Positioner, collision padding already taken off) and scrolls
+ * its rows instead, the way Select and Combobox already do. With room to
+ * spare `max-height` never binds, so the menu looks exactly as before. No
+ * height breakpoint and no token: the limit is whatever room is left. The
+ * rows' `scroll-margin` keeps the highlighted one clear of the edge when
+ * arrow-key focus scrolls it into view. */
 .content {
   box-sizing: border-box;
   min-width: 12rem;
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--pharos-spacing-1);
 
   background-color: var(--pharos-color-base-white);

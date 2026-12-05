@@ -35,6 +35,19 @@ test.describe('App shell', () => {
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   });
 
+  test('account menu switches the workspace and marks the current one', async ({ page }) => {
+    const accountMenu = page.getByRole('button', { name: 'Account menu' });
+    await accountMenu.click();
+    await expect(page.getByRole('menuitem', { name: 'Nimbus (current workspace)' })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Research', exact: true }).click();
+
+    await accountMenu.click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Research (current workspace)' }),
+    ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Nimbus', exact: true })).toBeVisible();
+  });
+
   test('notifications popover opens and closes with Escape', async ({ page }) => {
     await page.getByRole('button', { name: 'Notifications' }).click();
     await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();

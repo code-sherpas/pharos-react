@@ -144,4 +144,37 @@ describe('Popover', () => {
       'popover-content',
     );
   });
+
+  // Layout — the popover no taller than the window, scrolling its content —
+  // needs a real browser: the LowWindow story and examples/saas-demo's
+  // e2e/low-window.spec.ts cover it. What jsdom can pin is the keyboard half:
+  // in content longer than any window, Tab still reaches the control at its end.
+  it('reaches the control at the end of long content with Tab', async () => {
+    const user = userEvent.setup();
+    const changes = Array.from({ length: 24 }, function changeLine(_, index) {
+      return `Change ${index + 1}`;
+    });
+    render(
+      <Popover>
+        <PopoverTrigger>What’s new</PopoverTrigger>
+        <PopoverContent>
+          <PopoverTitle>What’s new</PopoverTitle>
+          <a href="#first-change">Read the first change</a>
+          <ul>
+            {changes.map(function changeItem(change) {
+              return <li key={change}>{change}</li>;
+            })}
+          </ul>
+          <PopoverClose>Close</PopoverClose>
+        </PopoverContent>
+      </Popover>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'What’s new' }));
+    const first = await screen.findByRole('link', { name: 'Read the first change' });
+    await waitFor(() => expect(first).toHaveFocus());
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
 });
