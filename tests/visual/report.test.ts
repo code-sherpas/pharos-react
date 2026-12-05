@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { checkOrphans, summaryMarkdown, type RunFacts, type VisualFailure } from './report';
+import {
+  checkOrphans,
+  escapeCell,
+  summaryMarkdown,
+  type RunFacts,
+  type VisualFailure,
+} from './report';
 
 const WHOLE_RUN: RunFacts = {
   wholeSuite: true,
@@ -69,6 +75,16 @@ function summary(overrides: Partial<Parameters<typeof summaryMarkdown>[0]>): str
     ...overrides,
   });
 }
+
+describe('escapeCell', () => {
+  it('keeps a backslash, a pipe, a backtick and a line break inside one cell, as written', () => {
+    expect(escapeCell('a\\|b `c`\nd')).toBe('a\\\\\\|b \\`c\\` d');
+  });
+
+  it('does not let a trailing backslash escape the cell border', () => {
+    expect(escapeCell('ends with \\')).toBe('ends with \\\\');
+  });
+});
 
 describe('summaryMarkdown', () => {
   it('says nothing when every story matches and nothing is orphaned', () => {

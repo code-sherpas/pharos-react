@@ -82,8 +82,14 @@ function whatHappened(message: string): string {
   return kept.join(' ') || message.trim();
 }
 
-function escapeCell(text: string): string {
-  return text.replace(/\|/g, '\\|');
+/**
+ * Text that stays inside one Markdown table cell, shown as written: the
+ * backslash is escaped first (so it cannot escape what follows), then the
+ * characters that would end the cell or open code, and line breaks become
+ * spaces.
+ */
+export function escapeCell(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/[|`]/g, '\\$&').replace(/\r?\n/g, ' ');
 }
 
 function imagesCell(images: VisualFailure['images']): string {
