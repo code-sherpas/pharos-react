@@ -70,10 +70,6 @@ export const Warning: Story = {
   args: { variant: 'warning', children: 'Needs review' },
 };
 
-export const Info: Story = {
-  args: { variant: 'info', children: 'Beta' },
-};
-
 export const Accent: Story = {
   args: { variant: 'accent', children: 'Module 01' },
   parameters: {
