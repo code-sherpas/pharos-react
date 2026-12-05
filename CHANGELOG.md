@@ -1,5 +1,14 @@
 # @code-sherpas/pharos-react
 
+## 5.3.1
+
+### Patch Changes
+
+- b9e359e: `Dialog`: a dialog closed while the window crosses `breakpoint.compact` — a phone turned, a window narrowed during the closing motion — now finishes closing. Before, changing between centered and full screen turned the panel's transitions off for an instant, which cancelled the closing motion; Base UI waits for that motion to end before unmounting, so the dialog stayed mounted with its transparent backdrop over the page, taking every click until a reload. The form now changes without motion only while the dialog is open; a closing dialog finishes its closing motion in the new form. `AlertDialog`, `Sheet` and `SidePanel` did not have this problem.
+- 704f086: `DropdownMenu` and `Popover` stay inside a low window — a phone held sideways, a small laptop window, 400 % zoom — and scroll their content instead of running off the screen. `DropdownMenuContent` and `PopoverContent` are never taller than the room between their trigger and the window's edge (Base UI's `--available-height`, as `Select` and `Combobox` already do) nor wider than the window (`--available-width`; `PopoverContent` keeps its `20rem` cap below that). The arrow keys still reach a menu's last option and bring it into view; a long popover is scrolled with the mouse wheel, Home / End, the arrow keys and Page Up / Page Down, and a control inside it scrolls into view, clear of the edge, when it takes focus. There is no height breakpoint and no new token: the limit is whatever room is left.
+
+  When a popover opening above or below its trigger fits on neither side, it now stays on that axis and shrinks, like the menu, instead of jumping to the trigger's flank and covering what sits beside it (Base UI's `collisionAvoidance` with `fallbackAxisSide: 'none'`); a popover opening to the left or right keeps Base UI's default. With room to spare, the menu and the popover look and sit exactly as before.
+
 ## 5.3.0
 
 ### Minor Changes
