@@ -23,7 +23,7 @@ import {
   SelectTrigger,
 } from '@code-sherpas/pharos-react';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Check, FolderOpen, LogOut, Settings as SettingsIcon, Users } from 'lucide-react';
+import { Bell, FolderOpen, LogOut, Settings as SettingsIcon, Users } from 'lucide-react';
 import { NOTIFICATIONS, WORKSPACES, initials, type Workspace } from '../data';
 import { NewProjectSheet } from './NewProjectSheet';
 import type { Page } from '../Shell';
@@ -183,28 +183,25 @@ export function TopBar({ user, page, onNavigate, onOpenOwnProjects, onSignOut }:
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             {/*
-             * The workspaces the person belongs to: more rows than a low
-             * window can show, so the menu scrolls inside itself and the
-             * arrow keys still reach «Sign out» (e2e/low-window.spec.ts).
-             * The current one says so in its name and with a check mark.
+             * The other workspaces the person belongs to, each an action
+             * that switches to it: more rows than a low window can show, so
+             * the menu scrolls inside itself and the arrow keys still reach
+             * «Sign out» (e2e/low-window.spec.ts). The current workspace is
+             * named in the group's label, not marked on a row: a checked row
+             * would be a radio item, which DropdownMenu does not offer.
              */}
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Switch workspace</DropdownMenuLabel>
-              {WORKSPACES.map(function workspaceItem(option) {
-                const current = option === workspace;
+              <DropdownMenuLabel>Switch workspace (current: {workspace})</DropdownMenuLabel>
+              {WORKSPACES.filter(function isAnotherWorkspace(option) {
+                return option !== workspace;
+              }).map(function workspaceItem(option) {
                 return (
                   <DropdownMenuItem
                     key={option}
-                    aria-label={current ? `${option} (current workspace)` : option}
                     onClick={function switchWorkspace() {
                       setWorkspace(option);
                     }}
                   >
-                    {current ? (
-                      <Check size={16} aria-hidden="true" />
-                    ) : (
-                      <span className="menu-icon-space" aria-hidden="true" />
-                    )}
                     {option}
                   </DropdownMenuItem>
                 );

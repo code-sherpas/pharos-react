@@ -35,17 +35,21 @@ test.describe('App shell', () => {
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   });
 
-  test('account menu switches the workspace and marks the current one', async ({ page }) => {
+  test('account menu switches the workspace and names the current one', async ({ page }) => {
     const accountMenu = page.getByRole('button', { name: 'Account menu' });
     await accountMenu.click();
-    await expect(page.getByRole('menuitem', { name: 'Nimbus (current workspace)' })).toBeVisible();
+    await expect(
+      page.getByRole('group', { name: 'Switch workspace (current: Nimbus)' }),
+    ).toBeVisible();
     await page.getByRole('menuitem', { name: 'Research', exact: true }).click();
 
     await accountMenu.click();
-    await expect(
-      page.getByRole('menuitem', { name: 'Research (current workspace)' }),
-    ).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Nimbus', exact: true })).toBeVisible();
+    const workspaces = page.getByRole('group', { name: 'Switch workspace (current: Research)' });
+    await expect(workspaces).toBeVisible();
+    await expect(workspaces.getByRole('menuitem', { name: 'Nimbus', exact: true })).toBeVisible();
+    await expect(workspaces.getByRole('menuitem', { name: 'Research', exact: true })).toHaveCount(
+      0,
+    );
   });
 
   test('notifications popover opens and closes with Escape', async ({ page }) => {

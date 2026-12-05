@@ -426,11 +426,3 @@ body {
   margin: 0;
   font-weight: 600;
 }
-
-/* Keeps the workspace names aligned whether or not the row carries the
- * current workspace's check mark (16px, the size of the menu's icons). */
-.menu-icon-space {
-  display: inline-block;
-  width: 1rem;
-  flex-shrink: 0;
-}
