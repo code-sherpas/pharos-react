@@ -4,6 +4,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { DEFAULT_THRESHOLD } from './tests/visual/parameters';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 
@@ -19,8 +20,10 @@ const rootDir = dirname(fileURLToPath(import.meta.url));
 //   • pixelmatch still ignores anti-aliased edge pixels (`includeAA: false`,
 //     its default), so a sub-pixel shift of a glyph edge is not a failure.
 //   • allowedMismatchedPixels: 0 — any pixel beyond the threshold fails.
+// A story can set its own threshold (`parameters.visual.threshold`), which the
+// capture hook passes over this one.
 const VISUAL_COMPARATOR = {
-  threshold: 0.01,
+  threshold: DEFAULT_THRESHOLD,
   includeAA: false,
   allowedMismatchedPixels: 0,
 };

@@ -3,6 +3,7 @@
 //
 //   parameters: { visual: { modes: { mobile: { width: 375 } } } }
 //   parameters: { visual: { states: ['hover', 'focus'] } }
+//   parameters: { visual: { threshold: 0.05, ignore: ['[data-clock]'] } }
 //   parameters: { visual: { disable: true } }
 //
 // A key the harness does not know fails the story, so a typo never silently
@@ -43,7 +44,27 @@ export interface VisualParameters {
    * order, `tabindex` ≥ 0, enabled, visible). Only with `states`.
    */
   readonly target?: string;
+  /**
+   * How far apart two colours may be before a pixel counts as different
+   * (pixelmatch's YIQ distance, 0–1), for this story only, instead of
+   * {@link DEFAULT_THRESHOLD}. Raising it lets real changes through: only for
+   * a story whose rendering cannot be made stable otherwise.
+   */
+  readonly threshold?: number;
+  /**
+   * CSS selectors of elements left out of the comparison: their box is
+   * painted over with one flat colour in every capture, so what they show may
+   * change. Each must match at least one element. Their size and position
+   * still count, as does everything else in the story.
+   */
+  readonly ignore?: readonly string[];
 }
+
+/**
+ * The colour distance every story is compared with unless it sets its own
+ * `threshold` (vitest.config.ts explains the number).
+ */
+export const DEFAULT_THRESHOLD = 0.01;
 
 /** The base screen every story is captured on unless a mode says otherwise. */
 export const BASE_SCREEN = { width: 1200, height: 900 } as const;
@@ -52,7 +73,14 @@ export const DEFAULT_MODES: Readonly<Record<string, VisualMode>> = {
   base: { width: BASE_SCREEN.width },
 };
 
-const KNOWN_PARAMETER_KEYS = new Set(['disable', 'modes', 'states', 'target']);
+const KNOWN_PARAMETER_KEYS = new Set([
+  'disable',
+  'modes',
+  'states',
+  'target',
+  'threshold',
+  'ignore',
+]);
 const KNOWN_MODE_KEYS = new Set(['width']);
 const MODE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -64,6 +92,9 @@ export type VisualPlan =
       readonly modes: ReadonlyArray<[string, VisualMode]>;
       readonly states: readonly VisualState[];
       readonly target?: string;
+      /** Only when the story sets its own. */
+      readonly threshold?: number;
+      readonly ignore: readonly string[];
     };
 
 /** One reference a story is compared with: a mode, and maybe a state in it. */
@@ -110,7 +141,7 @@ function readMode(storyId: string, name: string, value: unknown): VisualMode {
  */
 export function planVisualCapture(storyId: string, parameter: unknown): VisualPlan {
   if (parameter === undefined) {
-    return { kind: 'capture', modes: Object.entries(DEFAULT_MODES), states: [] };
+    return { kind: 'capture', modes: Object.entries(DEFAULT_MODES), states: [], ignore: [] };
   }
   if (!isRecord(parameter)) {
     throw new Error(`${storyId}: parameters.visual must be an object.`);
@@ -131,7 +162,36 @@ export function planVisualCapture(storyId: string, parameter: unknown): VisualPl
       : readModes(storyId, parameter.modes);
   const states = readStates(storyId, parameter.states);
   const target = readTarget(storyId, parameter.target, states);
-  return { kind: 'capture', modes, states, ...(target === undefined ? {} : { target }) };
+  const threshold = readThreshold(storyId, parameter.threshold);
+  const ignore = readIgnore(storyId, parameter.ignore);
+  return {
+    kind: 'capture',
+    modes,
+    states,
+    ...(target === undefined ? {} : { target }),
+    ...(threshold === undefined ? {} : { threshold }),
+    ignore,
+  };
+}
+
+function readThreshold(storyId: string, value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+    throw new Error(`${storyId}: parameters.visual.threshold must be a number from 0 to 1.`);
+  }
+  return value;
+}
+
+function readIgnore(storyId: string, value: unknown): string[] {
+  if (value === undefined) return [];
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((selector) => typeof selector === 'string' && selector.trim().length > 0)
+  ) {
+    throw new Error(`${storyId}: parameters.visual.ignore must list at least one CSS selector.`);
+  }
+  return value as string[];
 }
 
 function readModes(storyId: string, value: unknown): Array<[string, VisualMode]> {
