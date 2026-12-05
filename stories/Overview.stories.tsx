@@ -15,6 +15,7 @@ import { Textarea } from '../src/components/Textarea';
 import { Spinner } from '../src/components/Spinner';
 import { IconButton } from '../src/components/IconButton';
 import { Avatar, AvatarImage, AvatarFallback, AvatarGroup } from '../src/components/Avatar';
+import { HEADSHOT_A, HEADSHOT_B, HEADSHOT_C, HEADSHOT_D, HEADSHOT_E } from './assets/headshots';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -54,7 +55,7 @@ import {
  *
  * Two purposes:
  *   1. Single page where humans can eyeball every component side by side.
- *   2. Single Chromatic snapshot that fails the visual diff if any component
+ *   2. Single visual capture that fails the visual diff if any component
  *      shifts pixels — catches cross-component regressions that a per-story
  *      snapshot would miss.
  *
@@ -229,7 +230,7 @@ function AvatarShowcase() {
   return (
     <div className="storybook-overview-row" style={{ gap: '1.25rem', alignItems: 'center' }}>
       <Avatar>
-        <AvatarImage src="https://i.pravatar.cc/96?img=12" alt="Ada Lovelace" />
+        <AvatarImage src={HEADSHOT_A} alt="Ada Lovelace" />
         <AvatarFallback>AL</AvatarFallback>
       </Avatar>
       <Avatar shape="square">
@@ -253,19 +254,19 @@ function AvatarShowcase() {
       </Avatar>
       <AvatarGroup size="sm" max={3}>
         <Avatar>
-          <AvatarImage src="https://i.pravatar.cc/96?img=32" alt="Grace" />
+          <AvatarImage src={HEADSHOT_B} alt="Grace" />
           <AvatarFallback>GH</AvatarFallback>
         </Avatar>
         <Avatar>
-          <AvatarImage src="https://i.pravatar.cc/96?img=47" alt="Margaret" />
+          <AvatarImage src={HEADSHOT_C} alt="Margaret" />
           <AvatarFallback>MH</AvatarFallback>
         </Avatar>
         <Avatar>
-          <AvatarImage src="https://i.pravatar.cc/96?img=58" alt="Joan" />
+          <AvatarImage src={HEADSHOT_D} alt="Joan" />
           <AvatarFallback>JC</AvatarFallback>
         </Avatar>
         <Avatar>
-          <AvatarImage src="https://i.pravatar.cc/96?img=68" alt="Karen" />
+          <AvatarImage src={HEADSHOT_E} alt="Karen" />
           <AvatarFallback>KS</AvatarFallback>
         </Avatar>
       </AvatarGroup>
@@ -295,7 +296,7 @@ function SeparatorShowcase() {
 function DropdownMenuShowcase() {
   // Overlays render through a Portal, so the gallery shows the trigger at
   // rest — the open menu (items, destructive tone, sides) lives in the
-  // dedicated DropdownMenu stories that Chromatic snapshots individually.
+  // dedicated DropdownMenu stories that the visual tests capture individually.
   return (
     <div className="storybook-overview-row" style={{ gap: '0.75rem', alignItems: 'center' }}>
       <DropdownMenu>
@@ -314,7 +315,7 @@ function DropdownMenuShowcase() {
 function PopoverShowcase() {
   // Overlays render through a Portal, so the gallery shows the trigger at
   // rest — the open panel (title, description, sides) lives in the dedicated
-  // Popover stories that Chromatic snapshots individually.
+  // Popover stories that the visual tests capture individually.
   return (
     <div className="storybook-overview-row" style={{ gap: '0.75rem', alignItems: 'center' }}>
       <Popover>

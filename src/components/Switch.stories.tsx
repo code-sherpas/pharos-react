@@ -21,6 +21,8 @@ type Story = StoryObj<typeof meta>;
 
 /** The label pattern: a `<label htmlFor>` paired with the control. */
 export const WithLabel: Story = {
+  // The visual tests also capture the control hovered and with keyboard focus.
+  parameters: { visual: { states: ['hover', 'focus'] } },
   render: () => (
     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }} htmlFor="notify">
       <Switch id="notify" defaultChecked />

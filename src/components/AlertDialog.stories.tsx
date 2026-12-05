@@ -76,7 +76,7 @@ export const NonDestructive: Story = {
   ),
 };
 
-/** `defaultOpen` so Chromatic captures the panel, the backdrop and the focused Cancel. */
+/** `defaultOpen` so the visual tests capture the panel, the backdrop and the focused Cancel. */
 export const Open: Story = {
   render: () => (
     <AlertDialog defaultOpen>
@@ -123,7 +123,7 @@ export const LongActionsNarrow: Story = {
       </AlertDialogContent>
     </AlertDialog>
   ),
-  parameters: { chromatic: { viewports: [320] } },
+  parameters: { visual: { modes: { 'small-phone': { width: 320 } } } },
 };
 
 /** Waits `ms`, standing in for a request; resolves to whether it succeeded. */
@@ -204,7 +204,7 @@ export const AsyncWithRetry: Story = {
   render: () => <AsyncDelete failFirst />,
 };
 
-/** `pending` held on, so Chromatic captures the busy panel and Action's Spinner. */
+/** `pending` held on, so the visual tests capture the busy panel and Action's Spinner. */
 export const Pending: Story = {
   render: () => (
     <AlertDialog defaultOpen pending>

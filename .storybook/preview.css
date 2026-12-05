@@ -7,15 +7,15 @@
  *
  * Pharos components set their own `font-family`, but raw markup in a story
  * (a bare `<label>`, prose) and any element that only inherits font fell back
- * to Storybook's DEFAULT base — so Chromatic snapshotted that text in the
- * wrong typeface. Per the DS contract (D8/D9) the *consumer* provides the base
+ * to Storybook's DEFAULT base — so the visual snapshots (then Chromatic)
+ * captured that text in the wrong typeface. Per the DS contract (D8/D9) the *consumer* provides the base
  * typography; this makes the canvas render like a real consumer whose app sets
  * the DS type (e.g. examples/saas-demo). Scoped to `#storybook-root` (canvas)
  * so docs pages (`#storybook-docs`) keep their own typography.
  *
- * DELIBERATE re-baseline: this shifts the inherited text (and its color) of
- * every component snapshot to the DS type — ~50 Chromatic changes to accept
- * knowingly (typography/color only, no behaviour). The webfonts load in
+ * DELIBERATE re-baseline when it landed: it shifted the inherited text (and
+ * its color) of every component snapshot to the DS type — ~50 Chromatic
+ * changes accepted knowingly (typography/color only, no behaviour). The webfonts load in
  * preview.ts. */
 #storybook-root {
   font-family: var(--pharos-font-family-sans);
@@ -52,7 +52,7 @@
 }
 
 /* Layout for the multi-component overview gallery (Pharos/Overview).
- * One Chromatic snapshot covers every published component, so the layout
+ * One visual capture covers every published component, so the layout
  * has to be deterministic — fixed gaps, no auto-fit reflow that would
  * change baselines when a viewport tweaks. */
 

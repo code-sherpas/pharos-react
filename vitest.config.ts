@@ -4,18 +4,31 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { emulateReducedMotion } from './tests/visual/commands';
+import { DEFAULT_THRESHOLD } from './tests/visual/parameters';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 
-// Two Vitest projects, selected via `--project`:
-//   • unit      → the Testing Library suite under tests/ (jsdom, fast).
-//                 This is what `pnpm test` runs, in CI and at release.
-//   • storybook → every *.stories.tsx rendered in a real browser by
-//                 addon-vitest and scanned by axe. This is what makes the
-//                 `a11y.test: 'error'` parameter in .storybook/preview.ts
-//                 actually fail on violations — jsdom cannot compute the
-//                 layout/roles axe needs. Run via `pnpm test:storybook`
-//                 (needs Playwright's Chromium installed).
+// How different a capture may be from its reference. References are taken in
+// one pinned container, where the same story renders the same pixels on every
+// run, so the comparison can be strict:
+//   • threshold — how far apart two colours may be (pixelmatch's YIQ distance,
+//     0–1) before a pixel counts as different. One step of a Pharos colour
+//     ramp is at least 0.012 apart (neutral-50 → neutral-100, the closest
+//     pair) and primary-600 → primary-700 is 0.081, under Vitest's default of
+//     0.1, which is why the default let that change through. 0.01 sees every
+//     one-step token change.
+//   • pixelmatch still ignores anti-aliased edge pixels (`includeAA: false`,
+//     its default), so a sub-pixel shift of a glyph edge is not a failure.
+//   • allowedMismatchedPixels: 0 — any pixel beyond the threshold fails.
+// A story can set its own threshold (`parameters.visual.threshold`), which the
+// capture hook passes over this one.
+const VISUAL_COMPARATOR = {
+  threshold: DEFAULT_THRESHOLD,
+  includeAA: false,
+  allowedMismatchedPixels: 0,
+};
+
 export default defineConfig({
   test: {
     projects: [
@@ -48,6 +61,48 @@ export default defineConfig({
           // preview.ts annotations (token CSS, font loaders, a11y config)
           // automatically. A manual setProjectAnnotations here would only
           // conflict with that.
+        },
+      },
+      {
+        plugins: [storybookTest({ configDir: join(rootDir, '.storybook') })],
+        test: {
+          name: 'visual',
+          setupFiles: './tests/visual/capture-stories.ts',
+          // axe already runs in the `storybook` project; here it would only
+          // double the time of every story.
+          provide: { 'storybook/test-provided': { a11y: false } },
+          browser: {
+            enabled: true,
+            // The full Chromium, not the headless shell Playwright picks for
+            // headless by default: it renders like the browser people use.
+            // The page is exactly the base screen: Vitest scales its test
+            // iframe down to fit a smaller page, which would shrink every
+            // capture (Playwright's default page is 1280×720).
+            provider: playwright({
+              launchOptions: { channel: 'chromium' },
+              contextOptions: { viewport: { width: 1200, height: 900 } },
+            }),
+            headless: true,
+            instances: [{ browser: 'chromium' }],
+            // For the modes that capture with reduced motion.
+            commands: { emulateReducedMotion },
+            expect: {
+              toMatchScreenshot: {
+                comparatorName: 'pixelmatch',
+                comparatorOptions: VISUAL_COMPARATOR,
+                resolveScreenshotPath: function referencePath({ arg, ext, root }) {
+                  return `${root}/tests/visual/references/${arg}${ext}`;
+                },
+                // The captures of a failed comparison (`<reference>-actual`,
+                // `-diff`, and `-reference` for a missing reference), flat and
+                // named after the reference, where tests/visual/reporter.ts
+                // collects them for the check's artifact.
+                resolveDiffPath: function capturePath({ arg, ext, root, attachmentsDir }) {
+                  return `${root}/${attachmentsDir}/visual/${arg}${ext}`;
+                },
+              },
+            },
+          },
         },
       },
     ],

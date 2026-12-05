@@ -32,20 +32,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # `pnpm install` triggers the `postinstall` script, which regenerates
-      # `.pharos-tokens.fingerprint` from the resolved `pharos-tokens`
-      # contents in `node_modules/`. If the committed fingerprint disagrees
-      # with reality (developer forgot to commit it after a dep bump), this
-      # step fails the build and prints a precise remediation message.
-      # Required for the `chromaui/action` step in chromatic.yml to trust
-      # the fingerprint as a TurboSnap external.
-      - name: Verify pharos-tokens fingerprint is current
-        run: |
-          if ! git diff --exit-code .pharos-tokens.fingerprint; then
-            echo "::error file=.pharos-tokens.fingerprint::pharos-tokens fingerprint is stale. Run \`pnpm install\` locally and commit the updated .pharos-tokens.fingerprint."
-            exit 1
-          fi
-
       - name: Build
         run: pnpm build
 
@@ -100,6 +86,83 @@ jobs:
       - name: Story accessibility tests
         run: pnpm test:storybook
 
+  # The pinned container's image, read from pnpm-lock.yaml (the official
+  # Playwright image of the version the lockfile installs), so a Playwright
+  # bump — Dependabot's included — runs `visual tests` in its new image with
+  # nothing to edit by hand.
+  visual-tests-image:
+    name: visual tests image
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            pnpm-lock.yaml
+            scripts/visual-tests.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Read the pinned container image
+        id: image
+        run: echo "image=$(bash scripts/visual-tests.sh --print-image)" >> "$GITHUB_OUTPUT"
+
+  # Every story captured after its `play` and compared with its reference PNG
+  # in tests/visual/references/ (tests/visual/capture-stories.ts). Runs in the
+  # pinned container, the only place references are generated, so it gives
+  # the same pixels as `pnpm test:visual` on any machine. It always runs, on
+  # every change, and in the merge queue it compares what main renders with
+  # the queued change. It also fails on an orphan reference — one no story or
+  # mode captures any more — naming it. When it fails, the check's summary
+  # lists what differs and the `visual-differences` artifact carries, for
+  # each one, the actual capture, the reference and the difference
+  # (tests/visual/reporter.ts). A change it reports is accepted by committing
+  # the new references: the `update-visual-references` label
+  # (update-visual-references.yml) or `pnpm test:visual:update`, which the
+  # pull request's diff then shows. Separate from `story accessibility
+  # (axe)`, whose check name main's ruleset requires and which runs on the
+  # host's Chromium.
+  #
+  # A required check that is skipped counts as passed, so this job must never
+  # be skipped: it runs even when `visual tests image` failed (`!cancelled()`)
+  # and then fails: with no image the job either cannot start its container
+  # (a failed job) or runs on the runner itself, where its first step fails.
+  visual-tests:
+    name: visual tests
+    needs: visual-tests-image
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ needs.visual-tests-image.outputs.image }}
+      options: --ipc=host
+    steps:
+      - name: Check the pinned container image
+        env:
+          IMAGE_JOB: ${{ needs.visual-tests-image.result }}
+          IMAGE: ${{ needs.visual-tests-image.outputs.image }}
+        run: |
+          if [ "$IMAGE_JOB" != success ] || [ -z "$IMAGE" ]; then
+            echo "::error::The pinned container image could not be read from pnpm-lock.yaml (job 'visual tests image': $IMAGE_JOB). Nothing was compared; fix that job and run the check again."
+            exit 1
+          fi
+
+      # Only the commit under test (actions/checkout's default depth of 1):
+      # the references are plain files in it, no history needed.
+      - uses: actions/checkout@v7
+
+      - name: Visual tests
+        run: bash scripts/visual-tests.sh --in-container
+
+      # Only when the check fails: a passing run leaves no artifact.
+      - name: Upload the visual differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-differences
+          path: visual-test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   consumer-e2e:
     name: consumer harness (playwright e2e)
     runs-on: ubuntu-latest
@@ -133,7 +196,7 @@ jobs:
       # that consumes it via `workspace:*` (resolves to dist/) + styles.css +
       # tokens/css. Playwright then serves the built demo (vite preview) and
       # drives the real user flows. This gates PRs on the publish contract +
-      # composition — the layer unit/Storybook/Chromatic can't see. Separate
+      # composition — the layer unit/Storybook/visual tests can't see. Separate
       # from `pnpm test`; release.yml stays browser-free.
       - name: Build library (dist/ = the consumer contract)
         run: pnpm build

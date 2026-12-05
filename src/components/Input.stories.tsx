@@ -54,6 +54,8 @@ export const Playground: Story = {};
 
 export const Default: Story = {
   args: { placeholder: 'Default input' },
+  // The visual tests also capture it with keyboard focus (it has no hover style).
+  parameters: { visual: { states: ['focus'] } },
 };
 
 export const Disabled: Story = {

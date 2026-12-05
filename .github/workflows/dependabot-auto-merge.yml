@@ -4,7 +4,7 @@ name: Dependabot auto-merge
 # Major bumps and any runtime-dependency change keep waiting for a human review.
 #
 # `gh pr merge --auto --squash` only flips the merge switch — GitHub still requires
-# every required status check (CI, CodeQL, Chromatic) to pass. With the merge queue
+# every required status check (CI — the visual tests included — and CodeQL) to pass. With the merge queue
 # on main, it then adds the PR to the queue, which merges it with its own method.
 # This workflow does not bypass branch protection.
 #
@@ -12,7 +12,9 @@ name: Dependabot auto-merge
 #   - Repository setting "Allow auto-merge" must be enabled.
 #   - Any secret used by a workflow that runs on Dependabot PRs must also exist
 #     under Settings → Secrets and variables → Dependabot (Actions secrets are
-#     not exposed to Dependabot's restricted token). Today: CHROMATIC_PROJECT_TOKEN.
+#     not exposed to Dependabot's restricted token). Today: RELEASE_APP_PRIVATE_KEY,
+#     for update-visual-references.yml when its label is added to a Dependabot
+#     pull request and GitHub runs it with Dependabot's secrets.
 
 on:
   pull_request:

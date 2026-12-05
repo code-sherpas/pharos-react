@@ -142,9 +142,12 @@ vite.config.ts.timestamp-*
 storybook-static
 build-storybook.log
 
-# Chromatic
-chromatic.log
-chromatic-diagnostics.json
+# Visual tests: the captures and diffs Vitest writes when a story does not
+# match its reference, and the actual / reference / diff of each failure the
+# visual reporter gathers from them (the references themselves,
+# tests/visual/references/, are committed)
+.vitest-attachments
+visual-test-results
 
 # IDE
 .idea
