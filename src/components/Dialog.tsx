@@ -278,6 +278,12 @@ function useFollowVisualViewport(popup: HTMLElement | null): void {
  * use to place the panel. Crossing the breakpoint with the dialog open
  * changes the form without that motion: the panel goes straight to its new
  * place instead of sliding half off the screen on every rotation.
+ *
+ * Only while it is open. Turning transitions off while it closes would cancel
+ * the closing motion, and Base UI unmounts the dialog when that motion ends,
+ * not when it is cancelled: the dialog would never finish closing, and its
+ * backdrop would stay over the page. So a dialog that is closing finishes its
+ * closing motion in the new form.
  */
 function useModeChangeWithoutMotion(popup: HTMLElement | null, mode: DialogMode): void {
   const previousMode = useRef(mode);
@@ -285,7 +291,7 @@ function useModeChangeWithoutMotion(popup: HTMLElement | null, mode: DialogMode)
     function changeFormInPlace() {
       if (previousMode.current === mode) return;
       previousMode.current = mode;
-      if (popup === null) return;
+      if (popup === null || !popup.hasAttribute('data-open')) return;
       const transition = popup.style.transition;
       popup.style.transition = 'none';
       // Apply the new form's styles while transitions are off.
