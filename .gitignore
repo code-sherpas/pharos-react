@@ -143,9 +143,11 @@ storybook-static
 build-storybook.log
 
 # Visual tests: the captures and diffs Vitest writes when a story does not
-# match its reference (the references themselves, tests/visual/references/,
-# are committed)
+# match its reference, and the actual / reference / diff of each failure the
+# visual reporter gathers from them (the references themselves,
+# tests/visual/references/, are committed)
 .vitest-attachments
+visual-test-results
 
 # IDE
 .idea

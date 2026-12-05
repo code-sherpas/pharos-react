@@ -13,3 +13,4 @@ yarn.lock
 examples/*/playwright-report
 examples/*/test-results
 .vitest-attachments
+visual-test-results

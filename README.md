@@ -74,6 +74,9 @@ the version in `pnpm-lock.yaml`, so you need Docker:
 Without Docker, add the `update-visual-references` label to the pull request
 (you need write access, and the branch must be in this repository): CI
 regenerates the references, commits them to the branch and removes the label.
+When the check fails, its summary lists the stories and modes that differ and
+the run's `visual-differences` artifact has the actual capture, the reference
+and the difference of each (locally: `visual-test-results/`).
 
 A story says how it is captured with its `visual` parameter:
 `{ modes: { phone: { width: 375 } } }` captures it at that width instead of

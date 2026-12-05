@@ -112,8 +112,10 @@ jobs:
   # pinned container, the only place references are generated, so it gives
   # the same pixels as `pnpm test:visual` on any machine. It always runs, on
   # every change, and in the merge queue it compares what main renders with
-  # the queued change. A change it reports is accepted by committing
-  # the new references: the `update-visual-references` label
+  # the queued change. When it fails, the check's summary lists what differs
+  # and the `visual-differences` artifact carries, for each one, the actual
+  # capture, the reference and the difference (tests/visual/reporter.ts). A
+  # change it reports is accepted by committing the new references: the `update-visual-references` label
   # (update-visual-references.yml) or `pnpm test:visual:update`, which the
   # pull request's diff then shows. Separate from `story accessibility
   # (axe)`, whose check name main's ruleset requires and which runs on the
@@ -132,6 +134,16 @@ jobs:
 
       - name: Visual tests
         run: bash scripts/visual-tests.sh --in-container
+
+      # Only when the check fails: a passing run leaves no artifact.
+      - name: Upload the visual differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-differences
+          path: visual-test-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   consumer-e2e:
     name: consumer harness (playwright e2e)

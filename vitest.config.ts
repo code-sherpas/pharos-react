@@ -87,6 +87,13 @@ export default defineConfig({
                 resolveScreenshotPath: function referencePath({ arg, ext, root }) {
                   return `${root}/tests/visual/references/${arg}${ext}`;
                 },
+                // The captures of a failed comparison (`<reference>-actual`,
+                // `-diff`, and `-reference` for a missing reference), flat and
+                // named after the reference, where tests/visual/reporter.ts
+                // collects them for the check's artifact.
+                resolveDiffPath: function capturePath({ arg, ext, root, attachmentsDir }) {
+                  return `${root}/${attachmentsDir}/visual/${arg}${ext}`;
+                },
               },
             },
           },
