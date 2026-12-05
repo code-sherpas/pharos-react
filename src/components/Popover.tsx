@@ -100,6 +100,18 @@ export interface PopoverContentProps extends ComponentProps<typeof BasePopover.P
   alignOffset?: ComponentProps<typeof BasePopover.Positioner>['alignOffset'];
 }
 
+/**
+ * When the popover fits on neither side of its axis — a low window, long
+ * content — it stays on that axis and shrinks to the room left there,
+ * scrolling its content (`max-height: var(--available-height)` in the CSS),
+ * instead of jumping to the trigger's flank and covering what sits beside
+ * it. Base UI's Popover falls back to the other axis by default
+ * (`fallbackAxisSide: 'end'`, meant for popups that do not scroll); its Menu
+ * and Select already stay on theirs (`'none'`), so DropdownMenu, Select and
+ * Combobox behave the same way. With room on the chosen side nothing changes.
+ */
+const STAY_ON_THE_TRIGGERS_AXIS = { fallbackAxisSide: 'none' } as const;
+
 export function PopoverContent({
   side = 'bottom',
   align = 'center',
@@ -117,6 +129,7 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
+        collisionAvoidance={STAY_ON_THE_TRIGGERS_AXIS}
       >
         <BasePopover.Popup
           data-pharos-slot="popover-content"

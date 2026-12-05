@@ -34,10 +34,25 @@
   z-index: var(--pharos-z-index-popover);
 }
 
-/* === Floating surface (Popover.Popup) === */
+/* === Floating surface (Popover.Popup) ===
+ * A low window — a phone held sideways, a small laptop window — may not
+ * have room for long content. The surface never grows past the space Base
+ * UI measures between the trigger and the viewport edge
+ * (`--available-height`, set on the Positioner, collision padding already
+ * taken off) and scrolls its content instead, the way Select and Combobox
+ * already do. Focus moving to a control inside scrolls it into view, and
+ * the arrow keys and Page Up / Page Down scroll the surface. With room to
+ * spare `max-height` never binds, so the popover looks exactly as before.
+ * No height breakpoint and no token: the limit is whatever room is left. */
 .content {
   box-sizing: border-box;
-  max-width: 20rem;
+  /* Never wider than the window either: at 320px, the narrowest width a
+   * page must reflow to, 20rem alone would overflow by the collision
+   * padding. */
+  max-width: min(20rem, var(--available-width));
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--pharos-spacing-4);
 
   background-color: var(--pharos-color-base-white);

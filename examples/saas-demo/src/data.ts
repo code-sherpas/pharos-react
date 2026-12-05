@@ -59,11 +59,45 @@ export const SKILLS = [
   'Node.js',
 ];
 
+/**
+ * Long on purpose: in a low window (a phone held sideways, a small laptop
+ * window) the notifications popover has more than fits, so the harness proves
+ * it stays on screen and scrolls its content (e2e/low-window.spec.ts).
+ */
 export const NOTIFICATIONS = [
   'Grace commented on “Q3 roadmap”.',
   'Alan invited you to “Design review”.',
   'Your export is ready to download.',
+  'Margaret assigned you “Accessibility audit”.',
+  'Linus replied to your comment on “Release notes”.',
+  'The “Platform” project moved to In review.',
+  'Barbara shared “Hiring plan” with the team.',
+  'Your weekly report for the Design team is ready.',
+  'Ken mentioned you in “Incident review, 2 December”.',
+  'Two members accepted their invitation to Nimbus.',
+  'Edsger requested your review on “Taxonomy changes”.',
+  'Billing: your plan renews on 1 January.',
 ];
+
+/**
+ * The workspaces the signed-in person belongs to, offered in the account
+ * menu. Long on purpose, like {@link NOTIFICATIONS}: the account menu has more
+ * rows than a low window can show, so it must scroll inside itself.
+ */
+export const WORKSPACES = [
+  'Nimbus',
+  'Nimbus Labs',
+  'Design guild',
+  'Infrastructure',
+  'Growth squad',
+  'Research',
+  'Customer success',
+  'Hiring committee',
+  'Security council',
+  'Docs and handbook',
+] as const;
+
+export type Workspace = (typeof WORKSPACES)[number];
 
 /** Topics of this quarter's projects — content identity, so accent Badges. */
 export const PROJECT_TOPICS = ['Design', 'Platform', 'Growth'];

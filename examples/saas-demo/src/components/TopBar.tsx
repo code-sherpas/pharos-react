@@ -23,8 +23,8 @@ import {
   SelectTrigger,
 } from '@code-sherpas/pharos-react';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, FolderOpen, LogOut, Settings as SettingsIcon, Users } from 'lucide-react';
-import { NOTIFICATIONS, initials } from '../data';
+import { Bell, Check, FolderOpen, LogOut, Settings as SettingsIcon, Users } from 'lucide-react';
+import { NOTIFICATIONS, WORKSPACES, initials, type Workspace } from '../data';
 import { NewProjectSheet } from './NewProjectSheet';
 import type { Page } from '../Shell';
 
@@ -60,6 +60,7 @@ const NAV: { id: Page; label: string }[] = [
 export function TopBar({ user, page, onNavigate, onOpenOwnProjects, onSignOut }: TopBarProps) {
   const bar = useRef<HTMLElement>(null);
   const [language, setLanguage] = useState<Language>('English');
+  const [workspace, setWorkspace] = useState<Workspace>('Nimbus');
   useEffect(function publishWhereTheBarEnds() {
     const element = bar.current;
     if (element === null) return;
@@ -179,6 +180,35 @@ export function TopBar({ user, page, onNavigate, onOpenOwnProjects, onSignOut }:
                   <FolderOpen size={16} aria-hidden="true" /> Your projects
                 </DropdownMenuItem>
               )}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            {/*
+             * The workspaces the person belongs to: more rows than a low
+             * window can show, so the menu scrolls inside itself and the
+             * arrow keys still reach «Sign out» (e2e/low-window.spec.ts).
+             * The current one says so in its name and with a check mark.
+             */}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Switch workspace</DropdownMenuLabel>
+              {WORKSPACES.map(function workspaceItem(option) {
+                const current = option === workspace;
+                return (
+                  <DropdownMenuItem
+                    key={option}
+                    aria-label={current ? `${option} (current workspace)` : option}
+                    onClick={function switchWorkspace() {
+                      setWorkspace(option);
+                    }}
+                  >
+                    {current ? (
+                      <Check size={16} aria-hidden="true" />
+                    ) : (
+                      <span className="menu-icon-space" aria-hidden="true" />
+                    )}
+                    {option}
+                  </DropdownMenuItem>
+                );
+              })}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={onSignOut}>

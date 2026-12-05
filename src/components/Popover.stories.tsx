@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   Popover,
   PopoverTrigger,
@@ -196,4 +197,73 @@ export const Sides: Story = {
       ))}
     </div>
   ),
+};
+
+/* More changes than any window shows at once: what a low window — a phone
+ * held sideways, a small laptop window — does to a long popover. */
+const CHANGES = Array.from({ length: 24 }, function changeLine(_, index) {
+  return `Change ${index + 1}: the report now groups skills by pillar.`;
+});
+
+/** A popover with more content than the window has room for — a phone held
+ * sideways, a small laptop window. It stays inside the window, below its
+ * trigger and no taller than the room left there, and scrolls its content:
+ * focus moving to a control brings it into view, and Home / End, the arrow
+ * keys and the mouse wheel scroll it. With room to spare a popover never
+ * scrolls and looks as it always did. */
+export const LowWindow: Story = {
+  parameters: { layout: 'fullscreen', chromatic: { viewports: [844] } },
+  render: () => (
+    <div style={{ padding: 'var(--pharos-spacing-4)' }}>
+      <Popover>
+        <PopoverTrigger render={<Button intent="secondary">What’s new</Button>} />
+        <PopoverContent align="start">
+          <PopoverTitle>What’s new</PopoverTitle>
+          <ul
+            style={{
+              margin: 'var(--pharos-spacing-2) 0',
+              paddingInlineStart: 'var(--pharos-spacing-4)',
+            }}
+          >
+            {CHANGES.map(function changeItem(change) {
+              return <li key={change}>{change}</li>;
+            })}
+          </ul>
+          <PopoverClose
+            render={
+              <Button intent="ghost" size="sm">
+                Close
+              </Button>
+            }
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const trigger = canvas.getByRole('button', { name: 'What’s new' });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const popover = await page.findByRole('dialog', { name: 'What’s new' });
+    const close = page.getByRole('button', { name: 'Close' });
+    await waitFor(() => expect(close).toHaveFocus());
+
+    const shown = popover.getBoundingClientRect();
+    await expect(shown.top).toBeGreaterThanOrEqual(trigger.getBoundingClientRect().bottom);
+    await expect(shown.bottom).toBeLessThanOrEqual(window.innerHeight);
+    await expect(popover.scrollHeight).toBeGreaterThan(popover.clientHeight);
+
+    // Focus moved to the control at the end, so the surface scrolled it into
+    // view. (Home / End and the wheel scroll it natively: synthetic key
+    // events cannot, so the consumer harness covers them with real keys —
+    // examples/saas-demo/e2e/low-window.spec.ts.)
+    await waitFor(() => {
+      const box = close.getBoundingClientRect();
+      const visible = popover.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(Math.floor(visible.top));
+      expect(box.bottom).toBeLessThanOrEqual(Math.ceil(visible.bottom));
+    });
+  },
 };
