@@ -4,9 +4,10 @@
 // `play`. This hook runs after that test body and captures the story: for
 // each of its modes — and, in each mode, for each interaction state the story
 // asks for — it renders the story again from scratch on a screen of that
-// width (and with reduced motion, when the mode says so), puts it in that state, freezes animations, waits for fonts and
-// images, crops to the story's content plus whatever overlays it opened, and
-// compares the result with the reference PNG in tests/visual/references/.
+// width (with reduced motion, or right to left, when the mode says so), puts
+// it in that state, freezes animations, waits for fonts and images, crops to
+// the story's content plus whatever overlays it opened, and compares the
+// result with the reference PNG in tests/visual/references/.
 //
 // References are only meaningful when generated in the pinned container
 // (scripts/visual-tests.sh): run `pnpm test:visual` / `pnpm test:visual:update`.
@@ -105,9 +106,22 @@ function isEmptyBoxThatPaintsNothing(element: Element): boolean {
   );
 }
 
+/**
+ * An element hidden the screen-reader-only way — clipped to nothing — paints
+ * nothing either. The case that matters: the form input Base UI keeps next to
+ * a Select or Combobox, fixed at the top-left corner of the screen, which in
+ * a right-to-left capture (the story on the right) would stretch the crop
+ * across the whole screen.
+ */
+function isVisuallyHidden(element: Element): boolean {
+  const style = getComputedStyle(element);
+  return style.clipPath === 'inset(50%)' || style.clip === 'rect(0px, 0px, 0px, 0px)';
+}
+
 function isCapturable(element: Element): boolean {
   if (element.hasAttribute(FRAME_ATTRIBUTE)) return false;
   if (isEmptyBoxThatPaintsNothing(element)) return false;
+  if (isVisuallyHidden(element)) return false;
   return element.checkVisibility({ visibilityProperty: true });
 }
 
@@ -313,9 +327,11 @@ async function captureOne(
   const leftovers: Element[] = [canvas];
   // `finally`, not a result: whatever happens to this capture, the next one —
   // and the next story — must start from a page without this one's canvas,
-  // frame, frozen motion or emulated preference.
+  // frame, frozen motion, direction or emulated preference.
   const reducedMotion = capture.settings.reducedMotion === true;
+  const documentDirection = document.documentElement.getAttribute('dir');
   try {
+    if (capture.settings.direction === 'rtl') document.documentElement.setAttribute('dir', 'rtl');
     if (reducedMotion) {
       await commands.emulateReducedMotion(true);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -342,6 +358,8 @@ async function captureOne(
   } finally {
     for (const leftover of leftovers) leftover.remove();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (documentDirection === null) document.documentElement.removeAttribute('dir');
+    else document.documentElement.setAttribute('dir', documentDirection);
     if (reducedMotion) await commands.emulateReducedMotion(false);
   }
 }

@@ -5,6 +5,7 @@
 //   parameters: { visual: { modes: {
 //     base: { width: 1200 },
 //     'reduced-motion': { width: 1200, reducedMotion: true },
+//     rtl: { width: 1200, direction: 'rtl' },
 //   } } }
 //   parameters: { visual: { states: ['hover', 'focus'] } }
 //   parameters: { visual: { threshold: 0.05, ignore: ['[data-clock]'] } }
@@ -23,6 +24,8 @@ export interface VisualMode {
    * guards is how the component looks when it honours the preference.
    */
   readonly reducedMotion?: boolean;
+  /** `'rtl'` captures with `dir="rtl"` on the document, as a right-to-left page has it. */
+  readonly direction?: 'ltr' | 'rtl';
 }
 
 /**
@@ -91,7 +94,7 @@ const KNOWN_PARAMETER_KEYS = new Set([
   'threshold',
   'ignore',
 ]);
-const KNOWN_MODE_KEYS = new Set(['width', 'reducedMotion']);
+const KNOWN_MODE_KEYS = new Set(['width', 'reducedMotion', 'direction']);
 const MODE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** What a story asked for, once checked: either nothing, or what to capture. */
@@ -147,7 +150,15 @@ function readMode(storyId: string, name: string, value: unknown): VisualMode {
       `${storyId}: visual mode "${name}" has a \`reducedMotion\` that is not a boolean.`,
     );
   }
-  return { width, ...(reducedMotion === true ? { reducedMotion } : {}) };
+  const { direction } = value;
+  if (direction !== undefined && direction !== 'ltr' && direction !== 'rtl') {
+    throw new Error(`${storyId}: visual mode "${name}" needs a \`direction\` of "ltr" or "rtl".`);
+  }
+  return {
+    width,
+    ...(reducedMotion === true ? { reducedMotion } : {}),
+    ...(direction === 'rtl' ? { direction } : {}),
+  };
 }
 
 /**

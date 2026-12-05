@@ -69,6 +69,10 @@ export const Default: Story = {
 
 /** `defaultOpen` so the visual tests capture the popup and the option rows. */
 export const OpenList: Story = {
+  // Also captured right to left (dir="rtl" on the document).
+  parameters: {
+    visual: { modes: { base: { width: 1200 }, rtl: { width: 1200, direction: 'rtl' } } },
+  },
   render: () => (
     <Combobox items={FRUITS} defaultOpen>
       <ComboboxControl>
