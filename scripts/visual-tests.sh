@@ -12,6 +12,10 @@
 #
 # Anything else is passed on to Vitest, e.g. one stories file:
 #   pnpm test:visual src/components/Button.stories.tsx
+#
+# When something fails, visual-test-results/<reference>/ holds the actual
+# capture, the reference and the difference (tests/visual/reporter.ts).
+#
 # CI runs inside the same image (.github/workflows/ci.yml, job `visual-tests`,
 # and .github/workflows/update-visual-references.yml), which it takes from
 # --print-image, and calls this script with --in-container.
@@ -90,7 +94,8 @@ run_in_container() {
   check_pinned_versions
   # Filters go before the options: `--update` takes an optional value and
   # would swallow a file name that followed it.
-  local vitest_args=(run "${vitest_extra[@]}" --project visual)
+  local vitest_args=(run "${vitest_extra[@]}" --project visual
+    --reporter=default --reporter=./tests/visual/reporter.ts)
   if [[ "$update" == true ]]; then
     vitest_args+=(--update)
   fi

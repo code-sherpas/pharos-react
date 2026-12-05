@@ -9,9 +9,10 @@
 //
 // References are only meaningful when generated in the pinned container
 // (scripts/visual-tests.sh): run `pnpm test:visual` / `pnpm test:visual:update`.
-import { afterEach, beforeAll, expect } from 'vitest';
+import { afterEach, beforeAll, expect, recordArtifact } from 'vitest';
 import type { TestContext } from 'vitest';
 import { commands, page } from 'vitest/browser';
+import type { VisualFailureArtifact } from './artifacts';
 import { BASE_SCREEN, planVisualCapture, referenceName } from './parameters';
 
 /** The part of the composed story (addon-vitest puts it on the test context) this hook uses. */
@@ -188,7 +189,7 @@ function createCanvas(layout: unknown): HTMLElement {
   return canvas;
 }
 
-async function captureMode(story: ComposedStory, mode: string, width: number): Promise<void> {
+async function captureMode(story: ComposedStory, reference: string, width: number): Promise<void> {
   await page.viewport(width, BASE_SCREEN.height);
   await resetPointer();
   window.scrollTo(0, 0);
@@ -206,9 +207,7 @@ async function captureMode(story: ComposedStory, mode: string, width: number): P
     leftovers.push(frame);
     // Through a locator, not the element: Vitest compares a locator's
     // screenshot once, while an element is retried until the hook times out.
-    await expect
-      .element(page.elementLocator(frame))
-      .toMatchScreenshot(referenceName(story.id, mode));
+    await expect.element(page.elementLocator(frame)).toMatchScreenshot(reference);
   } finally {
     for (const leftover of leftovers) leftover.remove();
   }
@@ -223,12 +222,33 @@ beforeAll(async function prepareThePage() {
   await document.fonts.ready;
 });
 
+function failureMessage(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
+}
+
 afterEach(async function captureStory(context: TestContext & { story?: ComposedStory }) {
-  const { story } = context;
-  if (!story || context.task.result?.state === 'fail') return;
+  const { story, task } = context;
+  if (!story || task.result?.state === 'fail') return;
   const plan = planVisualCapture(story.id, story.parameters.visual);
-  if (plan.kind === 'disabled') return;
-  for (const [mode, { width }] of plan.modes) {
-    await captureMode(story, mode, width);
+  const modes = plan.kind === 'capture' ? plan.modes : [];
+  // Every mode is captured even after one fails, so the check reports — and
+  // the artifacts carry — every difference at once, not one per push.
+  const failures: string[] = [];
+  for (const [mode, { width }] of modes) {
+    const reference = referenceName(story.id, mode);
+    const [outcome] = await Promise.allSettled([captureMode(story, reference, width)]);
+    if (outcome.status === 'fulfilled') continue;
+    const message = failureMessage(outcome.reason);
+    failures.push(`Mode "${mode}" (${reference}):\n${message}`);
+    await recordArtifact(task, {
+      type: 'pharos-visual:failure',
+      reference,
+      storyId: story.id,
+      mode,
+      message,
+    } satisfies VisualFailureArtifact);
+  }
+  if (failures.length > 0) {
+    throw new Error(failures.join('\n\n'));
   }
 });

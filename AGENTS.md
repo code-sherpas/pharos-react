@@ -332,6 +332,11 @@ is captured full screen) and compares it with
   pixels ignored: enough to catch a one-step token change (the closest Pharos
   ramp steps are 0.012 apart; Vitest's default 0.1 misses primary-600 →
   primary-700).
+- **When it fails**, the check's summary lists every story and mode that
+  differs, and the run's `visual-differences` artifact carries the actual
+  capture, the reference and the difference of each, in a folder named after
+  the reference (`tests/visual/reporter.ts`; locally, `visual-test-results/`).
+  A passing run uploads nothing.
 - **Accepting a change** is committing the new references with the change:
   add the `update-visual-references` label to the pull request (the
   `Update visual references` workflow regenerates them in the pinned
