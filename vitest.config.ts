@@ -4,6 +4,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { emulateReducedMotion } from './tests/visual/commands';
 import { DEFAULT_THRESHOLD } from './tests/visual/parameters';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +84,8 @@ export default defineConfig({
             }),
             headless: true,
             instances: [{ browser: 'chromium' }],
+            // For the modes that capture with reduced motion.
+            commands: { emulateReducedMotion },
             expect: {
               toMatchScreenshot: {
                 comparatorName: 'pixelmatch',

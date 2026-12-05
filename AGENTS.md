@@ -327,7 +327,14 @@ screen) and compares it with
   Dependabot's included — moves the image with it; then the references are
   regenerated.
 - **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
-  name to `{ width }` and replaces the default `base` mode (1200 × 900);
+  name to `{ width, reducedMotion? }` and replaces the default `base` mode
+  (1200 × 900), so a story that adds a mode names `base` too;
+  `reducedMotion: true` captures with the browser reporting
+  `prefers-reduced-motion: reduce` (a Playwright command,
+  `tests/visual/commands.ts`). Animations are frozen in every capture, so such
+  a mode guards how the component looks when it honours the preference —
+  declared today by Spinner Default and Sheet Right, whose reduced-motion
+  captures equal their base ones until that look changes.
   `disable: true` skips the story. `states: ['hover', 'focus']` adds a
   capture per state in every mode, each rendered from scratch: `hover` puts
   the real pointer over the target, `focus` gives it keyboard focus (a key

@@ -31,6 +31,22 @@ describe('planVisualCapture', () => {
     });
   });
 
+  it('keeps a mode that asks for reduced motion', () => {
+    const plan = planVisualCapture(STORY, {
+      modes: { base: { width: 1200 }, 'reduced-motion': { width: 1200, reducedMotion: true } },
+    });
+    expect(plan.kind === 'capture' && plan.modes).toEqual([
+      ['base', { width: 1200 }],
+      ['reduced-motion', { width: 1200, reducedMotion: true }],
+    ]);
+  });
+
+  it('refuses a reducedMotion that is not a boolean', () => {
+    expect(() =>
+      planVisualCapture(STORY, { modes: { calm: { width: 1200, reducedMotion: 'reduce' } } }),
+    ).toThrow('`reducedMotion` that is not a boolean');
+  });
+
   it('keeps the states a story asks for and the element it names for them', () => {
     expect(planVisualCapture(STORY, { states: ['hover', 'focus'], target: 'input' })).toEqual({
       kind: 'capture',

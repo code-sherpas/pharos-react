@@ -55,6 +55,12 @@ export const Default: Story = {
 
 /** `defaultOpen` so the visual tests capture the docked panel + backdrop. */
 export const Right: Story = {
+  // Also captured with reduced motion, where the panel opens in place.
+  parameters: {
+    visual: {
+      modes: { base: { width: 1200 }, 'reduced-motion': { width: 1200, reducedMotion: true } },
+    },
+  },
   render: () => (
     <Sheet defaultOpen>
       <SheetTrigger render={<Button intent="secondary">Open</Button>} />
