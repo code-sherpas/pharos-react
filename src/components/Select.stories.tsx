@@ -57,6 +57,10 @@ export const Default: Story = {
 
 /** `defaultOpen` so the visual tests capture the popup surface and option states. */
 export const OpenListbox: Story = {
+  // Also captured right to left (dir="rtl" on the document).
+  parameters: {
+    visual: { modes: { base: { width: 1200 }, rtl: { width: 1200, direction: 'rtl' } } },
+  },
   render: () => (
     <Select defaultOpen defaultValue="organization" items={VISIBILITY}>
       <SelectTrigger aria-label="Visibility">

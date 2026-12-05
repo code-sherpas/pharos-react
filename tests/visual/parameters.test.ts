@@ -47,6 +47,22 @@ describe('planVisualCapture', () => {
     ).toThrow('`reducedMotion` that is not a boolean');
   });
 
+  it('keeps a mode that reads right to left', () => {
+    const plan = planVisualCapture(STORY, {
+      modes: { base: { width: 1200 }, rtl: { width: 1200, direction: 'rtl' } },
+    });
+    expect(plan.kind === 'capture' && plan.modes).toEqual([
+      ['base', { width: 1200 }],
+      ['rtl', { width: 1200, direction: 'rtl' }],
+    ]);
+  });
+
+  it('refuses a direction other than ltr or rtl', () => {
+    expect(() =>
+      planVisualCapture(STORY, { modes: { rtl: { width: 1200, direction: 'right' } } }),
+    ).toThrow('`direction` of "ltr" or "rtl"');
+  });
+
   it('keeps the states a story asks for and the element it names for them', () => {
     expect(planVisualCapture(STORY, { states: ['hover', 'focus'], target: 'input' })).toEqual({
       kind: 'capture',

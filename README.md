@@ -84,7 +84,8 @@ A story says how it is captured with its `visual` parameter:
 - `{ modes: { phone: { width: 375 } } }` captures it at that width instead of
   the 1200 × 900 base screen (the modes replace `base`, so name it too when
   adding one); a mode with `reducedMotion: true` captures it with
-  `prefers-reduced-motion: reduce`;
+  `prefers-reduced-motion: reduce`, and one with `direction: 'rtl'` with
+  `dir="rtl"` on the document;
 - `{ states: ['hover', 'focus'] }` also captures it hovered and with keyboard
   focus, in every mode — on the first element the keyboard reaches, or on the
   one `target: '<css selector>'` names;

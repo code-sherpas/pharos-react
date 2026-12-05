@@ -327,8 +327,11 @@ screen) and compares it with
   Dependabot's included — moves the image with it; then the references are
   regenerated.
 - **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
-  name to `{ width, reducedMotion? }` and replaces the default `base` mode
-  (1200 × 900), so a story that adds a mode names `base` too;
+  name to `{ width, reducedMotion?, direction? }` and replaces the default
+  `base` mode (1200 × 900), so a story that adds a mode names `base` too;
+  `direction: 'rtl'` captures with `dir="rtl"` on the document — declared by
+  Breadcrumb SectionItemAndStep, Select OpenListbox and Combobox OpenList,
+  where the layout must mirror;
   `reducedMotion: true` captures with the browser reporting
   `prefers-reduced-motion: reduce` (a Playwright command,
   `tests/visual/commands.ts`). Animations are frozen in every capture, so such

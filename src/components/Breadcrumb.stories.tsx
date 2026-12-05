@@ -32,6 +32,10 @@ type Story = StoryObj<typeof Breadcrumb>;
 
 /** Section › item › step: the report of an assessment. */
 export const SectionItemAndStep: Story = {
+  // Also captured right to left (dir="rtl" on the document).
+  parameters: {
+    visual: { modes: { base: { width: 1200 }, rtl: { width: 1200, direction: 'rtl' } } },
+  },
   render: function SectionItemAndStep(args) {
     return (
       <Breadcrumb {...args}>
