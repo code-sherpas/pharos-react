@@ -347,6 +347,11 @@ is captured full screen) and compares it with
   and new captures and merging it accepts them. The merge queue runs the check
   on main plus the change, so a stale reference is rejected there: bring the
   branch up to date and add the label again.
+- **No orphans.** A reference no story or mode captures any more fails the
+  check, which names it; updating (the label, or `pnpm test:visual:update`
+  with no filter) deletes it. Orphans are only judged on a run of every story:
+  a filtered run (`pnpm test:visual <file>`) cannot tell an orphan from a story
+  it did not run.
 - **No network in a story.** A story that loads an image from the internet
   renders differently whenever that service does: use local assets
   (`stories/assets/`).
@@ -430,8 +435,8 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 - `pnpm test:storybook` — story a11y (axe) in a real Chromium (needs Playwright).
 - `pnpm test:visual` — every story compared with its reference capture, in the
   pinned Playwright container (needs Docker). `pnpm test:visual:update`
-  rewrites the references after an intended change; on a pull request, the
-  `update-visual-references` label does the same.
+  rewrites the references after an intended change and deletes the orphans;
+  on a pull request, the `update-visual-references` label does the same.
 - `pnpm test:e2e` — Playwright e2e over the consumer harness (run `pnpm build` first).
 - `pnpm dev:demo` — run the `examples/saas-demo` app locally (Vite dev).
 - `pnpm typecheck` — `tsc --noEmit`.

@@ -5,6 +5,17 @@
 import type { TestArtifactBase } from 'vitest';
 
 /**
+ * The references a story's test expects: one per mode, none when the story
+ * disables its capture. Recorded for every story whose `visual` parameter
+ * could be read, even when its test failed, so the reporter knows every
+ * reference that still has a story and can name the rest as orphans.
+ */
+export interface VisualPlanArtifact extends TestArtifactBase {
+  readonly type: 'pharos-visual:plan';
+  readonly references: readonly string[];
+}
+
+/**
  * One mode of a story whose capture failed: it differed from its reference,
  * had no reference, or could not be captured at all. `message` is the
  * failure, as Vitest reported it.
@@ -17,10 +28,12 @@ export interface VisualFailureArtifact extends TestArtifactBase {
   readonly message: string;
 }
 
+const planKey = Symbol('pharos-visual:plan');
 const failureKey = Symbol('pharos-visual:failure');
 
 declare module 'vitest' {
   interface TestArtifactRegistry {
+    [planKey]: VisualPlanArtifact;
     [failureKey]: VisualFailureArtifact;
   }
 }

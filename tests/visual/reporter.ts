@@ -5,12 +5,19 @@
 //     the reference and the difference into visual-test-results/<reference>/
 //     (CI uploads that folder as an artifact when the check fails);
 //   • writes what differs to the check's summary ($GITHUB_STEP_SUMMARY) and to
-//     the console.
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import type { Reporter, TestModule, Vitest } from 'vitest/node';
-import type { VisualFailureArtifact } from './artifacts';
-import { summaryMarkdown, type VisualFailure } from './report';
+//     the console;
+//   • finds the orphan references — files in tests/visual/references/ that no
+//     story or mode captures any more — and fails the run naming them, or,
+//     when the run updates the references, deletes them.
+//
+// Orphans are only looked for when the script says the whole suite ran
+// (PHAROS_VISUAL_WHOLE_SUITE=1): a filtered run cannot tell an orphan from a
+// reference of a story it did not run.
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import type { Reporter, SerializedError, TestModule, TestRunEndReason, Vitest } from 'vitest/node';
+import type { VisualFailureArtifact, VisualPlanArtifact } from './artifacts';
+import { checkOrphans, summaryMarkdown, type VisualFailure } from './report';
 
 /** The label that makes CI regenerate and commit the references (.github/workflows/update-visual-references.yml). */
 export const UPDATE_LABEL = 'update-visual-references';
@@ -21,15 +28,28 @@ export const REFERENCES_DIRECTORY = 'tests/visual/references';
 /** Where vitest.config.ts's resolveDiffPath puts the captures of failed comparisons. */
 export const CAPTURES_DIRECTORY = '.vitest-attachments/visual';
 
+function isPlan(artifact: { type: string }): artifact is VisualPlanArtifact {
+  return artifact.type === 'pharos-visual:plan';
+}
+
 function isFailure(artifact: { type: string }): artifact is VisualFailureArtifact {
   return artifact.type === 'pharos-visual:failure';
 }
 
+function referenceFiles(directory: string): string[] {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory)
+    .filter((file) => file.endsWith('.png'))
+    .map((file) => basename(file, '.png'));
+}
+
 export default class VisualReporter implements Reporter {
   private root = process.cwd();
+  private updating = false;
 
   onInit(vitest: Vitest): void {
     this.root = vitest.config.root;
+    this.updating = vitest.config.snapshotOptions.updateSnapshot === 'all';
     // Only this run's images: a leftover from an earlier run must not end up
     // in the artifact as if it were a difference of this one.
     rmSync(join(this.root, RESULTS_DIRECTORY), { recursive: true, force: true });
@@ -61,11 +81,23 @@ export default class VisualReporter implements Reporter {
     return found;
   }
 
-  onTestRunEnd(testModules: ReadonlyArray<TestModule>): void {
+  onTestRunEnd(
+    testModules: ReadonlyArray<TestModule>,
+    _unhandledErrors: ReadonlyArray<SerializedError>,
+    reason: TestRunEndReason,
+  ): void {
+    const planned = new Set<string>();
+    const testsWithoutPlan: string[] = [];
     const failures: VisualFailure[] = [];
+    let incomplete = reason === 'interrupted';
     for (const testModule of testModules) {
+      if (testModule.errors().length > 0) incomplete = true;
       for (const testCase of testModule.children.allTests()) {
-        for (const failure of testCase.artifacts().filter(isFailure)) {
+        const artifacts = testCase.artifacts();
+        const plan = artifacts.find(isPlan);
+        if (plan === undefined) testsWithoutPlan.push(testCase.fullName);
+        else for (const reference of plan.references) planned.add(reference);
+        for (const failure of artifacts.filter(isFailure)) {
           failures.push({
             reference: failure.reference,
             storyId: failure.storyId,
@@ -77,8 +109,27 @@ export default class VisualReporter implements Reporter {
       }
     }
 
+    const referencesDirectory = join(this.root, REFERENCES_DIRECTORY);
+    const orphans = checkOrphans({
+      wholeSuite: process.env.PHAROS_VISUAL_WHOLE_SUITE === '1',
+      incomplete,
+      testsWithoutPlan,
+      planned,
+      referenceFiles: referenceFiles(referencesDirectory),
+    });
+    const removedOrphans: string[] = [];
+    if (orphans.kind === 'checked' && this.updating) {
+      for (const name of orphans.orphans) {
+        rmSync(join(referencesDirectory, `${name}.png`));
+        removedOrphans.push(name);
+      }
+    }
+
     const summary = summaryMarkdown({
       failures,
+      orphans,
+      removedOrphans,
+      updating: this.updating,
       artifactName: DIFFERENCES_ARTIFACT,
       label: UPDATE_LABEL,
     });
@@ -90,5 +141,10 @@ export default class VisualReporter implements Reporter {
     }
     const stepSummary = process.env.GITHUB_STEP_SUMMARY;
     if (stepSummary) appendFileSync(stepSummary, `## Visual tests\n\n${summary}\n`);
+    if (orphans.kind === 'checked' && orphans.orphans.length > 0 && !this.updating) {
+      // Every story passed or not, an orphan fails the run: the reference no
+      // longer tests anything, and keeping it would hide that its story is gone.
+      process.exitCode = 1;
+    }
   }
 }

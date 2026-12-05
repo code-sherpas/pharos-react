@@ -7,11 +7,16 @@
 # gives the same pixels as CI.
 #
 #   bash scripts/visual-tests.sh               # compare (pnpm test:visual)
-#   bash scripts/visual-tests.sh --update      # rewrite the references (pnpm test:visual:update)
+#   bash scripts/visual-tests.sh --update      # rewrite the references and delete
+#                                              # the orphans (pnpm test:visual:update)
 #   bash scripts/visual-tests.sh --print-image # print the pinned image and exit
 #
 # Anything else is passed on to Vitest, e.g. one stories file:
 #   pnpm test:visual src/components/Button.stories.tsx
+#
+# Orphan references (no story or mode captures them any more) are only looked
+# for, and deleted by --update, when nothing else is passed: a run of part of
+# the stories cannot tell an orphan from a story it did not run.
 #
 # When something fails, visual-test-results/<reference>/ holds the actual
 # capture, the reference and the difference (tests/visual/reporter.ts).
@@ -98,6 +103,9 @@ run_in_container() {
     --reporter=default --reporter=./tests/visual/reporter.ts)
   if [[ "$update" == true ]]; then
     vitest_args+=(--update)
+  fi
+  if [[ ${#vitest_extra[@]} -eq 0 ]]; then
+    export PHAROS_VISUAL_WHOLE_SUITE=1
   fi
   corepack pnpm exec vitest "${vitest_args[@]}"
 }

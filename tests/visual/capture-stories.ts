@@ -12,7 +12,7 @@
 import { afterEach, beforeAll, expect, recordArtifact } from 'vitest';
 import type { TestContext } from 'vitest';
 import { commands, page } from 'vitest/browser';
-import type { VisualFailureArtifact } from './artifacts';
+import type { VisualFailureArtifact, VisualPlanArtifact } from './artifacts';
 import { BASE_SCREEN, planVisualCapture, referenceName } from './parameters';
 
 /** The part of the composed story (addon-vitest puts it on the test context) this hook uses. */
@@ -228,9 +228,17 @@ function failureMessage(reason: unknown): string {
 
 afterEach(async function captureStory(context: TestContext & { story?: ComposedStory }) {
   const { story, task } = context;
-  if (!story || task.result?.state === 'fail') return;
+  if (!story) return;
   const plan = planVisualCapture(story.id, story.parameters.visual);
   const modes = plan.kind === 'capture' ? plan.modes : [];
+  const references = modes.map(([mode]) => referenceName(story.id, mode));
+  // Before anything can fail: the reporter needs every story's references,
+  // also those of a story whose test failed, to tell orphans from the rest.
+  await recordArtifact(task, {
+    type: 'pharos-visual:plan',
+    references,
+  } satisfies VisualPlanArtifact);
+  if (task.result?.state === 'fail') return;
   // Every mode is captured even after one fails, so the check reports — and
   // the artifacts carry — every difference at once, not one per push.
   const failures: string[] = [];

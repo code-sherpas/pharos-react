@@ -3,7 +3,8 @@ name: Update visual references
 # Accepting a visual change from the pull request itself, without Docker — from
 # the web or the phone: add the `update-visual-references` label and this
 # workflow regenerates every reference in the pinned container (the same
-# `scripts/visual-tests.sh --update` as `pnpm test:visual:update`), commits whatever moved to the pull request's branch and
+# `scripts/visual-tests.sh --update` as `pnpm test:visual:update`, orphans
+# deleted included), commits whatever moved to the pull request's branch and
 # removes the label. The commit is made with the code-sherpas-releases GitHub
 # App's token, so CI runs again on it (a push made with the workflow's own
 # GITHUB_TOKEN would start no workflow); the pull request's diff then shows the
@@ -93,7 +94,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - name: Regenerate every reference
+      - name: Regenerate every reference and delete the orphans
         run: bash scripts/visual-tests.sh --in-container --update
 
       - uses: actions/upload-artifact@v7
@@ -132,8 +133,8 @@ jobs:
             exit 1
           fi
 
-      # Replaced wholesale, so a reference the update deleted is deleted here
-      # too.
+      # Replaced wholesale, so a reference the update deleted (an orphan) is
+      # deleted here too.
       - name: Remove the current references
         run: rm -rf tests/visual/references
 
