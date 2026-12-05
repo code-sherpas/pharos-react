@@ -66,10 +66,11 @@ The references are generated only in the official Playwright Docker image of
 the version in `pnpm-lock.yaml`, so you need Docker:
 
 - `pnpm test:visual` — compare every story with its reference (what CI's
-  `visual tests` check runs).
+  `visual tests` check runs). It also fails on an orphan reference, one no
+  story or mode captures any more.
 - `pnpm test:visual:update` — rewrite the references after an intended visual
-  change, then commit them: the pull request's diff shows the old and new
-  captures, and merging it accepts them.
+  change, and delete the orphans, then commit them: the pull request's diff
+  shows the old and new captures, and merging it accepts them.
 
 Without Docker, add the `update-visual-references` label to the pull request
 (you need write access, and the branch must be in this repository): CI
