@@ -161,6 +161,69 @@ function FormDialog() {
   );
 }
 
+/**
+ * jsdom runs no CSS transitions, so the panel's closing motion is a double: it
+ * runs while the panel has `data-ending-style`, until the test finishes it.
+ * As in a browser, turning the panel's transitions off while it runs cancels
+ * it, and a cancelled motion never finishes. Base UI unmounts the dialog when
+ * the motion it found finishes; the real browser is covered by the consumer
+ * harness (`overlay-close-across-breakpoint.spec.ts`).
+ */
+function closingMotion(panel: HTMLElement) {
+  let state: 'running' | 'cancelled' | 'finished' = 'running';
+  let watched = false;
+  let finish: () => void = function notStarted() {};
+  let cancel: () => void = function notStarted() {};
+  const finished = new Promise<void>(function track(resolve, reject) {
+    finish = resolve;
+    cancel = function abort() {
+      reject(new DOMException('The transition was cancelled', 'AbortError'));
+    };
+  });
+  finished.catch(function cancelledIsExpected() {});
+  const motion = {
+    finished,
+    pending: false,
+    get playState() {
+      return state === 'running' ? 'running' : 'finished';
+    },
+  };
+  Object.defineProperty(panel, 'getAnimations', {
+    configurable: true,
+    value: function getAnimations() {
+      if (state !== 'running' || !panel.hasAttribute('data-ending-style')) return [];
+      watched = true;
+      return [motion];
+    },
+  });
+  Object.defineProperty(panel.style, 'transition', {
+    configurable: true,
+    get() {
+      return panel.style.getPropertyValue('transition');
+    },
+    set(value: string) {
+      if (value === 'none' && state === 'running' && panel.hasAttribute('data-ending-style')) {
+        state = 'cancelled';
+        cancel();
+      }
+      panel.style.setProperty('transition', value);
+    },
+  });
+  return {
+    /** Whether something is waiting for the closing motion to end. */
+    watched() {
+      return watched;
+    },
+    finish() {
+      if (state !== 'running') return;
+      state = 'finished';
+      act(function endMotion() {
+        finish();
+      });
+    },
+  };
+}
+
 describe('Dialog at the compact width', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -247,6 +310,22 @@ describe('Dialog at the compact width', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('finishes closing when the width crosses the breakpoint while it closes', async () => {
+    const user = userEvent.setup();
+    const screenSize = viewport(DESKTOP);
+    render(<FormDialog />);
+    const dialog = await screen.findByRole('dialog', { name: 'New pillar' });
+    const motion = closingMotion(dialog);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(dialog).toHaveAttribute('data-ending-style');
+    await waitFor(() => expect(motion.watched()).toBe(true));
+    screenSize.resize(PHONE);
+    motion.finish();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('leaves AlertDialog centered: a confirmation never fills the screen', async () => {
