@@ -155,7 +155,7 @@
  * destructive does with its own. The focus ring keeps primary-600, set apart
  * from the fill by the white halo. */
 .primary {
-  background-color: var(--pharos-color-primary-600);
+  background-color: var(--pharos-color-primary-700);
   color: var(--pharos-color-base-white);
   --button-focus-ring: var(--pharos-color-primary-600);
 }
