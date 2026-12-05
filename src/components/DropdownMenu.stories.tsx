@@ -224,7 +224,13 @@ const PROJECTS = Array.from({ length: 40 }, function projectName(_, index) {
  * options; the arrow keys reach the last one and bring it into view. With
  * room to spare a menu never scrolls and looks as it always did. */
 export const LowWindow: Story = {
-  parameters: { layout: 'fullscreen', chromatic: { viewports: [844] } },
+  parameters: {
+    layout: 'fullscreen',
+    // A landscape phone's width; the options / content run past the 900px
+    // capture height, so the capture shows the surface held to the window
+    // and scrolled by the play function.
+    visual: { modes: { 'landscape-phone': { width: 844 } } },
+  },
   render: () => (
     <div style={{ padding: 'var(--pharos-spacing-4)' }}>
       <DropdownMenu>
