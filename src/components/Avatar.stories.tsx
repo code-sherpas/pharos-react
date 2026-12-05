@@ -1,6 +1,13 @@
 import { Fragment } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Avatar, AvatarImage, AvatarFallback, AvatarGroup } from './Avatar';
+import {
+  HEADSHOT_A,
+  HEADSHOT_B,
+  HEADSHOT_C,
+  HEADSHOT_D,
+  HEADSHOT_E,
+} from '../../stories/assets/headshots';
 
 /* Inline Lucide-shaped icons for fallback demos. Same convention as
  * IconButton.stories.tsx — Pharos does not pull lucide-react as a
@@ -40,14 +47,6 @@ const BuildingIcon = () => (
 
 const SIZES = ['sm', 'md', 'lg'] as const;
 const SHAPES = ['circle', 'square'] as const;
-
-// Stable demo URLs. Picsum returns a deterministic seeded photo for
-// each path so the Chromatic baseline does not drift between snapshots.
-const HEADSHOT_A = 'https://i.pravatar.cc/96?img=12';
-const HEADSHOT_B = 'https://i.pravatar.cc/96?img=32';
-const HEADSHOT_C = 'https://i.pravatar.cc/96?img=47';
-const HEADSHOT_D = 'https://i.pravatar.cc/96?img=58';
-const HEADSHOT_E = 'https://i.pravatar.cc/96?img=68';
 
 const meta: Meta<typeof Avatar> = {
   title: 'Components/Avatar',
@@ -134,7 +133,7 @@ export const Sizes: Story = {
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}
       >
         <Avatar size={108}>
-          <AvatarImage src="https://i.pravatar.cc/216?img=12" alt="Ada Lovelace" />
+          <AvatarImage src={HEADSHOT_A} alt="Ada Lovelace" />
           <AvatarFallback>AL</AvatarFallback>
         </Avatar>
         <span className="storybook-matrix-label">108 (numeric)</span>

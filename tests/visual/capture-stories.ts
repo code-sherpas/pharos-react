@@ -1,0 +1,234 @@
+// Setup file of the `visual` Vitest project (vitest.config.ts).
+//
+// addon-vitest turns every story into a test that renders it and runs its
+// `play`. This hook runs after that test body and captures the story: for
+// each of its modes it renders the story again from scratch on a screen of
+// that width, freezes animations, waits for fonts and images, crops to the
+// story's content plus whatever overlays it opened, and compares the result
+// with the reference PNG in tests/visual/references/.
+//
+// References are only meaningful when generated in the pinned container
+// (scripts/visual-tests.sh): run `pnpm test:visual` / `pnpm test:visual:update`.
+import { afterEach, beforeAll, expect } from 'vitest';
+import type { TestContext } from 'vitest';
+import { commands, page } from 'vitest/browser';
+import { BASE_SCREEN, planVisualCapture, referenceName } from './parameters';
+
+/** The part of the composed story (addon-vitest puts it on the test context) this hook uses. */
+interface ComposedStory {
+  readonly id: string;
+  readonly parameters: Record<string, unknown>;
+  run(extraContext?: { canvasElement?: HTMLElement }): Promise<void>;
+}
+
+const FRAME_ATTRIBUTE = 'data-visual-capture-frame';
+
+// Same technique as Storybook's own `pauseAnimations`, kept on until the
+// capture is taken: cancel every CSS animation, restart it paused at its end
+// (reverse + paused at 0), and drop transitions and the text caret.
+const CANCEL_ANIMATIONS = '*, *::before, *::after { animation: none !important; }';
+const FREEZE_MOTION = `*, *::before, *::after {
+  animation-delay: 0s !important;
+  animation-direction: reverse !important;
+  animation-play-state: paused !important;
+  transition: none !important;
+  caret-color: transparent !important;
+}`;
+
+function addStyle(css: string): HTMLStyleElement {
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  return style;
+}
+
+function freezeMotion(): HTMLStyleElement {
+  const cancel = addStyle(CANCEL_ANIMATIONS);
+  const freeze = addStyle(FREEZE_MOTION);
+  // Force a style recalc so the cancel takes effect before it is lifted.
+  void document.body.offsetHeight;
+  cancel.remove();
+  // Web Animations started from script are not CSS animations: finish them.
+  for (const animation of document.getAnimations()) {
+    if (animation instanceof CSSAnimation || animation instanceof CSSTransition) continue;
+    const timing = animation.effect?.getComputedTiming();
+    if (timing && timing.endTime !== Infinity) animation.finish();
+  }
+  return freeze;
+}
+
+function isTransparent(color: string): boolean {
+  return color === 'transparent' || /^rgba\(.*,\s*0\)$/.test(color);
+}
+
+/**
+ * An empty <div> or <span> with no background, border, shadow or outline
+ * paints nothing, so it must not widen the crop. The case that matters: the
+ * invisible full-screen layer Base UI puts under a non-modal popup (Select,
+ * Menu) to catch outside clicks, which would otherwise make every open popup
+ * a full-screen capture. A modal's backdrop has a background and still counts.
+ */
+function isEmptyBoxThatPaintsNothing(element: Element): boolean {
+  if (element.tagName !== 'DIV' && element.tagName !== 'SPAN') return false;
+  if (element.childNodes.length > 0) return false;
+  const style = getComputedStyle(element);
+  return (
+    isTransparent(style.backgroundColor) &&
+    style.backgroundImage === 'none' &&
+    style.boxShadow === 'none' &&
+    style.outlineStyle === 'none' &&
+    ['Top', 'Right', 'Bottom', 'Left'].every(function hasNoBorder(side) {
+      return style.getPropertyValue(`border-${side.toLowerCase()}-style`) === 'none';
+    })
+  );
+}
+
+function isCapturable(element: Element): boolean {
+  if (element.hasAttribute(FRAME_ATTRIBUTE)) return false;
+  if (isEmptyBoxThatPaintsNothing(element)) return false;
+  return element.checkVisibility({ visibilityProperty: true });
+}
+
+// Room kept around an overlay the story portalled out of its canvas, so its
+// shadow is captured too. The canvas has its own padding for the same reason.
+const OVERLAY_MARGIN = 16;
+
+/**
+ * The rectangle, in whole document pixels, that holds every visible element
+ * the story rendered — its canvas and the overlays it portalled into <body>.
+ * A modal's backdrop covers the screen, so a modal is captured full screen.
+ * Rounded outwards, and kept inside the document, so a fractional layout
+ * never changes the crop.
+ */
+function contentRectangle(canvas: HTMLElement): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const element of document.body.querySelectorAll('*')) {
+    if (!isCapturable(element)) continue;
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) continue;
+    const margin = canvas.contains(element) ? 0 : OVERLAY_MARGIN;
+    left = Math.min(left, box.left - margin);
+    top = Math.min(top, box.top - margin);
+    right = Math.max(right, box.right + margin);
+    bottom = Math.max(bottom, box.bottom + margin);
+  }
+  if (left === Infinity) {
+    throw new Error(
+      'The story rendered nothing visible to capture. Disable its capture with parameters.visual.disable.',
+    );
+  }
+  const { scrollWidth, scrollHeight } = document.documentElement;
+  const x = Math.max(0, Math.floor(left + window.scrollX));
+  const y = Math.max(0, Math.floor(top + window.scrollY));
+  return {
+    left: x,
+    top: y,
+    width: Math.min(scrollWidth, Math.ceil(right + window.scrollX)) - x,
+    height: Math.min(scrollHeight, Math.ceil(bottom + window.scrollY)) - y,
+  };
+}
+
+/** An invisible box over the content: what the screenshot is taken of. */
+function placeFrame(canvas: HTMLElement): HTMLElement {
+  const { left, top, width, height } = contentRectangle(canvas);
+  const frame = document.createElement('div');
+  frame.setAttribute(FRAME_ATTRIBUTE, '');
+  Object.assign(frame.style, {
+    position: 'absolute',
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    opacity: '0',
+    pointerEvents: 'none',
+    margin: '0',
+    padding: '0',
+    border: '0',
+  });
+  document.body.appendChild(frame);
+  return frame;
+}
+
+async function settleAssets(): Promise<void> {
+  await document.fonts.ready;
+  await Promise.allSettled(Array.from(document.images, (image) => image.decode()));
+}
+
+async function resetPointer(): Promise<void> {
+  // addon-vitest registers this command; it moves the mouse off the page so a
+  // hover left by the previous render does not leak into the next one.
+  if ('resetMousePosition' in commands && typeof commands.resetMousePosition === 'function') {
+    await (commands.resetMousePosition as () => Promise<void>)();
+  }
+}
+
+/**
+ * Where the story renders. The id is Storybook's, so .storybook/preview.css
+ * gives it the same base typography as in the Storybook people browse. Like
+ * Storybook's `padded` and `centered` layouts it keeps 1rem around the story,
+ * room for focus rings and shadows; unlike them it shrinks to the story's
+ * width, so the capture is cropped to the component and not to the screen.
+ * A `fullscreen` story keeps the whole width, with no padding.
+ */
+function createCanvas(layout: unknown): HTMLElement {
+  const canvas = document.createElement('div');
+  canvas.id = 'storybook-root';
+  if (layout !== 'fullscreen') {
+    canvas.style.width = 'fit-content';
+    canvas.style.padding = '1rem';
+  }
+  return canvas;
+}
+
+async function captureMode(story: ComposedStory, mode: string, width: number): Promise<void> {
+  await page.viewport(width, BASE_SCREEN.height);
+  await resetPointer();
+  window.scrollTo(0, 0);
+  const canvas = createCanvas(story.parameters.layout);
+  document.body.appendChild(canvas);
+  const leftovers: Element[] = [canvas];
+  // `finally`, not a result: whatever happens to this capture, the next one —
+  // and the next story — must start from a page without this one's canvas,
+  // frame or frozen motion.
+  try {
+    await story.run({ canvasElement: canvas });
+    await settleAssets();
+    leftovers.push(freezeMotion());
+    const frame = placeFrame(canvas);
+    leftovers.push(frame);
+    // Through a locator, not the element: Vitest compares a locator's
+    // screenshot once, while an element is retried until the hook times out.
+    await expect
+      .element(page.elementLocator(frame))
+      .toMatchScreenshot(referenceName(story.id, mode));
+  } finally {
+    for (const leftover of leftovers) leftover.remove();
+  }
+}
+
+beforeAll(async function prepareThePage() {
+  // The test page's default 8px body margin is not part of any story.
+  addStyle('body { margin: 0; }');
+  // Fonts load lazily, on first use; load every declared face up front so no
+  // capture can paint with a fallback font while one is still arriving.
+  await Promise.allSettled(Array.from(document.fonts, (face) => face.load()));
+  await document.fonts.ready;
+});
+
+afterEach(async function captureStory(context: TestContext & { story?: ComposedStory }) {
+  const { story } = context;
+  if (!story || context.task.result?.state === 'fail') return;
+  const plan = planVisualCapture(story.id, story.parameters.visual);
+  if (plan.kind === 'disabled') return;
+  for (const [mode, { width }] of plan.modes) {
+    await captureMode(story, mode, width);
+  }
+});

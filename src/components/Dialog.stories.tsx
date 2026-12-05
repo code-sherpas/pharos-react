@@ -55,7 +55,7 @@ export const Default: Story = {
   ),
 };
 
-/** `defaultOpen` so Chromatic captures the centered panel + backdrop. */
+/** `defaultOpen` so the visual tests capture the centered panel + backdrop. */
 export const Open: Story = {
   render: () => (
     <Dialog defaultOpen>
@@ -87,7 +87,7 @@ function fieldId(label: string): string {
 }
 
 /**
- * Below the compact breakpoint: Chromatic captures it at a phone width, where
+ * Below the compact breakpoint: the visual tests capture it at a phone width, where
  * the dialog fills the screen. The form is taller than the screen, so the
  * body scrolls between the header and the footer, which stay in view.
  */
@@ -119,5 +119,5 @@ export const Compact: Story = {
       </DialogContent>
     </Dialog>
   ),
-  parameters: { chromatic: { viewports: [375] } },
+  parameters: { visual: { modes: { phone: { width: 375 } } } },
 };

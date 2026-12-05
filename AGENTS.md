@@ -123,7 +123,11 @@ Edit it there, never here._
   component, hashed class names in `dist/styles.css`)
 - `class-variance-authority` + `clsx` for variant composition
 - Vitest (jsdom) + Testing Library
-- Storybook 10 + Chromatic (added in phase 1B.4 / 1B.5)
+- Storybook 10, hosted on Render (https://pharos-react-storybook.onrender.com),
+  with a preview per pull request
+- Visual tests: every story captured after its `play` with Vitest browser mode
+  (`toMatchScreenshot`) in the pinned Playwright container, compared with the
+  reference PNGs committed under `tests/visual/references/` (see _Visual tests_)
 - Playwright e2e over a SaaS-style consumer harness — integration/composition
   regression net (`examples/saas-demo`)
 - Changesets
@@ -175,7 +179,7 @@ Principles:
 is **incremental**, not a big-bang end-of-plan event:
 
 1. A component lands in `pharos-react` on a feature branch, with stories,
-   tests, Chromatic baseline, and a changeset.
+   tests, visual references, and a changeset.
 2. When the PR merges and Changesets publishes the new version to npm, a
    separate PR opens in `alexandria-web-application` that:
    - Replaces every instance of the Alexandria equivalent(s) with the
@@ -233,8 +237,8 @@ the swap PR opens.
    `examples/saas-demo/e2e/`. The harness consumes the built package
    (`workspace:*` → `dist/`, `styles.css`, `pharos-tokens/css`) exactly like an
    external consumer, so it is the regression net for **composition** and the
-   **publish contract** — the layer that unit tests, Storybook and Chromatic
-   structurally cannot see. A PR that lands or changes a component without
+   **publish contract** — the layer that unit tests, Storybook and the visual
+   tests structurally cannot see. A PR that lands or changes a component without
    wiring it into the demo **and** a flow is incomplete. See _Consumer harness_.
 
 ## Build outputs
@@ -302,6 +306,39 @@ PR-gating, but deliberately **not** part of `pnpm test` nor `release.yml`
 story runner). **Rule #8: every component must be wired into this harness with
 a flow.**
 
+## Visual tests
+
+Every story is a visual test; Chromatic is no longer used. The `visual` Vitest
+project (`vitest.config.ts`) runs addon-vitest's story tests with
+`tests/visual/capture-stories.ts` as setup file: after a story's test (render +
+`play`), it renders the story again from scratch in each of its modes, freezes
+animations and transitions, waits for fonts and images, crops to the story's
+content plus the overlays it opened (a modal, whose backdrop covers the screen,
+is captured full screen) and compares it with
+`tests/visual/references/<story id>__<mode>.png`.
+
+- **Only in the pinned container.** References are generated and compared only
+  in `mcr.microsoft.com/playwright:v<playwright version>-noble`, the version in
+  `pnpm-lock.yaml`. `pnpm test:visual` / `pnpm test:visual:update` run it
+  through Docker (`scripts/visual-tests.sh`); CI's `visual tests` job runs in
+  the same image. Bumping Playwright means updating `PLAYWRIGHT_VERSION` in the
+  script and the job's `container.image`, then the references — the script
+  refuses to run while they disagree.
+- **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
+  name to `{ width }` and replaces the default `base` mode (1200 × 900);
+  `disable: true` skips the story. Unknown keys fail the story.
+- **Strict comparison.** `threshold: 0.01`, zero pixels allowed, anti-aliased
+  pixels ignored: enough to catch a one-step token change (the closest Pharos
+  ramp steps are 0.012 apart; Vitest's default 0.1 misses primary-600 →
+  primary-700).
+- **Accepting a change** is committing the new references with the change;
+  the pull request's diff shows them and merging accepts them. The merge
+  queue runs the check on main plus the change, so a stale reference is
+  rejected there.
+- **No network in a story.** A story that loads an image from the internet
+  renders differently whenever that service does: use local assets
+  (`stories/assets/`).
+
 ## Authoring a component
 
 Skeleton (with both files side by side under `src/components/`):
@@ -356,7 +393,7 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 **When to use each one:**
 
 - **`context7`** → live docs for React 19, Vite library mode, CSS Modules,
-  CVA, Storybook 10, Chromatic, Vitest. Use it before tweaking
+  CVA, Storybook 10, Vitest (browser mode, `toMatchScreenshot`). Use it before tweaking
   `vite.config.ts`, writing component CSS, or upgrading any of the above.
 - **`github`** → issues, PRs, releases; reference consumer issues (e.g.
   "alexandria-web-application needs Sheet").
@@ -379,6 +416,9 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 - `pnpm build` — compile the library to `dist/` and run `verify:dist-types`.
 - `pnpm test` — Vitest (jsdom) unit suite.
 - `pnpm test:storybook` — story a11y (axe) in a real Chromium (needs Playwright).
+- `pnpm test:visual` — every story compared with its reference capture, in the
+  pinned Playwright container (needs Docker). `pnpm test:visual:update`
+  rewrites the references after an intended change.
 - `pnpm test:e2e` — Playwright e2e over the consumer harness (run `pnpm build` first).
 - `pnpm dev:demo` — run the `examples/saas-demo` app locally (Vite dev).
 - `pnpm typecheck` — `tsc --noEmit`.
@@ -440,7 +480,7 @@ a different atom; defer it. Deliberate visual changes are documented.
 - Roadmap: https://app.notion.com/p/38c1751eee10819189e2d0055549bc38
 - Status: https://app.notion.com/p/38c1751eee1081589118edcdd40d5eee
 - Decisions: https://app.notion.com/p/fea64661135b4c9aa186b4293f639dee
-- Runbooks (CI/release/Chromatic, verification): https://app.notion.com/p/38c1751eee108126b580fc8b76f8205f
+- Runbooks (CI/release/visual tests, verification): https://app.notion.com/p/38c1751eee108126b580fc8b76f8205f
 - Working agreements: https://app.notion.com/p/38c1751eee1081e29d03f4a97d2a9e96
 - Tasks / follow-ups: https://app.notion.com/p/3ad5ddddeb384e449d8ca966e4700165
 - Onboarding: https://app.notion.com/p/38c1751eee10814d989ddeaf01c45838
@@ -459,7 +499,7 @@ copy.
 | Software development standards (how we build)                     | `code-sherpas/software-development-standards` (read by URL)                                                    |
 | Roadmap, plan, phase status                                       | Notion → Roadmap / Status                                                                                      |
 | Architecture/program decisions (ADRs)                             | Notion → Decisions                                                                                             |
-| Runbooks, CI/release/Chromatic quirks, verification recipes       | Notion → Runbooks                                                                                              |
+| Runbooks, CI/release/visual-test quirks, verification recipes     | Notion → Runbooks                                                                                              |
 | Team norms / working agreements                                   | Notion → Working agreements                                                                                    |
 | Task tracking / follow-ups                                        | Notion → Tasks                                                                                                 |
 | Personal / machine-local (`settings.local.json`, language pref)   | stays local; never shared                                                                                      |

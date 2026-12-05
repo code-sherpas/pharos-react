@@ -91,7 +91,7 @@ export const Default: Story = {
   render: () => <Layout />,
 };
 
-/** Open, so Chromatic captures the inline panel narrowing the report. */
+/** Open, so the visual tests capture the inline panel narrowing the report. */
 export const Open: Story = {
   render: () => <Layout defaultOpen />,
   play: async ({ canvasElement }) => {
@@ -108,10 +108,10 @@ export const Left: Story = {
 };
 
 /**
- * Below the breakpoint: Chromatic captures it at a phone width, where the
+ * Below the breakpoint: the visual tests capture it at a phone width, where the
  * same panel opens as the modal Sheet over the report.
  */
 export const Narrow: Story = {
   render: () => <Layout defaultOpen />,
-  parameters: { chromatic: { viewports: [375] } },
+  parameters: { visual: { modes: { phone: { width: 375 } } } },
 };

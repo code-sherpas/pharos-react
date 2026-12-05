@@ -52,10 +52,28 @@ See [the rules for consumers](https://app.notion.com/p/4071751eee1081239c1efa6a8
 
 The live component reference runs on Storybook 10 + `@storybook/react-vite`.
 
+- Hosted: https://pharos-react-storybook.onrender.com, built from `main` by
+  Render. Every pull request gets its own preview, linked from the pull
+  request's Render deployment.
 - `pnpm storybook` — dev server on port 6006.
-- `pnpm build-storybook` — static build to `storybook-static/`. The hosted
-  URL will be published once Render deployment is wired up (phase 1B.4 /
-  1B.5).
+- `pnpm build-storybook` — static build to `storybook-static/`.
+
+## Visual tests
+
+Every story is also a visual test: after its `play`, it is captured in a pinned
+Chromium and compared with its reference PNG in `tests/visual/references/`.
+The references are generated only in the official Playwright Docker image of
+the version in `pnpm-lock.yaml`, so you need Docker:
+
+- `pnpm test:visual` — compare every story with its reference (what CI's
+  `visual tests` check runs).
+- `pnpm test:visual:update` — rewrite the references after an intended visual
+  change, then commit them: the pull request's diff shows the old and new
+  captures, and merging it accepts them.
+
+A story says how it is captured with its `visual` parameter:
+`{ modes: { phone: { width: 375 } } }` captures it at that width instead of
+the 1200 × 900 base screen, and `{ disable: true }` does not capture it.
 
 ## Contributing
 
@@ -68,6 +86,8 @@ The live component reference runs on Storybook 10 + `@storybook/react-vite`.
 5. `pnpm build` — verify the Vite library bundle compiles cleanly.
 6. `pnpm build-storybook` — verify stories render.
 7. `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format:check`.
+   `pnpm test:visual` (Docker) — and `pnpm test:visual:update` when the change
+   is meant to look different.
 8. `pnpm changeset` — declare the type of change (patch / minor / major).
 9. Open a PR.
 

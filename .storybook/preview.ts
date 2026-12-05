@@ -9,8 +9,7 @@ import '@code-sherpas/pharos-tokens/css';
 // Self-host the fonts that the D8 stack expects (`Outfit, Inter, system-ui,
 // ...`). The `@fontsource/*` packages bundle the woff2 files locally and
 // declare matching `@font-face` rules — no network round-trip to Google
-// Fonts, no race condition between font load and Chromatic's snapshot
-// capture. This is Storybook-only: the published bundle stays
+// Fonts, no race condition between font load and a visual test's capture. This is Storybook-only: the published bundle stays
 // framework-agnostic and continues to declare font loading as the
 // consumer's responsibility (D8, and rule 8 of pharos-tokens' consumer rules).
 import '@fontsource/outfit/400.css';
@@ -30,10 +29,9 @@ import './preview.css';
 const preview: Preview = {
   // Wait for declared web fonts to finish loading before any story renders.
   // Storybook calls loaders before mounting the component, so a story
-  // (and Chromatic's snapshot of it) never paints with the system fallback
-  // by accident. Without this, Chromatic was capturing the cap-block at
-  // a slightly different vertical position than the rendered Storybook
-  // because the snapshot fired before Outfit settled in.
+  // never paints with the system fallback by accident. The visual tests also
+  // load every face up front and wait again before each capture
+  // (tests/visual/capture-stories.ts).
   loaders: [
     async () => {
       if (typeof document !== 'undefined') {
@@ -93,12 +91,6 @@ const preview: Preview = {
           },
         ],
       },
-    },
-    // Belt-and-braces for Chromatic specifically: even with the loader
-    // above, give the headless renderer a small extra window before the
-    // pixel capture fires. Negligible on local Storybook.
-    chromatic: {
-      delay: 200,
     },
   },
   tags: ['autodocs'],
