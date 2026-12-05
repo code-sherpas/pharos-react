@@ -2,6 +2,10 @@
 // how the visual tests capture it. Read by tests/visual/capture-stories.ts.
 //
 //   parameters: { visual: { modes: { mobile: { width: 375 } } } }
+//   parameters: { visual: { modes: {
+//     base: { width: 1200 },
+//     'reduced-motion': { width: 1200, reducedMotion: true },
+//   } } }
 //   parameters: { visual: { states: ['hover', 'focus'] } }
 //   parameters: { visual: { threshold: 0.05, ignore: ['[data-clock]'] } }
 //   parameters: { visual: { disable: true } }
@@ -13,6 +17,12 @@
 export interface VisualMode {
   /** Width of the screen, in CSS pixels. The height stays at the base screen's. */
   readonly width: number;
+  /**
+   * `true` captures with the browser reporting `prefers-reduced-motion:
+   * reduce`. Animations are frozen in every capture anyway, so what this
+   * guards is how the component looks when it honours the preference.
+   */
+  readonly reducedMotion?: boolean;
 }
 
 /**
@@ -81,7 +91,7 @@ const KNOWN_PARAMETER_KEYS = new Set([
   'threshold',
   'ignore',
 ]);
-const KNOWN_MODE_KEYS = new Set(['width']);
+const KNOWN_MODE_KEYS = new Set(['width', 'reducedMotion']);
 const MODE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** What a story asked for, once checked: either nothing, or what to capture. */
@@ -131,7 +141,13 @@ function readMode(storyId: string, name: string, value: unknown): VisualMode {
   if (typeof width !== 'number' || !Number.isInteger(width) || width < 1) {
     throw new Error(`${storyId}: visual mode "${name}" needs a whole positive \`width\`.`);
   }
-  return { width };
+  const { reducedMotion } = value;
+  if (reducedMotion !== undefined && typeof reducedMotion !== 'boolean') {
+    throw new Error(
+      `${storyId}: visual mode "${name}" has a \`reducedMotion\` that is not a boolean.`,
+    );
+  }
+  return { width, ...(reducedMotion === true ? { reducedMotion } : {}) };
 }
 
 /**

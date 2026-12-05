@@ -37,7 +37,14 @@ type Story = StoryObj<typeof Spinner>;
 
 export const Playground: Story = {};
 
-export const Default: Story = {};
+export const Default: Story = {
+  // Also captured as it shows with reduced motion (a slower spin).
+  parameters: {
+    visual: {
+      modes: { base: { width: 1200 }, 'reduced-motion': { width: 1200, reducedMotion: true } },
+    },
+  },
+};
 
 export const Sizes: Story = {
   parameters: {

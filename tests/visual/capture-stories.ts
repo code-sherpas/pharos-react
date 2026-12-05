@@ -4,7 +4,7 @@
 // `play`. This hook runs after that test body and captures the story: for
 // each of its modes — and, in each mode, for each interaction state the story
 // asks for — it renders the story again from scratch on a screen of that
-// width, puts it in that state, freezes animations, waits for fonts and
+// width (and with reduced motion, when the mode says so), puts it in that state, freezes animations, waits for fonts and
 // images, crops to the story's content plus whatever overlays it opened, and
 // compares the result with the reference PNG in tests/visual/references/.
 //
@@ -28,6 +28,13 @@ type CaptureOptions = Pick<
   Extract<VisualPlan, { kind: 'capture' }>,
   'target' | 'threshold' | 'ignore'
 >;
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    /** tests/visual/commands.ts, registered in vitest.config.ts. */
+    emulateReducedMotion: (reduce: boolean) => Promise<void>;
+  }
+}
 
 /** The part of the composed story (addon-vitest puts it on the test context) this hook uses. */
 interface ComposedStory {
@@ -306,8 +313,15 @@ async function captureOne(
   const leftovers: Element[] = [canvas];
   // `finally`, not a result: whatever happens to this capture, the next one —
   // and the next story — must start from a page without this one's canvas,
-  // frame or frozen motion.
+  // frame, frozen motion or emulated preference.
+  const reducedMotion = capture.settings.reducedMotion === true;
   try {
+    if (reducedMotion) {
+      await commands.emulateReducedMotion(true);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        throw new Error('The browser did not take the reduced-motion preference.');
+      }
+    }
     await story.run({ canvasElement: canvas });
     await settleAssets();
     if (capture.state !== undefined) await applyState(capture.state, options.target);
@@ -328,6 +342,7 @@ async function captureOne(
   } finally {
     for (const leftover of leftovers) leftover.remove();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (reducedMotion) await commands.emulateReducedMotion(false);
   }
 }
 
