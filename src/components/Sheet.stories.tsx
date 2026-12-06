@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
 import {
   Sheet,
   SheetTrigger,
@@ -10,6 +11,7 @@ import {
   SheetClose,
 } from './Sheet';
 import { Button } from './Button';
+import { Checkbox } from './Checkbox';
 
 /**
  * `Sheet` is a **modal** panel docked to a viewport edge (Decision D18). It
@@ -18,6 +20,10 @@ import { Button } from './Button';
  * `Popover` (non-modal, anchored) and `DropdownMenu` (menu-button).
  *
  * The `side` axis docks it to `right` (default), `left`, `top` or `bottom`.
+ * On every side the header and the footer stay in view and only the body
+ * scrolls between them, so in a low window the title and the actions are
+ * never scrolled away (the LowWindow stories). A Sheet without a header or a
+ * footer looks as it always did.
  */
 const meta: Meta<typeof Sheet> = {
   title: 'Components/Sheet',
@@ -94,4 +100,147 @@ export const Bottom: Story = {
       <DemoContent side="bottom" />
     </Sheet>
   ),
+};
+
+type Side = 'top' | 'right' | 'bottom' | 'left';
+
+const EXPORT_TERMS = [
+  'The export holds every project, task and comment of the workspace.',
+  'Files attached to tasks are included as links, not as copies.',
+  'Links to attached files stay valid for seven days after the export.',
+  'Private projects are included only for the people who can see them.',
+  'Guests of the workspace never receive an export.',
+  'The export is a ZIP archive with one CSV file per kind of record.',
+  'Dates in the export are written in UTC, in ISO 8601.',
+  'Names of people are included; their email addresses are not.',
+  'Deleted projects are left out, even if they are still in the bin.',
+  'Archived projects are included and marked as archived.',
+  'Custom fields are exported as extra columns, one per field.',
+  'Automations are listed, but their run history is not included.',
+  'An export can take up to an hour for a large workspace.',
+  'We email you a link to the archive when it is ready.',
+  'The link to the archive works for forty-eight hours.',
+  'Only admins of the workspace can start an export.',
+  'Every export is recorded in the audit log of the workspace.',
+  'Starting a new export cancels one that is still being prepared.',
+  'An export does not change or lock anything in the workspace.',
+  'People can keep working while the export is being prepared.',
+  'The archive is encrypted while it is stored on our servers.',
+  'We delete the archive from our servers when its link expires.',
+  'Integrations are listed by name, without their credentials.',
+  'Time entries are included with the task they belong to.',
+  'Comments keep the name of who wrote them and when.',
+  'Reactions to comments are counted, not listed one by one.',
+  'Exports are limited to one a day for each workspace.',
+  'Questions about exports go to the support address of your plan.',
+];
+
+/** Whether `element` is what the person sees at the point `y` of its centre line. */
+function isSeenAt(element: Element, y: number): boolean {
+  const box = element.getBoundingClientRect();
+  const seen = element.ownerDocument.elementFromPoint(box.x + box.width / 2, y);
+  return seen !== null && (seen === element || element.contains(seen));
+}
+
+function isSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return isSeenAt(element, box.y + box.height / 2);
+}
+
+function LowWindowSheet({ side }: { side: Side }) {
+  return (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Export workspace</Button>} />
+      <SheetContent side={side}>
+        <SheetHeader>
+          <SheetTitle>Export the workspace</SheetTitle>
+          <SheetDescription>Read what the export holds before you start it.</SheetDescription>
+        </SheetHeader>
+        {EXPORT_TERMS.map(function term(text) {
+          return (
+            <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+              {text}
+            </p>
+          );
+        })}
+        <label
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--pharos-spacing-2)' }}
+        >
+          <Checkbox />I have read what the export holds
+        </label>
+        <SheetFooter>
+          <SheetClose render={<Button intent="ghost">Not now</Button>} />
+          <Button>Start the export</Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/**
+ * The checks every LowWindow story makes, whatever the side: the body scrolls
+ * between the pinned header and footer, the focus starts on the checkbox at
+ * the end of the text, wholly between them (WCAG 2.4.11), and, scrolled away
+ * from the top, the title and the action stay in view.
+ */
+async function playLowWindow({ canvasElement }: { canvasElement: HTMLElement }) {
+  const page = within(canvasElement.ownerDocument.body);
+  const sheet = await page.findByRole('dialog', { name: 'Export the workspace' });
+  await waitFor(() => expect(sheet).toHaveAttribute('data-pharos-scrollable'));
+  await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
+  await expect(sheet).not.toHaveAttribute('data-pharos-unpinned');
+
+  // No taller than the window.
+  const box = sheet.getBoundingClientRect();
+  await expect(box.top).toBeGreaterThanOrEqual(0);
+  await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+
+  const agree = page.getByRole('checkbox', { name: 'I have read what the export holds' });
+  await waitFor(() => expect(agree).toHaveFocus());
+  const header = sheet.querySelector('[data-pharos-slot="sheet-header"]')!;
+  const footer = sheet.querySelector('[data-pharos-slot="sheet-footer"]')!;
+  await waitFor(() => {
+    const focused = agree.getBoundingClientRect();
+    expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+    expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+    expect(isSeen(agree)).toBe(true);
+  });
+
+  await expect(sheet.scrollTop).toBeGreaterThan(0);
+  await expect(isSeen(page.getByRole('heading', { name: 'Export the workspace' }))).toBe(true);
+  await expect(isSeen(page.getByRole('button', { name: 'Start the export' }))).toBe(true);
+  await expect(isSeen(page.getByText(EXPORT_TERMS[0]!))).toBe(false);
+}
+
+/**
+ * In a low window — here a landscape phone's width, with more text than the
+ * capture's height — the right Sheet keeps its header at the top and its
+ * footer at the bottom, and only the text scrolls between them. With room to
+ * spare (Right) it looks as it always did.
+ */
+export const LowWindowRight: Story = {
+  render: () => <LowWindowSheet side="right" />,
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playLowWindow,
+};
+
+/** The same, docked on the left. */
+export const LowWindowLeft: Story = {
+  render: () => <LowWindowSheet side="left" />,
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playLowWindow,
+};
+
+/** The same, docked at the top: the panel is as tall as the window at most. */
+export const LowWindowTop: Story = {
+  render: () => <LowWindowSheet side="top" />,
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playLowWindow,
+};
+
+/** The same, docked at the bottom. */
+export const LowWindowBottom: Story = {
+  render: () => <LowWindowSheet side="bottom" />,
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playLowWindow,
 };
