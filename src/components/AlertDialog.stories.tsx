@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -224,4 +225,110 @@ export const Pending: Story = {
       </AlertDialogContent>
     </AlertDialog>
   ),
+};
+
+const WHAT_YOU_STOP_REACHING = [
+  'The Q3 roadmap project and its milestones',
+  'The design review project and its comments',
+  'The platform migration project and its runbooks',
+  'The mission planning dashboard',
+  'The competency taxonomy and its assessments',
+  'Every report shared with the team',
+  'The team directory and member pages',
+  'Notifications about the projects you follow',
+  'Files you uploaded to shared projects',
+  'Invitations you sent that are still pending',
+  'The workspace calendar and its reminders',
+  'Billing and plan details, if you are an admin',
+  'Integrations you connected to the workspace',
+  'Saved searches and the views you pinned',
+  'Comments you are mentioned in',
+  'The workspace’s templates and their versions',
+  'Exports you scheduled for every Monday',
+  'The audit log of what you changed',
+  'Feedback threads you started on pilot features',
+  'Announcements from the workspace admins',
+  'The onboarding checklist and the tasks left on it',
+  'Goals you set with your manager this quarter',
+  'The meeting notes linked to your projects',
+  'Drafts you shared with someone in the workspace',
+  'Dashboards you built from the workspace’s data',
+  'The status page subscriptions you set up',
+  'Webhooks that send workspace events to your tools',
+  'The approval requests waiting for your answer',
+  'Time off you booked in the workspace calendar',
+  'Your seat in the workspace’s pilot programme',
+  'The certificates you earned in the workspace',
+  'Badges and kudos other members gave you',
+  'The help articles you bookmarked',
+  'Recordings of the sessions you joined',
+  'Expense reports you submitted and their receipts',
+  'Polls you created and the answers they collected',
+  'The shared inbox of your team',
+  'Your workspace profile and its photo',
+];
+
+/** Whether `element` is what the person sees at its centre. */
+function isSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const seen = element.ownerDocument.elementFromPoint(
+    box.x + box.width / 2,
+    box.y + box.height / 2,
+  );
+  return seen !== null && (seen === element || element.contains(seen));
+}
+
+/**
+ * A long confirmation in a low window — here a landscape phone's width, with
+ * a list longer than the capture's height: it stays centered, the question
+ * stays at the top and the actions at the bottom, and only the list scrolls
+ * between them. The focus starts on Cancel, in the pinned footer. With room
+ * to spare (Open) it looks as it always did.
+ */
+export const LowWindow: Story = {
+  render: () => (
+    <AlertDialog defaultOpen>
+      <AlertDialogTrigger render={<Button intent="secondary">Leave Nimbus</Button>} />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Leave Nimbus?</AlertDialogTitle>
+          <AlertDialogDescription>
+            You stop reaching everything below straight away.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul style={{ margin: 0, paddingInlineStart: 'var(--pharos-spacing-5)', lineHeight: 1.6 }}>
+          {WHAT_YOU_STOP_REACHING.map(function accessItem(item) {
+            return <li key={item}>{item}</li>;
+          })}
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Stay in Nimbus</AlertDialogCancel>
+          <AlertDialogAction intent="destructive">Leave Nimbus</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const confirm = await page.findByRole('alertdialog', { name: 'Leave Nimbus?' });
+    await waitFor(() => expect(confirm).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(confirm.getAnimations().map((animation) => animation.finished));
+    await expect(confirm).not.toHaveAttribute('data-pharos-unpinned');
+
+    const box = confirm.getBoundingClientRect();
+    await expect(Math.abs(box.left + box.width / 2 - window.innerWidth / 2)).toBeLessThan(1);
+    await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    const stay = page.getByRole('button', { name: 'Stay in Nimbus' });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await expect(isSeen(stay)).toBe(true);
+
+    // Halfway down the list, the question and the actions are still in view.
+    confirm.scrollTop = (confirm.scrollHeight - confirm.clientHeight) / 2;
+    await waitFor(() => {
+      expect(isSeen(page.getByRole('heading', { name: 'Leave Nimbus?' }))).toBe(true);
+      expect(isSeen(page.getByRole('button', { name: 'Leave Nimbus' }))).toBe(true);
+      expect(isSeen(page.getByText(WHAT_YOU_STOP_REACHING[0]!))).toBe(false);
+    });
+  },
 };

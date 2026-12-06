@@ -31,6 +31,22 @@ export const PROJECTS_BY_MEMBER: Record<Member['id'], string[]> = {
   '5': ['Radiation safety guidelines for the research laboratories'],
 };
 
+/** What a person stops reaching when they leave the workspace — long on purpose. */
+export const WORKSPACE_ACCESS = [
+  'The Q3 roadmap project and its milestones',
+  'The design review project and its comments',
+  'The platform migration project and its runbooks',
+  'The mission planning dashboard',
+  'The competency taxonomy and its assessments',
+  'Every report shared with the team',
+  'The team directory and member pages',
+  'Notifications about the projects you follow',
+  'Files you uploaded to shared projects',
+  'Invitations you sent that are still pending',
+  'The workspace calendar and its reminders',
+  'Billing and plan details, if you are an admin',
+];
+
 export const TIMEZONES = [
   'UTC',
   'Europe/Madrid',

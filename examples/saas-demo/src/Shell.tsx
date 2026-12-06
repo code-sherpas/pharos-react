@@ -92,7 +92,7 @@ export function Shell({ user, onSignOut }: { user: string; onSignOut: () => void
               onNavigate={navigateInsideTeam}
             />
           )}
-          {page === 'settings' && <SettingsPage />}
+          {page === 'settings' && <SettingsPage onLeave={onSignOut} />}
         </main>
       )}
     </div>

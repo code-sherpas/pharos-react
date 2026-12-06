@@ -1,19 +1,18 @@
 'use client';
 
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   useSyncExternalStore,
   type ComponentProps,
   type ComponentPropsWithoutRef,
-  type Ref,
 } from 'react';
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { tokens } from '@code-sherpas/pharos-tokens';
 import { cn } from '../lib/cn';
+import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
+import { usePopupRef } from '../lib/usePopupRef';
 import styles from './Dialog.module.css';
 
 /**
@@ -23,12 +22,16 @@ import styles from './Dialog.module.css';
  * scroll locked, Escape and backdrop-click dismiss, focus returns to the
  * trigger on close.
  *
+ * In every form the header stays at the top and the footer at the bottom,
+ * always in view, and only what sits between them scrolls: in a low window (a
+ * phone turned sideways, a small laptop window) the title and the actions are
+ * never scrolled away. With room to spare the centered panel looks as it
+ * always did.
+ *
  * Below the compact width (`breakpoint.compact` in pharos-tokens, a phone's)
- * the same panel fills the screen: no margin, no radius, the header at the top
- * and the footer at the bottom always in view, and only what sits between them
- * scrolls. Its height follows the visual viewport, so with the on-screen
- * keyboard open the footer sits right above the keyboard and the focused field
- * stays in view; when the keyboard closes, the panel takes the whole height
+ * the same panel fills the screen: no margin, no radius. Its height follows
+ * the visual viewport, so with the on-screen keyboard open the footer sits
+ * right above the keyboard and the focused field stays in view; when the keyboard closes, the panel takes the whole height
  * back. Crossing the breakpoint with the dialog open only restyles it: it is
  * the same element, so what was typed and the focus stay where they were.
  *
@@ -127,9 +130,9 @@ function useDialogMode(): DialogMode {
 }
 
 /**
- * The panel. Collapses Base UI's `Portal` + `Backdrop` + `Popup`. Centered from
- * the compact breakpoint up; below it, full screen with the header and footer
- * pinned and the rest scrolling between them (`data-pharos-mode`), as tall as
+ * The panel. Collapses Base UI's `Portal` + `Backdrop` + `Popup`. In both forms
+ * the header and footer are pinned and the rest scrolls between them. Centered
+ * from the compact breakpoint up; below it, full screen (`data-pharos-mode`), as tall as
  * the visual viewport, so the on-screen keyboard never covers it; the
  * centered panel is centred in the visual viewport and no taller than it. The
  * backdrop and panel share the `--pharos-z-index-modal` layer (D29): a modal
@@ -137,60 +140,6 @@ function useDialogMode(): DialogMode {
  * Popover opened from inside it sits on the higher popover layer.
  */
 export interface DialogContentProps extends ComponentProps<typeof BaseDialog.Popup> {}
-
-/**
- * Full screen, the header and the footer stick over the scrolling body. A
- * field the keyboard reaches while it sits under one of them is still inside
- * the scroll container, so the browser would not scroll it into view and it
- * would stay hidden (WCAG 2.4.11). Their sizes become the panel's
- * `scroll-padding`, which the browser honours when it reveals the focus.
- */
-function usePinnedEdgesScrollPadding(popup: HTMLElement | null, mode: DialogMode): void {
-  useEffect(
-    function padForPinnedEdges() {
-      if (
-        popup === null ||
-        mode !== 'fullscreen' ||
-        typeof ResizeObserver === 'undefined' ||
-        typeof MutationObserver === 'undefined'
-      ) {
-        return;
-      }
-      const panel = popup;
-      let header: HTMLElement | null = null;
-      let footer: HTMLElement | null = null;
-      function measure() {
-        panel.style.setProperty('--dialog-header-size', `${header?.offsetHeight ?? 0}px`);
-        panel.style.setProperty('--dialog-footer-size', `${footer?.offsetHeight ?? 0}px`);
-      }
-      const sizes = new ResizeObserver(measure);
-      // A header or footer can mount after the dialog opens: find them again
-      // whenever the panel's content changes.
-      function findPinnedEdges() {
-        const nextHeader = panel.querySelector<HTMLElement>('[data-pharos-slot="dialog-header"]');
-        const nextFooter = panel.querySelector<HTMLElement>('[data-pharos-slot="dialog-footer"]');
-        if (nextHeader === header && nextFooter === footer) return;
-        header = nextHeader;
-        footer = nextFooter;
-        sizes.disconnect();
-        if (header !== null) sizes.observe(header);
-        if (footer !== null) sizes.observe(footer);
-        measure();
-      }
-      const content = new MutationObserver(findPinnedEdges);
-      content.observe(panel, { childList: true, subtree: true });
-      findPinnedEdges();
-      measure();
-      return function stopPadding() {
-        content.disconnect();
-        sizes.disconnect();
-        panel.style.removeProperty('--dialog-header-size');
-        panel.style.removeProperty('--dialog-footer-size');
-      };
-    },
-    [popup, mode],
-  );
-}
 
 /**
  * A pinch zoom also shrinks the visual viewport, but the person wants the
@@ -302,44 +251,17 @@ function useModeChangeWithoutMotion(popup: HTMLElement | null, mode: DialogMode)
   );
 }
 
-/** Points the panel at Pharos and at the consumer's own `ref`, keeping its cleanup. */
-function usePopupRef(
-  ref: Ref<HTMLDivElement> | undefined,
-): [HTMLDivElement | null, (node: HTMLDivElement | null) => () => void] {
-  const [popup, setPopup] = useState<HTMLDivElement | null>(null);
-  const setPopupRef = useCallback(
-    function setPopupRef(node: HTMLDivElement | null) {
-      setPopup(node);
-      let cleanupConsumerRef: () => void = function noConsumerRef() {};
-      if (typeof ref === 'function') {
-        const cleanup = ref(node);
-        cleanupConsumerRef =
-          typeof cleanup === 'function'
-            ? cleanup
-            : function clearCallbackRef() {
-                ref(null);
-              };
-      } else if (ref) {
-        ref.current = node;
-        cleanupConsumerRef = function clearObjectRef() {
-          ref.current = null;
-        };
-      }
-      return function detachPopup() {
-        setPopup(null);
-        cleanupConsumerRef();
-      };
-    },
-    [ref],
-  );
-  return [popup, setPopupRef];
-}
+/** The header and footer that stay in view while the body scrolls between them. */
+const DIALOG_EDGES: PinnedEdgeSlots = {
+  header: '[data-pharos-slot="dialog-header"]',
+  footer: '[data-pharos-slot="dialog-footer"]',
+};
 
 export function DialogContent({ className, children, ref, ...rest }: DialogContentProps) {
   const mode = useDialogMode();
   const [popup, setPopupRef] = usePopupRef(ref);
   useModeChangeWithoutMotion(popup, mode);
-  usePinnedEdgesScrollPadding(popup, mode);
+  usePinnedEdges(popup, DIALOG_EDGES);
   useFollowVisualViewport(popup);
   return (
     <BaseDialog.Portal>

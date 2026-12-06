@@ -19,6 +19,12 @@
  * property does not work inside @media — D32): `centered` from the breakpoint
  * up, `fullscreen` below it. AlertDialog shares these classes but never sets
  * the attribute, so it stays centered at every width.
+ *
+ * In every form the header and the footer are pinned: the panel is the scroll
+ * container, the header sticks to its top and the footer to its bottom, and
+ * only what lies between them scrolls. There is no height breakpoint: in a
+ * window too low for the whole panel the title and the actions stay in view;
+ * with room to spare nothing scrolls and the panel looks as it always did.
  */
 
 /* === Backdrop (Dialog.Backdrop) === */
@@ -58,6 +64,11 @@
   max-width: 32rem;
   max-height: calc(var(--dialog-viewport-height, 100dvh) - 2 * var(--pharos-spacing-6));
   overflow-y: auto;
+  /* Sizes of the pinned header and footer, measured by the content part
+   * (usePinnedEdges), plus room for a focus ring: the browser keeps a control
+   * it reveals for the focus, ring included, clear of them (WCAG 2.4.11). */
+  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-1))
+    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-1));
 
   display: flex;
   flex-direction: column;
@@ -85,16 +96,83 @@
   transform: translate(-50%, -50%) scale(0.96);
 }
 
+/* === Pinned header and footer (every form) ===
+ * The header sticks to the panel's top edge and the footer to its bottom
+ * edge, so they stay in view and only what lies between them scrolls. They
+ * carry the panel's top and bottom padding, so they stick flush to its edges,
+ * and span its full width (negative inline margins cancel the panel's
+ * padding) with an opaque background, so content scrolling under them is
+ * hidden. With nothing to scroll the panel is laid out exactly as before:
+ * the padding has only moved from the panel into its header and footer.
+ * Only a header that comes first and a footer that comes last take it over:
+ * something the consumer puts before the header (or after the footer) keeps
+ * the panel's padding above (or below) it. */
+.content:has(.header:first-child) {
+  padding-top: 0;
+}
+
+.content:has(.footer:last-child) {
+  padding-bottom: 0;
+}
+
+.content .header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pharos-spacing-6));
+  padding: 0 var(--pharos-spacing-6);
+  background-color: var(--pharos-color-base-white);
+}
+
+.content .header:first-child {
+  padding-top: var(--pharos-spacing-6);
+}
+
+.content .footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pharos-spacing-6));
+  padding: 0 var(--pharos-spacing-6);
+  background-color: var(--pharos-color-base-white);
+}
+
+.content .footer:last-child {
+  padding-bottom: var(--pharos-spacing-6);
+}
+
+/* While the body scrolls (`data-pharos-scrollable`, set by usePinnedEdges
+ * when the content is taller than the panel) — and always at full screen —
+ * a rule and some room set the pinned header and footer apart from it, so
+ * the scrolling region reads as one and nothing seems cut off. */
+.content:is([data-pharos-mode='fullscreen'], [data-pharos-scrollable]) .header {
+  padding-bottom: var(--pharos-spacing-4);
+  border-bottom: 1px solid var(--pharos-color-border-subtle);
+}
+
+.content:is([data-pharos-mode='fullscreen'], [data-pharos-scrollable]) .footer {
+  padding-top: var(--pharos-spacing-4);
+  border-top: 1px solid var(--pharos-color-border-subtle);
+}
+
+/* Too low to pin them: when the header and the footer would leave the body
+ * less than 3rem (`data-pharos-unpinned`, set by usePinnedEdges — a long
+ * title and actions that wrap, at 400 % zoom), nothing is pinned and the
+ * whole panel scrolls, so none of its content is hidden for good. */
+.content[data-pharos-unpinned] {
+  scroll-padding-block: 0;
+}
+
+.content[data-pharos-unpinned] .header,
+.content[data-pharos-unpinned] .footer {
+  position: static;
+}
+
 /* === Compact width: full screen ===
  * Below `breakpoint.compact` the panel fills the screen, with no margin,
- * radius or shadow. The panel itself is still the scroll container; the
- * header and the footer stick to its top and bottom edges, so they stay in
- * view and only what lies between them scrolls. They span the full width
- * (negative inline margins cancel the panel's padding) with an opaque
- * background and a rule, so content scrolling under them is hidden and the
- * scrolling region reads as one. The body keeps the panel's inline padding.
- * The panel's height follows the visual viewport, so the keyboard shortens
- * the body, never covers the footer.
+ * radius or shadow; the header and the footer stay pinned to its top and
+ * bottom, now the screen's. The panel's height follows the visual viewport,
+ * so the keyboard shortens the body, never covers the footer.
  * Only the styling changes: it is the same element, so a resize or a
  * rotation keeps what was typed and the focus. */
 .content[data-pharos-mode='fullscreen'] {
@@ -113,19 +191,6 @@
   max-height: none;
   border-radius: 0;
   box-shadow: none;
-  /* Sizes of the pinned header and footer, measured by DialogContent: the
-   * browser keeps a field it reveals for the focus clear of them. */
-  scroll-padding-block: var(--dialog-header-size, 0px) var(--dialog-footer-size, 0px);
-}
-
-/* The pinned header and footer carry the panel's top and bottom padding, so
- * they stick flush to the screen edges; without them the panel keeps its own. */
-.content[data-pharos-mode='fullscreen']:has(.header) {
-  padding-top: 0;
-}
-
-.content[data-pharos-mode='fullscreen']:has(.footer) {
-  padding-bottom: 0;
 }
 
 .content[data-pharos-mode='fullscreen'][data-starting-style],
@@ -139,26 +204,6 @@
   .content[data-pharos-mode='fullscreen'][data-ending-style] {
     transform: none;
   }
-}
-
-.content[data-pharos-mode='fullscreen'] .header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: var(--pharos-spacing-6) var(--pharos-spacing-6) var(--pharos-spacing-4);
-  background-color: var(--pharos-color-base-white);
-  border-bottom: 1px solid var(--pharos-color-border-subtle);
-}
-
-.content[data-pharos-mode='fullscreen'] .footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: var(--pharos-spacing-4) var(--pharos-spacing-6) var(--pharos-spacing-6);
-  background-color: var(--pharos-color-base-white);
-  border-top: 1px solid var(--pharos-color-border-subtle);
 }
 
 /* === Slots === */

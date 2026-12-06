@@ -1,0 +1,157 @@
+import { useEffect } from 'react';
+import { tokens } from '@code-sherpas/pharos-tokens';
+
+/** Where a panel's pinned header and footer are found. */
+export interface PinnedEdgeSlots {
+  /** Selector of the header that sticks to the panel's top edge. */
+  header: string;
+  /** Selector of the footer that sticks to the panel's bottom edge. */
+  footer: string;
+}
+
+/**
+ * Sizes of the pinned header and footer, read by the panel's CSS as its
+ * `scroll-padding`.
+ */
+const HEADER_SIZE = '--pinned-header-size';
+const FOOTER_SIZE = '--pinned-footer-size';
+
+/** Present on the panel while its content is taller than the panel. */
+const SCROLLABLE = 'data-pharos-scrollable';
+
+/**
+ * Present on the panel while the header and the footer would leave the body
+ * less than {@link MIN_BODY_HEIGHT}: then nothing is pinned and the whole panel
+ * scrolls, so all of its content stays reachable.
+ */
+const UNPINNED = 'data-pharos-unpinned';
+
+/**
+ * The least room the pinned header and footer must leave the scrolling body
+ * (pharos-tokens `spacing.12`, 3rem). In a window lower than that — a long
+ * title and actions that wrap, at 400 % zoom — pinning them would hide the
+ * content between them for good.
+ */
+const MIN_BODY_HEIGHT = tokens.spacing['12'];
+
+/** The browser's default root font size (`medium`), when it cannot be read. */
+const DEFAULT_ROOT_FONT_SIZE = 16;
+
+/** A length from pharos-tokens (`rem` or `px`) in CSS pixels. */
+function toPixels(length: string): number {
+  const value = parseFloat(length);
+  if (!length.endsWith('rem')) return value;
+  const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return value * (Number.isFinite(rootFontSize) ? rootFontSize : DEFAULT_ROOT_FONT_SIZE);
+}
+
+/** Whether the panel's content runs past what it shows. */
+function overflows(panel: HTMLElement): boolean {
+  return panel.scrollHeight - panel.clientHeight > 1;
+}
+
+/** Whether pinning the header and the footer would leave the body too little room. */
+function leavesTooLittleRoom(
+  panel: HTMLElement,
+  header: HTMLElement | null,
+  footer: HTMLElement | null,
+): boolean {
+  const pinned = (header?.offsetHeight ?? 0) + (footer?.offsetHeight ?? 0);
+  return panel.clientHeight - pinned < toPixels(MIN_BODY_HEIGHT);
+}
+
+/**
+ * A modal panel whose header sticks to its top and whose footer sticks to its
+ * bottom, so that only what lies between them scrolls (Dialog, AlertDialog).
+ *
+ * - A control the keyboard reaches while it sits under the header or the
+ *   footer is still inside the scrolling panel, so the browser would not
+ *   scroll it into view and it would stay hidden (WCAG 2.4.11). Their sizes
+ *   become the panel's `scroll-padding`, which the browser honours when it
+ *   reveals the focus, and a control that takes the focus is scrolled wholly
+ *   into the body when it fits there.
+ * - While the content is taller than the panel it carries
+ *   `data-pharos-scrollable`, so the CSS can set the scrolling body apart from
+ *   the pinned edges; with room to spare the panel looks as it always did.
+ * - While it scrolls and the header and footer would leave the body less than
+ *   3rem (`spacing.12`), it carries `data-pharos-unpinned`: nothing is pinned
+ *   and the whole panel scrolls, so every part of it stays reachable.
+ *   Whether the edges are pinned does not change their size, so the two
+ *   states never flip back and forth.
+ *
+ * Both are measured again whenever the panel, its children, the header or the
+ * footer change size, and whenever children mount (a header or footer can
+ * mount after the panel opens).
+ */
+export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots): void {
+  const { header: headerSelector, footer: footerSelector } = slots;
+  useEffect(
+    function pinEdges() {
+      if (
+        popup === null ||
+        typeof ResizeObserver === 'undefined' ||
+        typeof MutationObserver === 'undefined'
+      ) {
+        return;
+      }
+      const panel = popup;
+      let header: HTMLElement | null = null;
+      let footer: HTMLElement | null = null;
+
+      function measure() {
+        panel.style.setProperty(HEADER_SIZE, `${header?.offsetHeight ?? 0}px`);
+        panel.style.setProperty(FOOTER_SIZE, `${footer?.offsetHeight ?? 0}px`);
+        // Scrollable first: it decides the edges' look, and so their size.
+        const scrollable = overflows(panel);
+        panel.toggleAttribute(SCROLLABLE, scrollable);
+        panel.toggleAttribute(UNPINNED, scrollable && leavesTooLittleRoom(panel, header, footer));
+      }
+
+      const sizes = new ResizeObserver(measure);
+
+      function observeLayout() {
+        header = panel.querySelector<HTMLElement>(headerSelector);
+        footer = panel.querySelector<HTMLElement>(footerSelector);
+        sizes.disconnect();
+        sizes.observe(panel);
+        for (const child of Array.from(panel.children)) sizes.observe(child);
+        if (header !== null) sizes.observe(header);
+        if (footer !== null) sizes.observe(footer);
+        measure();
+      }
+
+      /**
+       * The browser reveals a control that takes the focus only as far as it
+       * sees fit: for a textarea, only its caret, which can leave the rest of
+       * the field under the pinned footer. Bring the whole control into the
+       * body, clear of the edges (the scroll-padding), when it fits there.
+       */
+      function revealFocusedControl(event: FocusEvent) {
+        const target = event.target;
+        if (
+          !(target instanceof HTMLElement) ||
+          target === panel ||
+          typeof target.scrollIntoView !== 'function'
+        ) {
+          return;
+        }
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+
+      const content = new MutationObserver(observeLayout);
+      content.observe(panel, { childList: true, subtree: true });
+      panel.addEventListener('focusin', revealFocusedControl);
+      observeLayout();
+      return function stopPinning() {
+        panel.removeEventListener('focusin', revealFocusedControl);
+        content.disconnect();
+        sizes.disconnect();
+        panel.style.removeProperty(HEADER_SIZE);
+        panel.style.removeProperty(FOOTER_SIZE);
+        panel.removeAttribute(SCROLLABLE);
+        panel.removeAttribute(UNPINNED);
+      };
+    },
+    [popup, headerSelector, footerSelector],
+  );
+}
