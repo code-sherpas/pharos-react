@@ -36,11 +36,12 @@ import {
 // jsdom lays nothing out and has no ResizeObserver. These tests give the
 // panel the sizes a browser would measure — how tall its header, footer,
 // content and visible part are — and check what Dialog, AlertDialog, Sheet
-// and SidePanel's modal form make of them: the pinned edges' sizes for the scroll padding, whether the body
+// and SidePanel, in its modal and its inline form, make of them: the pinned
+// edges' sizes for the scroll padding, whether the body
 // scrolls, and whether the edges stay pinned. The real layout is covered in
 // a browser by the stories' play functions and the consumer harness
-// (examples/saas-demo/e2e/low-window-dialogs.spec.ts and
-// low-window-sheets.spec.ts).
+// (examples/saas-demo/e2e/low-window-dialogs.spec.ts,
+// low-window-sheets.spec.ts and low-window-side-panel.spec.ts).
 interface Layout {
   header: number;
   footer: number;
@@ -61,6 +62,8 @@ const PANEL_SLOTS = new Set([
   'alert-dialog-content',
   'sheet-content',
   'side-panel-content',
+  // The inline SidePanel scrolls in its body, not in the <aside>.
+  'side-panel-body',
 ]);
 
 function isPanel(element: HTMLElement): boolean {
@@ -219,6 +222,14 @@ function openModalSidePanel() {
   return screen.findByRole('dialog');
 }
 
+/** The inline panel's scrolling body, which carries the pinned-edge state. */
+async function openInlineSidePanel() {
+  viewport(true);
+  render(<SidePanelForm />);
+  const aside = await screen.findByRole('complementary', { name: 'New action' });
+  return aside.querySelector<HTMLElement>('[data-pharos-slot="side-panel-body"]')!;
+}
+
 describe.each([
   ['Dialog', openDialog],
   ['AlertDialog', openAlertDialog],
@@ -227,6 +238,7 @@ describe.each([
   ['Sheet on the bottom side', openSheet('bottom')],
   ['Sheet on the left side', openSheet('left')],
   ['SidePanel in its modal form', openModalSidePanel],
+  ['SidePanel in its inline form', openInlineSidePanel],
 ])('%s with a pinned header and footer', (_name, open) => {
   it('with room to spare, nothing scrolls and it looks as always', async () => {
     layout = { header: 90, footer: 80, content: 300, panel: 300 };
@@ -292,16 +304,38 @@ describe('Sheet without a header or a footer', () => {
 });
 
 describe('SidePanel in its inline form', () => {
-  it('is not pinned by this change: it keeps its own scrolling body', async () => {
-    layout = { header: 90, footer: 80, content: 860, panel: 342 };
-    viewport(true);
-    render(<SidePanelForm />);
-    const panel = await screen.findByRole('complementary', { name: 'New action' });
-    // Give any measurement a chance to run before asserting it did not.
-    await new Promise(function nextTask(resolve) {
-      setTimeout(resolve, 0);
-    });
-    expect(panel).not.toHaveAttribute('data-pharos-scrollable');
-    expect(panel.style.getPropertyValue('--pinned-header-size')).toBe('');
+  /** Puts the inline body's top at `top` in the viewport, as a browser would lay it out. */
+  function placeBodyAt(body: HTMLElement, top: number) {
+    body.getBoundingClientRect = function boxAt() {
+      return DOMRect.fromRect({ x: 0, y: top, width: 384, height: 300 });
+    };
+  }
+
+  it('is as tall as the viewport below where it starts, under a top bar', async () => {
+    layout = { header: 90, footer: 80, content: 300, panel: 300 };
+    const body = await openInlineSidePanel();
+    placeBodyAt(body, 64);
+    window.dispatchEvent(new Event('resize'));
+    expect(body.style.getPropertyValue('--side-panel-visible-top')).toBe('64px');
+  });
+
+  it('follows the page as it scrolls, until it sticks to the top', async () => {
+    layout = { header: 90, footer: 80, content: 300, panel: 300 };
+    const body = await openInlineSidePanel();
+    placeBodyAt(body, 30);
+    document.dispatchEvent(new Event('scroll'));
+    expect(body.style.getPropertyValue('--side-panel-visible-top')).toBe('30px');
+    // Stuck (or pushed up past the top): the whole viewport is its own.
+    placeBodyAt(body, -12);
+    document.dispatchEvent(new Event('scroll'));
+    expect(body.style.getPropertyValue('--side-panel-visible-top')).toBe('0px');
+  });
+
+  it('starting below the viewport, it has none of it yet', async () => {
+    layout = { header: 90, footer: 80, content: 300, panel: 300 };
+    const body = await openInlineSidePanel();
+    placeBodyAt(body, window.innerHeight + 200);
+    window.dispatchEvent(new Event('resize'));
+    expect(body.style.getPropertyValue('--side-panel-visible-top')).toBe(`${window.innerHeight}px`);
   });
 });

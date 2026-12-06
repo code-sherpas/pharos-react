@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   SidePanel,
   SidePanelTrigger,
@@ -26,10 +26,12 @@ import { Textarea } from './Textarea';
  * closes; Escape with focus inside closes it. Inline, a click outside or
  * tabbing out leaves it open. `side` is `right` (default) or `left`.
  *
- * Resize the canvas below 64rem to see the modal form. There, as in every
- * Sheet, the header and the footer stay in view and only the body scrolls
- * between them, so in a low window the title and the actions are never
- * scrolled away (LowWindow).
+ * Resize the canvas below 64rem to see the modal form. In both forms the
+ * header and the footer stay in view and only the body scrolls between them,
+ * so in a low window the title and the actions are never scrolled away
+ * (LowWindow for the modal form, LowWindowInline beside the content). Inline,
+ * the body is as tall as the viewport below where it starts, and the page
+ * beside it scrolls on its own.
  */
 const meta: Meta<typeof SidePanel> = {
   title: 'Components/SidePanel',
@@ -157,17 +159,10 @@ function isSeen(element: Element): boolean {
   return seen !== null && (seen === element || element.contains(seen));
 }
 
-/**
- * In a low window below the breakpoint — here a landscape phone's width, with
- * more guidance than the capture's height — the panel opens as the modal
- * Sheet, keeps its header at the top and its footer at the bottom, and only
- * the guidance scrolls between them. The focus starts on the checkbox at its
- * end, revealed wholly between them (WCAG 2.4.11). The inline form (Open) is
- * not changed by this.
- */
-export const LowWindow: Story = {
-  render: () => (
-    <SidePanel defaultOpen>
+/** The guidance, longer than the capture's height, with a checkbox at its end. */
+function GuidancePanel({ defaultOpen }: { defaultOpen?: boolean }) {
+  return (
+    <SidePanel defaultOpen={defaultOpen}>
       <div style={{ padding: 'var(--pharos-spacing-4)' }}>
         <SidePanelTrigger render={<Button intent="secondary">Add action</Button>} />
       </div>
@@ -197,16 +192,27 @@ export const LowWindow: Story = {
         </SidePanelContent>
       </div>
     </SidePanel>
-  ),
+  );
+}
+
+/**
+ * In a low window below the breakpoint — here a landscape phone's width, with
+ * more guidance than the capture's height — the panel opens as the modal
+ * Sheet, keeps its header at the top and its footer at the bottom, and only
+ * the guidance scrolls between them. The focus starts on the checkbox at its
+ * end, revealed wholly between them (WCAG 2.4.11). LowWindowInline covers the
+ * inline form.
+ */
+export const LowWindow: Story = {
+  render: () => <GuidancePanel defaultOpen />,
   parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     // The story test runs on a screen wider than the breakpoint, where the
-    // panel is inline and not changed by this; the capture runs at 844px.
+    // panel is inline (LowWindowInline checks it); the capture runs at 844px.
     const inline = page.queryByRole('complementary', { name: 'New action' });
     if (inline !== null) {
       await expect(inline).toHaveAttribute('data-pharos-mode', 'inline');
-      await expect(inline).not.toHaveAttribute('data-pharos-scrollable');
       return;
     }
     const panel = await page.findByRole('dialog', { name: 'New action' });
@@ -230,6 +236,59 @@ export const LowWindow: Story = {
     });
 
     await expect(panel.scrollTop).toBeGreaterThan(0);
+    await expect(isSeen(page.getByRole('heading', { name: 'New action' }))).toBe(true);
+    await expect(isSeen(page.getByRole('button', { name: 'Add the action' }))).toBe(true);
+    await expect(isSeen(page.getByText(ACTION_GUIDANCE[0]!))).toBe(false);
+  },
+};
+
+/**
+ * The same guidance beside the content, from the breakpoint up — here a small
+ * laptop window's width (1038px), with more guidance than the capture's
+ * height. The inline body is as tall as the viewport below where it starts,
+ * keeps its header at the top and its footer at the bottom, both in view, and
+ * only the guidance scrolls between them. Opening it moves the focus to the
+ * checkbox at the end, revealed wholly between them (WCAG 2.4.11).
+ */
+export const LowWindowInline: Story = {
+  render: () => <GuidancePanel />,
+  parameters: { visual: { modes: { 'small-laptop': { width: 1038 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(page.getByRole('button', { name: 'Add action' }));
+    const panel = await page.findByRole('complementary', { name: 'New action' });
+    await expect(panel).toHaveAttribute('data-pharos-mode', 'inline');
+    const body = panel.querySelector<HTMLElement>('[data-pharos-slot="side-panel-body"]')!;
+    await waitFor(() => expect(body).toHaveAttribute('data-pharos-scrollable'));
+    // The aside grows from its first frame: wait for the growth to start, then
+    // to end, so nothing is still clipped by it.
+    await waitFor(() => expect(panel).not.toHaveAttribute('data-starting-style'));
+    await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+    await expect(body).not.toHaveAttribute('data-pharos-unpinned');
+
+    // Opening moves the focus to the first focusable control, the checkbox
+    // at the end of the guidance: wait for it, without pressing anything.
+    const agree = page.getByRole('checkbox', { name: 'I have read how actions work' });
+    await waitFor(() => expect(agree).toHaveFocus());
+    const header = panel.querySelector('[data-pharos-slot="side-panel-header"]')!;
+    const footer = panel.querySelector('[data-pharos-slot="side-panel-footer"]')!;
+    await waitFor(() => {
+      const focused = agree.getBoundingClientRect();
+      expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expect(isSeen(agree)).toBe(true);
+    });
+
+    // The whole body is in the viewport, under what comes before it.
+    const view = canvasElement.ownerDocument.defaultView!;
+    await expect(body.getBoundingClientRect().top).toBeGreaterThan(0);
+    await expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.innerHeight + 1);
+    // The row is as tall as the fitted body, not as its whole guidance: the
+    // page beside it gains no height to scroll through.
+    await expect(view.document.documentElement.scrollHeight).toBeLessThanOrEqual(
+      view.innerHeight + 1,
+    );
+    await expect(body.scrollTop).toBeGreaterThan(0);
     await expect(isSeen(page.getByRole('heading', { name: 'New action' }))).toBe(true);
     await expect(isSeen(page.getByRole('button', { name: 'Add the action' }))).toBe(true);
     await expect(isSeen(page.getByText(ACTION_GUIDANCE[0]!))).toBe(false);

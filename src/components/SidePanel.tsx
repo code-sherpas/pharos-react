@@ -21,6 +21,7 @@ import { mergeProps } from '@base-ui/react/merge-props';
 import { tokens } from '@code-sherpas/pharos-tokens';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
 import { Sheet, SheetContent } from './Sheet';
 import sheetStyles from './Sheet.module.css';
 import styles from './SidePanel.module.css';
@@ -40,6 +41,15 @@ import styles from './SidePanel.module.css';
  * closing returns focus to what opened it — the trigger, or the control of
  * the page that opened a controlled panel. Closed, the content unmounts, like
  * Sheet's: keeping what was typed is the consumer's job.
+ *
+ * Low window (both modes): `SidePanelHeader` stays at the top and
+ * `SidePanelFooter` at the bottom, and only what lies between them scrolls;
+ * a control that takes the focus is kept clear of them (WCAG 2.4.11). Inline,
+ * the scrolling element is the panel's body (`data-pharos-slot="side-panel-body"`),
+ * as tall as the viewport below where it starts and sticky to its top while
+ * the page beside it scrolls; it carries `data-pharos-scrollable` while it
+ * scrolls and `data-pharos-unpinned` when the header and footer would leave
+ * less than 3rem (then the whole body scrolls), like the modal form's panel.
  *
  * @example
  * <div style={{ display: 'flex' }}>
@@ -514,6 +524,55 @@ interface InlineSurfaceProps {
   children: ReactNode;
 }
 
+/**
+ * The header and footer that stay in view while the inline panel's body
+ * scrolls between them, as in the modal form (Sheet's).
+ */
+const INLINE_EDGES: PinnedEdgeSlots = {
+  header: '[data-pharos-slot="side-panel-header"]',
+  footer: '[data-pharos-slot="side-panel-footer"]',
+};
+
+/** Where the inline body starts in the viewport, read by its CSS `max-height`. */
+const VISIBLE_TOP = '--side-panel-visible-top';
+
+/**
+ * The inline body sticks to the top of the viewport once the page scrolls
+ * past it. Until then it starts lower — under the consumer's top bar — and,
+ * as tall as the viewport, it would end below it, footer included. So the
+ * body is kept as tall as the part of the viewport from where it starts down:
+ * its top, measured whenever the page (or any scrolling ancestor) scrolls or
+ * anything resizes, becomes `--side-panel-visible-top`.
+ */
+function useFitBodyToViewport(body: HTMLElement | null): void {
+  useBrowserLayoutEffect(
+    function fitBodyToViewport() {
+      if (body === null) return undefined;
+      const scroller = body;
+      function measure() {
+        const top = Math.min(Math.max(scroller.getBoundingClientRect().top, 0), window.innerHeight);
+        scroller.style.setProperty(VISIBLE_TOP, `${Math.round(top)}px`);
+      }
+      function measureUnlessOwnScroll(event: Event) {
+        // The body scrolling its own content does not move it.
+        if (event.target !== scroller) measure();
+      }
+      measure();
+      document.addEventListener('scroll', measureUnlessOwnScroll, { capture: true, passive: true });
+      window.addEventListener('resize', measure);
+      const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+      sizes?.observe(document.documentElement);
+      return function stopFitting() {
+        document.removeEventListener('scroll', measureUnlessOwnScroll, { capture: true });
+        window.removeEventListener('resize', measure);
+        sizes?.disconnect();
+        scroller.style.removeProperty(VISIBLE_TOP);
+      };
+    },
+    [body],
+  );
+}
+
 function InlineSurface({
   side,
   initialFocus,
@@ -526,20 +585,39 @@ function InlineSurface({
   const { open, setOpen, contentId, contentRef, focusOnShowRef } =
     useSidePanelContext('SidePanelContent');
   const status = useInlinePresence(open, contentRef);
+  // The body scrolls on its own, between a pinned header and footer, and
+  // fits the viewport below where it starts.
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
+  useFitBodyToViewport(body);
 
+  // `starting`: opened after the first render, however it was opened. A
+  // panel open from the first render (`defaultOpen`) does not take focus,
+  // unless it arrives from the other form with focus in it.
+  const focusPendingRef = useRef(false);
   useBrowserLayoutEffect(
-    function focusOnShow() {
-      // `starting`: opened after the first render, however it was opened. A
-      // panel open from the first render (`defaultOpen`) does not take focus,
-      // unless it arrives from the other form with focus in it.
+    function requestFocusOnShow() {
       if (status !== 'starting' && !(status === 'open' && focusOnShowRef.current)) return;
       focusOnShowRef.current = false;
+      focusPendingRef.current = true;
+    },
+    [status, focusOnShowRef],
+  );
+
+  usePinnedEdges(body, INLINE_EDGES);
+
+  // Declared after usePinnedEdges, so it runs once the body is sized and its
+  // pinned edges measured: the control that takes the focus is then revealed
+  // clear of them, not under the footer of a body not yet fitted.
+  useEffect(
+    function focusOnShow() {
+      if (!focusPendingRef.current || body === null) return;
+      focusPendingRef.current = false;
       const panel = contentRef.current;
       if (panel === null) return;
       const target = initialFocus?.current ?? firstFocusableIn(panel) ?? panel;
       target.focus();
     },
-    [status, initialFocus, contentRef, focusOnShowRef],
+    [status, body, initialFocus, contentRef],
   );
 
   if (status === 'closed') return null;
@@ -571,7 +649,13 @@ function InlineSurface({
       data-ending-style={status === 'ending' ? '' : undefined}
       className={cn(inlineVariants({ side }), className)}
     >
-      <div className={styles.inlineBody}>{children}</div>
+      <div
+        ref={setBody}
+        data-pharos-slot="side-panel-body"
+        className={cn(styles.inlineBody, sheetStyles.pinnedEdges)}
+      >
+        {children}
+      </div>
     </aside>
   );
 }
