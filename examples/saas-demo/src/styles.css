@@ -428,6 +428,30 @@ body {
 }
 
 /* ---- Leave the workspace (a long AlertDialog) ---- */
+.export-workspace {
+  margin-top: var(--pharos-spacing-8, 2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pharos-spacing-4, 1rem);
+}
+
+.export-workspace h2 {
+  margin: 0;
+}
+
+.export-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pharos-spacing-4, 1rem);
+}
+
+.export-side {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pharos-spacing-2, 0.5rem);
+}
+
 .settings-leave {
   margin-top: var(--pharos-spacing-8, 2rem);
 }

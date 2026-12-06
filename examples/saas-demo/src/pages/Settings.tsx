@@ -30,6 +30,7 @@ import {
 import { DATA_REGIONS, SKILLS, TIMEZONES } from '../data';
 import { WorkspaceSections } from '../components/WorkspaceSections';
 import { LeaveWorkspaceDialog } from '../components/LeaveWorkspaceDialog';
+import { ExportWorkspaceSheet } from '../components/ExportWorkspaceSheet';
 
 const VISIBILITY = {
   private: 'Private',
@@ -46,7 +47,9 @@ const VISIBILITY = {
  * be missed. Below the form, three workspace sections with nothing to show,
  * each for its own reason: one that could not be loaded and offers «Retry»
  * (Alert with AlertAction), one that is empty, and one the person may not see.
- * Last, «Leave Nimbus» asks first in a long AlertDialog, and leaving signs out.
+ * Then «Export workspace» shows what the export holds in a long Sheet, docked
+ * to the edge the person picks. Last, «Leave Nimbus» asks first in a long
+ * AlertDialog, and leaving signs out.
  */
 export function SettingsPage({ onLeave }: { onLeave: () => void }) {
   const [name, setName] = useState('Ada Lovelace');
@@ -267,6 +270,7 @@ export function SettingsPage({ onLeave }: { onLeave: () => void }) {
         </div>
       </form>
       <WorkspaceSections />
+      <ExportWorkspaceSheet />
       <div className="settings-leave">
         <LeaveWorkspaceDialog onLeave={onLeave} />
       </div>
