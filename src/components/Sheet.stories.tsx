@@ -11,6 +11,7 @@ import {
   SheetClose,
 } from './Sheet';
 import { Button } from './Button';
+import { Badge } from './Badge';
 import { Checkbox } from './Checkbox';
 
 /**
@@ -145,6 +146,48 @@ function isSeenAt(element: Element, y: number): boolean {
 function isSeen(element: Element): boolean {
   const box = element.getBoundingClientRect();
   return isSeenAt(element, box.y + box.height / 2);
+}
+
+/**
+ * Whether each corner of `element`, just inside it — inside the curve of a
+ * rounded corner, which the browser's hit testing follows — is what the
+ * person sees there.
+ */
+function cornersSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const radius = Math.min(
+    parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0,
+    box.width / 2,
+    box.height / 2,
+  );
+  const inset = Math.ceil(radius * 0.3) + 1;
+  const corners = [
+    [box.left + inset, box.top + inset],
+    [box.right - inset, box.top + inset],
+    [box.left + inset, box.bottom - inset],
+    [box.right - inset, box.bottom - inset],
+  ] as const;
+  return corners.every(function seenAt([x, y]) {
+    const seen = element.ownerDocument.elementFromPoint(x, y);
+    return seen !== null && (seen === element || element.contains(seen));
+  });
+}
+
+/**
+ * Scrolled away from both ends, the pinned header starts at the panel's very
+ * top edge and the footer ends at its very bottom edge: what the person sees
+ * just inside each edge is the header (the footer), never the scrolling text.
+ */
+async function expectEdgesFlush(panel: HTMLElement, header: HTMLElement, footer: HTMLElement) {
+  panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
+  await waitFor(() => {
+    const box = panel.getBoundingClientRect();
+    expect(header.getBoundingClientRect().top).toBeCloseTo(box.top, 0);
+    expect(footer.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
+    const x = box.left + box.width / 2;
+    expect(header.contains(panel.ownerDocument.elementFromPoint(x, box.top + 1))).toBe(true);
+    expect(footer.contains(panel.ownerDocument.elementFromPoint(x, box.bottom - 2))).toBe(true);
+  });
 }
 
 function LowWindowSheet({ side }: { side: Side }) {
@@ -344,8 +387,9 @@ export const FormInside: Story = {
 
 /**
  * Something the consumer puts before the header — here a step indicator, then
- * a form with the header — keeps the panel's top padding above it: only a
- * header that comes first, in the panel or in its first child, takes it over.
+ * a form with the header — keeps the room the panel's top padding gave it,
+ * and stays where it always was. The panel itself has no top padding, so the
+ * header, once pinned, sticks to its very edge (LowWindowBeforeTheHeader).
  */
 export const BeforeTheHeader: Story = {
   render: () => (
@@ -369,9 +413,103 @@ export const BeforeTheHeader: Story = {
   play: async ({ canvasElement }) => {
     const sheet = await findSheet(canvasElement, 'Invite people');
     const header = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-header"]')!;
-    await expect(getComputedStyle(sheet).paddingTop).toBe(tokenPixels('--pharos-spacing-6'));
-    await expect(getComputedStyle(header).paddingTop).toBe('0px');
+    const step = within(sheet).getByText('Step 2 of 3');
+    // The step indicator keeps the room the panel's padding gave it…
+    await expect(step.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBeCloseTo(
+      parseFloat(tokenPixels('--pharos-spacing-6')),
+      0,
+    );
+    // …but the panel has none, so the header can stick to its very edge; the
+    // gap above the header is its own (and given back to the flow).
+    await expect(getComputedStyle(sheet).paddingTop).toBe('0px');
+    await expect(getComputedStyle(header).paddingTop).toBe(tokenPixels('--pharos-spacing-4'));
     // The footer is the panel's last child: it takes over the bottom padding.
     await expect(getComputedStyle(sheet).paddingBottom).toBe('0px');
+  },
+};
+
+/**
+ * Something before the header and something after the footer, in a low
+ * window: a step indicator first, a note on what happens next last. Once the
+ * text scrolls, the header sticks to the panel's very top edge and the footer
+ * to its bottom edge, so nothing shows above the title or below the actions,
+ * and the focus — on the checkbox at the end of the text — lies wholly
+ * between them (WCAG 2.4.11). Scrolled to either end, the step indicator and
+ * the note keep the room the panel's padding gave them.
+ */
+export const LowWindowBeforeTheHeader: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Export workspace</Button>} />
+      <SheetContent>
+        <Badge style={{ alignSelf: 'flex-start' }}>Step 2 of 3</Badge>
+        <SheetHeader>
+          <SheetTitle>Export the workspace</SheetTitle>
+          <SheetDescription>Read what the export holds before you start it.</SheetDescription>
+        </SheetHeader>
+        {EXPORT_TERMS.map(function term(text) {
+          return (
+            <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+              {text}
+            </p>
+          );
+        })}
+        <label
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--pharos-spacing-2)' }}
+        >
+          <Checkbox />I have read what the export holds
+        </label>
+        <SheetFooter>
+          <SheetClose render={<Button intent="ghost">Not now</Button>} />
+          <Button>Start the export</Button>
+        </SheetFooter>
+        <p style={{ margin: 0, color: 'var(--pharos-color-neutral-600)' }}>
+          Next: choose where we send the link.
+        </p>
+      </SheetContent>
+    </Sheet>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const sheet = await page.findByRole('dialog', { name: 'Export the workspace' });
+    await waitFor(() => expect(sheet).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
+    await expect(sheet).not.toHaveAttribute('data-pharos-unpinned');
+    const header = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-header"]')!;
+    const footer = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-footer"]')!;
+
+    // The focus starts on the checkbox at the end of the text: every corner
+    // of it is seen, wholly between the pinned header and footer.
+    const agree = page.getByRole('checkbox', { name: 'I have read what the export holds' });
+    await waitFor(() => expect(agree).toHaveFocus());
+    await waitFor(() => {
+      const focused = agree.getBoundingClientRect();
+      expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expect(cornersSeen(agree)).toBe(true);
+    });
+
+    await expectEdgesFlush(sheet, header, footer);
+
+    // At either end, what comes first and last keeps the panel's padding.
+    const padding = parseFloat(tokenPixels('--pharos-spacing-6'));
+    sheet.scrollTop = 0;
+    const step = page.getByText('Step 2 of 3');
+    await waitFor(() => {
+      expect(step.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBeCloseTo(
+        padding,
+        0,
+      );
+      expect(isSeen(step)).toBe(true);
+    });
+    sheet.scrollTop = sheet.scrollHeight;
+    const next = page.getByText('Next: choose where we send the link.');
+    await waitFor(() => {
+      expect(
+        sheet.getBoundingClientRect().bottom - next.getBoundingClientRect().bottom,
+      ).toBeCloseTo(padding, 0);
+      expect(isSeen(next)).toBe(true);
+    });
   },
 };
