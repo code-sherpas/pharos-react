@@ -133,14 +133,19 @@
  * between the panel's edge and the pinned header (or footer) through which
  * the content shows as it scrolls, and which the scroll padding does not
  * count, so the focus could end up under the header. A header that comes
- * first and a footer that comes last — first (or last) in the panel, or in
- * the panel's first (or last) child, such as a <form> that holds the header,
- * the fields and the footer — carry the padding themselves. Something the
- * consumer puts before the header (or after the footer) keeps its room
- * through a spacer that replaces the padding, and the header (or footer)
- * still sticks to the very edge. A Sheet with neither
+ * first and a footer that comes last — first (or last) in the panel, in the
+ * panel's first (or last) child, such as a <form> that holds the header, the
+ * fields and the footer, or one level further, in a layout <div> inside it —
+ * carry the padding themselves. Something the consumer puts before the
+ * header (or after the footer) keeps its room through a spacer that replaces
+ * the padding, and the header (or footer) still sticks to the very edge,
+ * with room of its own around the title (the actions). A Sheet with neither
  * looks as it always did. Scoped to the panel: SidePanel's inline form uses the same
  * header and footer classes and is not pinned here. */
+
+/* «First» and «last» below skip what renders nothing — a hidden input (a
+ * CSRF token, a server action's id), a template, a script — so a <form>
+ * that starts with one still has its header first. */
 .content:has(.header) {
   padding-top: 0;
 }
@@ -153,38 +158,68 @@
  * after the footer): with the panel's gap after (before) it, as much as the
  * padding it replaces, so that content stays where it was. */
 .content:has(.header):not(
-    :has(> .header:first-child, > :first-child > .header:first-child)
+    :has(
+      > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+      > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+        > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+      > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+        > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+        > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+    )
   )::before,
-.content:has(.footer):not(:has(> .footer:last-child, > :last-child > .footer:last-child))::after {
+.content:has(.footer):not(
+    :has(
+      > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+      > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+        > .footer:nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template)
+        ),
+      > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+        > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+        > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+    )
+  )::after {
   content: '';
   flex: none;
   height: calc(var(--pharos-spacing-6) - var(--pharos-spacing-4));
 }
 
+/* A header after something else — at any depth — sticks to the panel's very
+ * edge too, and owns room above its title (`spacing.4`): while it is pinned
+ * that room is painted, so nothing scrolls into view over the title. */
 .content .header {
   position: sticky;
   top: 0;
   z-index: 1;
   margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: 0 var(--pharos-spacing-6);
+  padding: var(--pharos-spacing-4) var(--pharos-spacing-6) 0;
   background-color: var(--pharos-color-base-white);
 }
 
-.content > .header:first-child,
-.content > :first-child > .header:first-child {
+/* A header that comes first — in the panel, or first in its first child, or
+ * one level further (a <form> with a layout <div>) — carries the panel's top
+ * padding. */
+.content > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+.content
+  > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+.content
+  > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
   padding-top: var(--pharos-spacing-6);
 }
 
-/* A header after something else also sticks to the panel's very edge, and
- * the gap above it becomes its own: while it is pinned, that is the room
- * above its title, painted, so nothing scrolls into view over it. A negative
- * margin gives the gap back to the flow, so nothing moves. Only where the gap
- * is known to be the panel's: a header right in the panel, or first in one of
- * its children. */
-.content > .header:not(:first-child),
-.content > :not(:first-child) > .header:first-child {
+/* Where the gap above a header that does not come first is known to be the
+ * panel's — the header right in the panel, or first in one of its children —
+ * a negative margin gives that room back to the flow, so nothing moves.
+ * Deeper, the room adds to whatever spacing the consumer's layout has. */
+.content
+  > .header:not(:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))),
+.content
+  > :not(:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)))
+  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
   margin-top: calc(-1 * var(--pharos-spacing-4));
-  padding-top: var(--pharos-spacing-4);
 }
 
 .content .footer {
@@ -192,20 +227,31 @@
   bottom: 0;
   z-index: 1;
   margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: 0 var(--pharos-spacing-6);
+  padding: 0 var(--pharos-spacing-6) var(--pharos-spacing-4);
   background-color: var(--pharos-color-base-white);
 }
 
-.content > .footer:last-child,
-.content > :last-child > .footer:last-child {
+.content
+  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+.content
+  > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+.content
+  > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
   padding-bottom: var(--pharos-spacing-6);
 }
 
 /* The same for a footer before something else, at the bottom edge. */
-.content > .footer:not(:last-child),
-.content > :not(:last-child) > .footer:last-child {
+.content
+  > .footer:not(
+    :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+  ),
+.content
+  > :not(:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)))
+  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
   margin-bottom: calc(-1 * var(--pharos-spacing-4));
-  padding-bottom: var(--pharos-spacing-4);
 }
 
 /* While the body scrolls (`data-pharos-scrollable`, set by usePinnedEdges
