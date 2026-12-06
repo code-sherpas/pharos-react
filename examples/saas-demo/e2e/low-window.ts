@@ -2,7 +2,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 // What the low-window specs share: a layer whose header and footer are pinned
 // while only its body scrolls (low-window-dialogs.spec.ts for Dialog and
-// AlertDialog, low-window-sheets.spec.ts for Sheet and SidePanel's modal form).
+// AlertDialog, low-window-sheets.spec.ts for Sheet and SidePanel's modal form,
+// low-window-side-panel.spec.ts for SidePanel's inline form, whose scrolling
+// element is its body).
 
 /** The least room the pinned header and footer leave the body: 3rem (`spacing.12`). */
 export const MIN_BODY = 48;
@@ -46,8 +48,10 @@ export function focusInView(page: Page): Promise<true | string> {
   return page.evaluate(function checkFocus() {
     const node = document.activeElement as HTMLElement | null;
     if (node === null) return 'nothing has the focus';
-    const panel = node.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
-    if (panel === null) return `${node.tagName} is outside the dialog`;
+    const panel = node.closest<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [data-pharos-slot="side-panel-body"]',
+    );
+    if (panel === null) return `${node.tagName} is outside the panel`;
     const header = panel.querySelector('[data-pharos-slot$="-header"]')!;
     const footer = panel.querySelector('[data-pharos-slot$="-footer"]')!;
     const box = node.getBoundingClientRect();
