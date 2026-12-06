@@ -127,16 +127,18 @@
  * padding) with an opaque background, so content scrolling under them is
  * hidden. With nothing to scroll the panel is laid out exactly as before:
  * the padding has only moved from the panel into its header and footer.
- * Only a header that comes first and a footer that comes last take it over:
- * something the consumer puts before the header (or after the footer) keeps
- * the panel's padding above (or below) it, and a Sheet with neither looks as
+ * Only a header that comes first and a footer that comes last take it over —
+ * first (or last) in the panel, or in the panel's first (or last) child, such
+ * as a <form> that holds the header, the fields and the footer: something the
+ * consumer puts before the header (or after the footer) keeps the panel's
+ * padding above (or below) it, and a Sheet with neither looks as
  * it always did. Scoped to the panel: SidePanel's inline form uses the same
  * header and footer classes and is not pinned here. */
-.content:has(.header:first-child) {
+.content:has(> .header:first-child, > :first-child > .header:first-child) {
   padding-top: 0;
 }
 
-.content:has(.footer:last-child) {
+.content:has(> .footer:last-child, > :last-child > .footer:last-child) {
   padding-bottom: 0;
 }
 
@@ -149,7 +151,8 @@
   background-color: var(--pharos-color-base-white);
 }
 
-.content .header:first-child {
+.content > .header:first-child,
+.content > :first-child > .header:first-child {
   padding-top: var(--pharos-spacing-6);
 }
 
@@ -162,7 +165,8 @@
   background-color: var(--pharos-color-base-white);
 }
 
-.content .footer:last-child {
+.content > .footer:last-child,
+.content > :last-child > .footer:last-child {
   padding-bottom: var(--pharos-spacing-6);
 }
 
