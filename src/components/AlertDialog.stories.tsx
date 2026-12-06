@@ -12,6 +12,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from './AlertDialog';
+import { Badge } from './Badge';
 import { Button } from './Button';
 
 /**
@@ -332,3 +333,113 @@ export const LowWindow: Story = {
     });
   },
 };
+
+/**
+ * Something before the question and something after the actions, in a low
+ * window: a label first, a note on what happens next last. While the list
+ * scrolls, the question sticks to the panel's very top edge and the actions
+ * to its bottom edge, so nothing shows above the title or below the buttons,
+ * and the focus — on Cancel — is seen whole. Scrolled to either end, the label
+ * and the note keep the room the panel's padding gave them.
+ */
+export const LowWindowBeforeTheHeader: Story = {
+  render: () => (
+    <AlertDialog defaultOpen>
+      <AlertDialogTrigger render={<Button intent="secondary">Leave Nimbus</Button>} />
+      <AlertDialogContent>
+        <Badge variant="warning" style={{ alignSelf: 'flex-start' }}>
+          Cannot be undone
+        </Badge>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Leave Nimbus?</AlertDialogTitle>
+          <AlertDialogDescription>
+            You stop reaching everything below straight away.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul style={{ margin: 0, paddingInlineStart: 'var(--pharos-spacing-5)', lineHeight: 1.6 }}>
+          {WHAT_YOU_STOP_REACHING.map(function accessItem(item) {
+            return <li key={item}>{item}</li>;
+          })}
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Stay in Nimbus</AlertDialogCancel>
+          <AlertDialogAction intent="destructive">Leave Nimbus</AlertDialogAction>
+        </AlertDialogFooter>
+        <p style={{ margin: 0, color: 'var(--pharos-color-neutral-600)' }}>
+          An admin can invite you again.
+        </p>
+      </AlertDialogContent>
+    </AlertDialog>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const confirm = await page.findByRole('alertdialog', { name: 'Leave Nimbus?' });
+    await waitFor(() => expect(confirm).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(confirm.getAnimations().map((animation) => animation.finished));
+    await expect(confirm).not.toHaveAttribute('data-pharos-unpinned');
+    const header = confirm.querySelector<HTMLElement>('[data-pharos-slot="alert-dialog-header"]')!;
+    const footer = confirm.querySelector<HTMLElement>('[data-pharos-slot="alert-dialog-footer"]')!;
+
+    const stay = page.getByRole('button', { name: 'Stay in Nimbus' });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await waitFor(() => expect(cornersSeen(stay)).toBe(true));
+
+    // Halfway down the list, the question starts at the panel's very top
+    // edge and the actions end at its very bottom edge: nothing shows past them.
+    confirm.scrollTop = (confirm.scrollHeight - confirm.clientHeight) / 2;
+    await waitFor(() => {
+      const box = confirm.getBoundingClientRect();
+      expect(header.getBoundingClientRect().top).toBeCloseTo(box.top, 0);
+      expect(footer.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
+      const x = box.left + box.width / 2;
+      expect(header.contains(document.elementFromPoint(x, box.top + 1))).toBe(true);
+      expect(footer.contains(document.elementFromPoint(x, box.bottom - 2))).toBe(true);
+    });
+
+    // At either end, the label and the note keep the panel's padding.
+    const padding = parseFloat(getComputedStyle(header).paddingInlineStart);
+    confirm.scrollTop = 0;
+    const label = page.getByText('Cannot be undone');
+    await waitFor(() => {
+      expect(label.getBoundingClientRect().top - confirm.getBoundingClientRect().top).toBeCloseTo(
+        padding,
+        0,
+      );
+      expect(isSeen(label)).toBe(true);
+    });
+    confirm.scrollTop = confirm.scrollHeight;
+    const note = page.getByText('An admin can invite you again.');
+    await waitFor(() => {
+      expect(
+        confirm.getBoundingClientRect().bottom - note.getBoundingClientRect().bottom,
+      ).toBeCloseTo(padding, 0);
+      expect(isSeen(note)).toBe(true);
+    });
+  },
+};
+
+/**
+ * Whether each corner of `element`, just inside it — inside the curve of a
+ * rounded corner, which the browser's hit testing follows — is what the
+ * person sees there.
+ */
+function cornersSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const radius = Math.min(
+    parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0,
+    box.width / 2,
+    box.height / 2,
+  );
+  const inset = Math.ceil(radius * 0.3) + 1;
+  const corners = [
+    [box.left + inset, box.top + inset],
+    [box.right - inset, box.top + inset],
+    [box.left + inset, box.bottom - inset],
+    [box.right - inset, box.bottom - inset],
+  ] as const;
+  return corners.every(function seenAt([x, y]) {
+    const seen = element.ownerDocument.elementFromPoint(x, y);
+    return seen !== null && (seen === element || element.contains(seen));
+  });
+}

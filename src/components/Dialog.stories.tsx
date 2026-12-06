@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogClose,
 } from './Dialog';
+import { Badge } from './Badge';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Input } from './Input';
@@ -167,6 +168,48 @@ function isSeen(element: Element): boolean {
 }
 
 /**
+ * Whether each corner of `element`, just inside it — inside the curve of a
+ * rounded corner, which the browser's hit testing follows — is what the
+ * person sees there.
+ */
+function cornersSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const radius = Math.min(
+    parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0,
+    box.width / 2,
+    box.height / 2,
+  );
+  const inset = Math.ceil(radius * 0.3) + 1;
+  const corners = [
+    [box.left + inset, box.top + inset],
+    [box.right - inset, box.top + inset],
+    [box.left + inset, box.bottom - inset],
+    [box.right - inset, box.bottom - inset],
+  ] as const;
+  return corners.every(function seenAt([x, y]) {
+    const seen = element.ownerDocument.elementFromPoint(x, y);
+    return seen !== null && (seen === element || element.contains(seen));
+  });
+}
+
+/**
+ * Scrolled away from both ends, the pinned header starts at the panel's very
+ * top edge and the footer ends at its very bottom edge: what the person sees
+ * just inside each edge is the header (the footer), never the scrolling text.
+ */
+async function expectEdgesFlush(panel: HTMLElement, header: HTMLElement, footer: HTMLElement) {
+  panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
+  await waitFor(() => {
+    const box = panel.getBoundingClientRect();
+    expect(header.getBoundingClientRect().top).toBeCloseTo(box.top, 0);
+    expect(footer.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
+    const x = box.left + box.width / 2;
+    expect(header.contains(panel.ownerDocument.elementFromPoint(x, box.top + 1))).toBe(true);
+    expect(footer.contains(panel.ownerDocument.elementFromPoint(x, box.bottom - 2))).toBe(true);
+  });
+}
+
+/**
  * In a low window — here a landscape phone's width, with more text than the
  * capture's height — the centered panel stays centered and no taller than
  * the window, its header stays at the top and its footer at the bottom, and
@@ -253,8 +296,10 @@ function tokenPixels(token: string): string {
  * Only a header that comes first — in the panel, or in its first child, such
  * as a `<form>` holding the header, the fields and the footer — takes over the
  * panel's top padding. Here a step indicator comes before a form with the
- * header, so the panel keeps its padding above it; the footer, last in the
- * panel, takes over the bottom padding.
+ * header: it keeps the room the padding gave it and stays where it always
+ * was, while the panel itself has none, so the header, once pinned, sticks to
+ * its very edge (LowWindowBeforeTheHeader). The footer, last in the panel,
+ * takes over the bottom padding.
  */
 export const BeforeTheHeader: Story = {
   render: () => (
@@ -279,8 +324,101 @@ export const BeforeTheHeader: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const dialog = await page.findByRole('dialog', { name: 'Invite people' });
     const header = dialog.querySelector<HTMLElement>('[data-pharos-slot="dialog-header"]')!;
-    await expect(getComputedStyle(dialog).paddingTop).toBe(tokenPixels('--pharos-spacing-6'));
-    await expect(getComputedStyle(header).paddingTop).toBe('0px');
+    const step = within(dialog).getByText('Step 2 of 3');
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    await expect(step.getBoundingClientRect().top - dialog.getBoundingClientRect().top).toBeCloseTo(
+      parseFloat(tokenPixels('--pharos-spacing-6')),
+      0,
+    );
+    await expect(getComputedStyle(dialog).paddingTop).toBe('0px');
+    await expect(getComputedStyle(header).paddingTop).toBe(tokenPixels('--pharos-spacing-4'));
     await expect(getComputedStyle(dialog).paddingBottom).toBe('0px');
+  },
+};
+
+/**
+ * Something before the header and something after the footer, in a low
+ * window: a step indicator first, a note on what happens next last. Once the
+ * terms scroll, the header sticks to the panel's very top edge and the footer
+ * to its bottom edge, so nothing shows above the title or below the actions,
+ * and the focus — on the checkbox at the end of the terms — lies wholly
+ * between them (WCAG 2.4.11). Scrolled to either end, the step indicator and
+ * the note keep the room the panel's padding gave them.
+ */
+export const LowWindowBeforeTheHeader: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogTrigger render={<Button>Join the pilot</Button>} />
+      <DialogContent>
+        <Badge style={{ alignSelf: 'flex-start' }}>Step 2 of 3</Badge>
+        <DialogHeader>
+          <DialogTitle>Join the pilot programme</DialogTitle>
+          <DialogDescription>Read the terms before your workspace joins.</DialogDescription>
+        </DialogHeader>
+        {PILOT_TERMS.map(function term(text) {
+          return (
+            <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+              {text}
+            </p>
+          );
+        })}
+        <label
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--pharos-spacing-2)' }}
+        >
+          <Checkbox />I have read the terms of the pilot
+        </label>
+        <DialogFooter>
+          <DialogClose render={<Button intent="ghost">Not now</Button>} />
+          <Button>Join the pilot</Button>
+        </DialogFooter>
+        <p style={{ margin: 0, color: 'var(--pharos-color-neutral-600)' }}>
+          Next: choose which features to try first.
+        </p>
+      </DialogContent>
+    </Dialog>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: 'Join the pilot programme' });
+    await waitFor(() => expect(dialog).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    await expect(dialog).toHaveAttribute('data-pharos-mode', 'centered');
+    await expect(dialog).not.toHaveAttribute('data-pharos-unpinned');
+    const header = dialog.querySelector<HTMLElement>('[data-pharos-slot="dialog-header"]')!;
+    const footer = dialog.querySelector<HTMLElement>('[data-pharos-slot="dialog-footer"]')!;
+
+    // The focus starts on the checkbox at the end of the terms: every corner
+    // of it is seen, wholly between the pinned header and footer.
+    const agree = page.getByRole('checkbox', { name: 'I have read the terms of the pilot' });
+    await waitFor(() => expect(agree).toHaveFocus());
+    await waitFor(() => {
+      const focused = agree.getBoundingClientRect();
+      expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expect(cornersSeen(agree)).toBe(true);
+    });
+
+    await expectEdgesFlush(dialog, header, footer);
+
+    // At either end, what comes first and last keeps the panel's padding.
+    const padding = parseFloat(tokenPixels('--pharos-spacing-6'));
+    dialog.scrollTop = 0;
+    const step = page.getByText('Step 2 of 3');
+    await waitFor(() => {
+      expect(step.getBoundingClientRect().top - dialog.getBoundingClientRect().top).toBeCloseTo(
+        padding,
+        0,
+      );
+      expect(isSeen(step)).toBe(true);
+    });
+    dialog.scrollTop = dialog.scrollHeight;
+    const next = page.getByText('Next: choose which features to try first.');
+    await waitFor(() => {
+      expect(
+        dialog.getBoundingClientRect().bottom - next.getBoundingClientRect().bottom,
+      ).toBeCloseTo(padding, 0);
+      expect(isSeen(next)).toBe(true);
+    });
   },
 };
