@@ -480,3 +480,21 @@ body {
   gap: var(--pharos-spacing-2, 0.5rem);
   margin-top: var(--pharos-spacing-2, 0.5rem);
 }
+
+/* ---- Overlays whose content starts before the header or ends after the footer ---- */
+.settings-more {
+  margin-top: var(--pharos-spacing-8, 2rem);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pharos-spacing-3, 0.75rem);
+}
+
+.leading-label {
+  align-self: flex-start;
+}
+
+.trailing-note {
+  margin: 0;
+  font-size: var(--pharos-font-size-xs, 0.75rem);
+  color: var(--pharos-color-neutral-600);
+}
