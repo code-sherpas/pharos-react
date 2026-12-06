@@ -16,14 +16,31 @@ import {
   DialogFooter,
   DialogClose,
 } from '../src/components/Dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetFooter,
+  SheetClose,
+} from '../src/components/Sheet';
+import {
+  SidePanel,
+  SidePanelContent,
+  SidePanelHeader,
+  SidePanelTitle,
+  SidePanelFooter,
+  SidePanelClose,
+} from '../src/components/SidePanel';
 
 // jsdom lays nothing out and has no ResizeObserver. These tests give the
 // panel the sizes a browser would measure — how tall its header, footer,
-// content and visible part are — and check what Dialog and AlertDialog make
-// of them: the pinned edges' sizes for the scroll padding, whether the body
+// content and visible part are — and check what Dialog, AlertDialog, Sheet
+// and SidePanel's modal form make of them: the pinned edges' sizes for the scroll padding, whether the body
 // scrolls, and whether the edges stay pinned. The real layout is covered in
 // a browser by the stories' play functions and the consumer harness
-// (examples/saas-demo/e2e/low-window-dialogs.spec.ts).
+// (examples/saas-demo/e2e/low-window-dialogs.spec.ts and
+// low-window-sheets.spec.ts).
 interface Layout {
   header: number;
   footer: number;
@@ -39,8 +56,30 @@ function slotOf(element: HTMLElement): string {
   return element.getAttribute('data-pharos-slot') ?? '';
 }
 
+const PANEL_SLOTS = new Set([
+  'dialog-content',
+  'alert-dialog-content',
+  'sheet-content',
+  'side-panel-content',
+]);
+
 function isPanel(element: HTMLElement): boolean {
-  return slotOf(element) === 'dialog-content' || slotOf(element) === 'alert-dialog-content';
+  return PANEL_SLOTS.has(slotOf(element));
+}
+
+/** jsdom has no `matchMedia`: a viewport below or above SidePanel's breakpoint. */
+function viewport(wide: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(function matchMedia(media: string) {
+      return {
+        media,
+        matches: wide,
+        addEventListener() {},
+        removeEventListener() {},
+      };
+    }),
+  );
 }
 
 /** A ResizeObserver that never reports: the panel measures itself when it opens. */
@@ -131,9 +170,63 @@ function openAlertDialog() {
   return screen.findByRole('alertdialog');
 }
 
+type Side = 'top' | 'right' | 'bottom' | 'left';
+
+function openSheet(side: Side) {
+  return function openSheetOnSide() {
+    render(
+      <Sheet defaultOpen>
+        <SheetContent side={side}>
+          <SheetHeader>
+            <SheetTitle>Filters</SheetTitle>
+          </SheetHeader>
+          <label>
+            Owner
+            <input />
+          </label>
+          <SheetFooter>
+            <SheetClose>Cancel</SheetClose>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>,
+    );
+    return screen.findByRole('dialog');
+  };
+}
+
+function SidePanelForm() {
+  return (
+    <SidePanel defaultOpen>
+      <SidePanelContent>
+        <SidePanelHeader>
+          <SidePanelTitle>New action</SidePanelTitle>
+        </SidePanelHeader>
+        <label>
+          Owner
+          <input />
+        </label>
+        <SidePanelFooter>
+          <SidePanelClose>Cancel</SidePanelClose>
+        </SidePanelFooter>
+      </SidePanelContent>
+    </SidePanel>
+  );
+}
+
+function openModalSidePanel() {
+  viewport(false);
+  render(<SidePanelForm />);
+  return screen.findByRole('dialog');
+}
+
 describe.each([
   ['Dialog', openDialog],
   ['AlertDialog', openAlertDialog],
+  ['Sheet on the top side', openSheet('top')],
+  ['Sheet on the right side', openSheet('right')],
+  ['Sheet on the bottom side', openSheet('bottom')],
+  ['Sheet on the left side', openSheet('left')],
+  ['SidePanel in its modal form', openModalSidePanel],
 ])('%s with a pinned header and footer', (_name, open) => {
   it('with room to spare, nothing scrolls and it looks as always', async () => {
     layout = { header: 90, footer: 80, content: 300, panel: 300 };
@@ -177,5 +270,38 @@ describe.each([
     control.scrollIntoView = scrollIntoView;
     control.focus();
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+});
+
+describe('Sheet without a header or a footer', () => {
+  it('measures no pinned edge, so its scroll padding is only the focus ring room', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    render(
+      <Sheet defaultOpen>
+        <SheetContent aria-label="Navigation">
+          <a href="#home">Home</a>
+        </SheetContent>
+      </Sheet>,
+    );
+    const panel = await screen.findByRole('dialog');
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    expect(panel.style.getPropertyValue('--pinned-header-size')).toBe('0px');
+    expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('0px');
+    expect(panel).not.toHaveAttribute('data-pharos-unpinned');
+  });
+});
+
+describe('SidePanel in its inline form', () => {
+  it('is not pinned by this change: it keeps its own scrolling body', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    viewport(true);
+    render(<SidePanelForm />);
+    const panel = await screen.findByRole('complementary', { name: 'New action' });
+    // Give any measurement a chance to run before asserting it did not.
+    await new Promise(function nextTask(resolve) {
+      setTimeout(resolve, 0);
+    });
+    expect(panel).not.toHaveAttribute('data-pharos-scrollable');
+    expect(panel.style.getPropertyValue('--pinned-header-size')).toBe('');
   });
 });

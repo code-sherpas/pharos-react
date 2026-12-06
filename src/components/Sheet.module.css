@@ -13,6 +13,13 @@
  * opened over the Sheet paints above it by DOM order, backdrop included. A
  * Select or Popover opened from inside the Sheet (a LanguageSelector in a
  * mobile drawer) sits on the popover layer (1500), above it.
+ *
+ * On every side the header and the footer are pinned, as in Dialog: the panel
+ * is the scroll container, the header sticks to its top and the footer to its
+ * bottom, and only what lies between them scrolls. There is no height
+ * breakpoint: in a window too low for the whole panel the title and the
+ * actions stay in view; with room to spare nothing scrolls and the panel looks
+ * as it always did. SidePanel's modal form is this panel, so it gets the same.
  */
 
 /* === Backdrop (Dialog.Backdrop) === */
@@ -50,6 +57,11 @@
 
   outline: none;
   overflow-y: auto;
+  /* Sizes of the pinned header and footer, measured by SheetContent
+   * (usePinnedEdges), plus room for a focus ring: the browser keeps a control
+   * it reveals for the focus, ring included, clear of them (WCAG 2.4.11). */
+  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-1))
+    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-1));
 
   transition: transform var(--pharos-duration-normal) var(--pharos-easing-out);
 }
@@ -105,6 +117,80 @@
 .sideBottom[data-starting-style],
 .sideBottom[data-ending-style] {
   transform: translateY(100%);
+}
+
+/* === Pinned header and footer (every side) ===
+ * The header sticks to the panel's top edge and the footer to its bottom
+ * edge, so they stay in view and only what lies between them scrolls. They
+ * carry the panel's top and bottom padding, so they stick flush to its edges,
+ * and span its full width (negative inline margins cancel the panel's
+ * padding) with an opaque background, so content scrolling under them is
+ * hidden. With nothing to scroll the panel is laid out exactly as before:
+ * the padding has only moved from the panel into its header and footer.
+ * Only a header that comes first and a footer that comes last take it over:
+ * something the consumer puts before the header (or after the footer) keeps
+ * the panel's padding above (or below) it, and a Sheet with neither looks as
+ * it always did. Scoped to the panel: SidePanel's inline form uses the same
+ * header and footer classes and is not pinned here. */
+.content:has(.header:first-child) {
+  padding-top: 0;
+}
+
+.content:has(.footer:last-child) {
+  padding-bottom: 0;
+}
+
+.content .header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pharos-spacing-6));
+  padding: 0 var(--pharos-spacing-6);
+  background-color: var(--pharos-color-base-white);
+}
+
+.content .header:first-child {
+  padding-top: var(--pharos-spacing-6);
+}
+
+.content .footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pharos-spacing-6));
+  padding: 0 var(--pharos-spacing-6);
+  background-color: var(--pharos-color-base-white);
+}
+
+.content .footer:last-child {
+  padding-bottom: var(--pharos-spacing-6);
+}
+
+/* While the body scrolls (`data-pharos-scrollable`, set by usePinnedEdges
+ * when the content is taller than the panel), a rule and some room set the
+ * pinned header and footer apart from it, so the scrolling region reads as
+ * one and nothing seems cut off. */
+.content[data-pharos-scrollable] .header {
+  padding-bottom: var(--pharos-spacing-4);
+  border-bottom: 1px solid var(--pharos-color-border-subtle);
+}
+
+.content[data-pharos-scrollable] .footer {
+  padding-top: var(--pharos-spacing-4);
+  border-top: 1px solid var(--pharos-color-border-subtle);
+}
+
+/* Too low to pin them: when the header and the footer would leave the body
+ * less than 3rem (`data-pharos-unpinned`, set by usePinnedEdges — a long
+ * title and actions that wrap, at 400 % zoom), nothing is pinned and the
+ * whole panel scrolls, so none of its content is hidden for good. */
+.content[data-pharos-unpinned] {
+  scroll-padding-block: 0;
+}
+
+.content[data-pharos-unpinned] .header,
+.content[data-pharos-unpinned] .footer {
+  position: static;
 }
 
 /* Reduced motion: no slide on any side. Same specificity as the side rules

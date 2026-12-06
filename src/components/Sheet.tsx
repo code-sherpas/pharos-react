@@ -4,6 +4,8 @@ import type { ComponentProps, ComponentPropsWithoutRef } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
+import { usePopupRef } from '../lib/usePopupRef';
 import styles from './Sheet.module.css';
 
 /**
@@ -77,16 +79,39 @@ const sheetVariants = cva(styles.content, {
 type SheetVariantProps = VariantProps<typeof sheetVariants>;
 
 /**
+ * The header and footer that stay in view while the body scrolls between
+ * them: the Sheet's own, and SidePanel's, whose modal form is this panel.
+ */
+const SHEET_EDGES: PinnedEdgeSlots = {
+  header: '[data-pharos-slot="sheet-header"], [data-pharos-slot="side-panel-header"]',
+  footer: '[data-pharos-slot="sheet-footer"], [data-pharos-slot="side-panel-footer"]',
+};
+
+/**
  * The panel surface. Collapses Base UI's `Portal` + `Backdrop` + `Popup`. The
  * `side` prop docks it to one of the four viewport edges (default `right`)
  * and picks the matching slide-in transition. The backdrop and panel share
  * the `--pharos-z-index-modal` layer (D29): a modal opened over the sheet
  * paints above it by portal order, and a Select / Popover opened from inside
  * it sits on the higher popover layer.
+ *
+ * On every side the header and the footer are pinned, like Dialog's: when the
+ * content is taller than the panel (a low window) only what lies between them
+ * scrolls, so the title and the actions stay in view, and a control that takes
+ * the focus is kept clear of them (WCAG 2.4.11). A Sheet without a header or a
+ * footer looks as it always did.
  */
 export interface SheetContentProps extends ComponentProps<typeof Dialog.Popup>, SheetVariantProps {}
 
-export function SheetContent({ side = 'right', className, children, ...rest }: SheetContentProps) {
+export function SheetContent({
+  side = 'right',
+  className,
+  children,
+  ref,
+  ...rest
+}: SheetContentProps) {
+  const [popup, setPopupRef] = usePopupRef(ref);
+  usePinnedEdges(popup, SHEET_EDGES);
   return (
     <Dialog.Portal>
       <Dialog.Backdrop className={styles.backdrop} />
@@ -95,6 +120,7 @@ export function SheetContent({ side = 'right', className, children, ...rest }: S
         data-pharos-side={side ?? 'right'}
         className={cn(sheetVariants({ side }), className)}
         {...rest}
+        ref={setPopupRef}
       >
         {children}
       </Dialog.Popup>

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   SidePanel,
   SidePanelTrigger,
@@ -11,6 +11,7 @@ import {
   SidePanelClose,
 } from './SidePanel';
 import { Button } from './Button';
+import { Checkbox } from './Checkbox';
 import { Input } from './Input';
 import { Textarea } from './Textarea';
 
@@ -25,7 +26,10 @@ import { Textarea } from './Textarea';
  * closes; Escape with focus inside closes it. Inline, a click outside or
  * tabbing out leaves it open. `side` is `right` (default) or `left`.
  *
- * Resize the canvas below 64rem to see the modal form.
+ * Resize the canvas below 64rem to see the modal form. There, as in every
+ * Sheet, the header and the footer stay in view and only the body scrolls
+ * between them, so in a low window the title and the actions are never
+ * scrolled away (LowWindow).
  */
 const meta: Meta<typeof SidePanel> = {
   title: 'Components/SidePanel',
@@ -114,4 +118,121 @@ export const Left: Story = {
 export const Narrow: Story = {
   render: () => <Layout defaultOpen />,
   parameters: { visual: { modes: { phone: { width: 375 } } } },
+};
+
+const ACTION_GUIDANCE = [
+  'An action is one step the person can take before the next review.',
+  'Name it with a verb, so it reads as something to do.',
+  'Keep each action small enough to finish within two weeks.',
+  'Link it to the goal of the report it comes from.',
+  'Say who supports the person while they work on it.',
+  'An action can have a due date, but it does not need one.',
+  'Actions without a due date are reviewed at the next session.',
+  'The person sees every action in their own coaching plan.',
+  'Their manager sees the actions of the people they manage.',
+  'Coaches see the actions of the plans they are assigned to.',
+  'An action can be edited until it is marked as done.',
+  'Marking an action as done records the date it happened.',
+  'A done action can be reopened if it was marked by mistake.',
+  'Deleting an action removes it from the plan and its history.',
+  'Comments on an action stay with it when it is reopened.',
+  'Notes are private to the coach unless they choose to share them.',
+  'Shared notes appear under the action in the person’s plan.',
+  'Each plan can hold up to twenty open actions at a time.',
+  'Closed actions stay in the plan’s history for two years.',
+  'Exporting the plan includes its actions and their comments.',
+  'Reminders are sent a day before an action is due.',
+  'People can turn reminders off in their own settings.',
+  'Actions copied from a template keep a link to it.',
+  'Changing the template does not change actions already copied.',
+];
+
+/** Whether `element` is what the person sees at the centre of its box. */
+function isSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const seen = element.ownerDocument.elementFromPoint(
+    box.x + box.width / 2,
+    box.y + box.height / 2,
+  );
+  return seen !== null && (seen === element || element.contains(seen));
+}
+
+/**
+ * In a low window below the breakpoint — here a landscape phone's width, with
+ * more guidance than the capture's height — the panel opens as the modal
+ * Sheet, keeps its header at the top and its footer at the bottom, and only
+ * the guidance scrolls between them. Tabbing to the checkbox at its end
+ * reveals it wholly between them (WCAG 2.4.11). The inline form (Open) is not
+ * changed by this.
+ */
+export const LowWindow: Story = {
+  render: () => (
+    <SidePanel defaultOpen>
+      <div style={{ padding: 'var(--pharos-spacing-4)' }}>
+        <SidePanelTrigger render={<Button intent="secondary">Add action</Button>} />
+      </div>
+      <div style={{ display: 'flex', minHeight: '24rem' }}>
+        <Report />
+        <SidePanelContent>
+          <SidePanelHeader>
+            <SidePanelTitle>New action</SidePanelTitle>
+            <SidePanelDescription>Read how actions work before you add one.</SidePanelDescription>
+          </SidePanelHeader>
+          {ACTION_GUIDANCE.map(function guidance(text) {
+            return (
+              <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+                {text}
+              </p>
+            );
+          })}
+          <label
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--pharos-spacing-2)' }}
+          >
+            <Checkbox />I have read how actions work
+          </label>
+          <SidePanelFooter>
+            <SidePanelClose render={<Button intent="ghost">Cancel</Button>} />
+            <Button>Add the action</Button>
+          </SidePanelFooter>
+        </SidePanelContent>
+      </div>
+    </SidePanel>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    // The story test runs on a screen wider than the breakpoint, where the
+    // panel is inline and not changed by this; the capture runs at 844px.
+    const inline = page.queryByRole('complementary', { name: 'New action' });
+    if (inline !== null) {
+      await expect(inline).toHaveAttribute('data-pharos-mode', 'inline');
+      await expect(inline).not.toHaveAttribute('data-pharos-scrollable');
+      return;
+    }
+    const panel = await page.findByRole('dialog', { name: 'New action' });
+    await expect(panel).toHaveAttribute('data-pharos-mode', 'modal');
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+    await expect(panel).not.toHaveAttribute('data-pharos-unpinned');
+
+    const agree = page.getByRole('checkbox', { name: 'I have read how actions work' });
+    if (!panel.contains(document.activeElement) || document.activeElement === panel) {
+      // Opened from the first render: move into the panel from the keyboard.
+      await userEvent.tab();
+    }
+    await waitFor(() => expect(agree).toHaveFocus());
+    const header = panel.querySelector('[data-pharos-slot="side-panel-header"]')!;
+    const footer = panel.querySelector('[data-pharos-slot="side-panel-footer"]')!;
+    await waitFor(() => {
+      const focused = agree.getBoundingClientRect();
+      expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expect(isSeen(agree)).toBe(true);
+    });
+
+    await expect(panel.scrollTop).toBeGreaterThan(0);
+    await expect(isSeen(page.getByRole('heading', { name: 'New action' }))).toBe(true);
+    await expect(isSeen(page.getByRole('button', { name: 'Add the action' }))).toBe(true);
+    await expect(isSeen(page.getByText(ACTION_GUIDANCE[0]!))).toBe(false);
+  },
 };

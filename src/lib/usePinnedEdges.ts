@@ -62,7 +62,8 @@ function leavesTooLittleRoom(
 
 /**
  * A modal panel whose header sticks to its top and whose footer sticks to its
- * bottom, so that only what lies between them scrolls (Dialog, AlertDialog).
+ * bottom, so that only what lies between them scrolls (Dialog, AlertDialog,
+ * Sheet on its four sides, and SidePanel in its modal form, which is a Sheet).
  *
  * - A control the keyboard reaches while it sits under the header or the
  *   footer is still inside the scrolling panel, so the browser would not
