@@ -62,7 +62,7 @@ export function SheetTrigger(props: SheetTriggerProps) {
 
 SheetTrigger.displayName = 'SheetTrigger';
 
-const sheetVariants = cva(styles.content, {
+const sheetVariants = cva([styles.content, styles.pinnedEdges], {
   variants: {
     side: {
       top: styles.sideTop,

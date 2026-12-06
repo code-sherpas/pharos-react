@@ -10,6 +10,17 @@
  * the Sheet uses, capped at the viewport. The breakpoint itself is read in JS
  * (a custom property does not work inside @media).
  *
+ * Low window: the body is the scroll container, and its header and footer
+ * stay pinned to its top and bottom while only what lies between them scrolls
+ * — Sheet's `.pinnedEdges` rules, set on the body, with the same measured
+ * edges (usePinnedEdges), the 3rem rule and the focus kept clear of them.
+ * The body is as tall as the viewport below where it starts
+ * (`--side-panel-visible-top`, measured by SidePanelContent), so the footer is
+ * in view under a top bar too. It is not capped at the aside's height: the
+ * aside's height comes from the row, which the body itself sizes when it is
+ * the tallest thing in it, and a percentage there would size the row to the
+ * body's whole content, leaving the page that much taller.
+ *
  * Motion: the aside transitions its width between 0 and the panel width.
  * `data-starting-style` marks the first frame after opening and
  * `data-ending-style` the closing transition, after which the component
@@ -59,11 +70,12 @@
   box-sizing: border-box;
   width: min(var(--pharos-width-panel), 100vw);
   /* Stays in view while the content beside it scrolls the page, and
-   * scrolls on its own when it is taller than the viewport. */
+   * scrolls on its own when it is taller than the part of the viewport below
+   * its top (never less than 3rem). */
   position: sticky;
   top: 0;
   align-self: flex-start;
-  max-height: 100dvh;
+  max-height: max(var(--pharos-spacing-12), calc(100dvh - var(--side-panel-visible-top, 0px)));
   overflow-y: auto;
 
   display: flex;

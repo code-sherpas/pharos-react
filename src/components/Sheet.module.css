@@ -19,7 +19,9 @@
  * bottom, and only what lies between them scrolls. There is no height
  * breakpoint: in a window too low for the whole panel the title and the
  * actions stay in view; with room to spare nothing scrolls and the panel looks
- * as it always did. SidePanel's modal form is this panel, so it gets the same.
+ * as it always did. SidePanel's modal form is this panel, so it gets the same,
+ * and its inline form puts the same rules (`.pinnedEdges`) on its own
+ * scrolling body.
  */
 
 /* === Backdrop (Dialog.Backdrop) === */
@@ -57,11 +59,6 @@
 
   outline: none;
   overflow-y: auto;
-  /* Sizes of the pinned header and footer, measured by SheetContent
-   * (usePinnedEdges), plus room for a focus ring: the browser keeps a control
-   * it reveals for the focus, ring included, clear of them (WCAG 2.4.11). */
-  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-1))
-    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-1));
 
   transition: transform var(--pharos-duration-normal) var(--pharos-easing-out);
 }
@@ -120,6 +117,10 @@
 }
 
 /* === Pinned header and footer (every side) ===
+ * `.pinnedEdges` goes on the element that scrolls, with the Sheet's padding
+ * (`spacing.6`) and gap (`spacing.4`): the Sheet's panel, and the scrolling
+ * body of SidePanel's inline form, whose header and footer are these same
+ * `.header` and `.footer`.
  * The header sticks to the panel's top edge and the footer to its bottom
  * edge, so they stay in view and only what lies between them scrolls. They
  * carry the panel's top and bottom padding, so they stick flush to its edges,
@@ -140,24 +141,31 @@
  * header (or after the footer) keeps its room through a spacer that replaces
  * the padding, and the header (or footer) still sticks to the very edge,
  * with room of its own around the title (the actions). A Sheet with neither
- * looks as it always did. Scoped to the panel: SidePanel's inline form uses the same
- * header and footer classes and is not pinned here. */
+ * looks as it always did. */
+
+/* Sizes of the pinned header and footer, measured by usePinnedEdges, plus
+ * room for a focus ring: the browser keeps a control it reveals for the
+ * focus, ring included, clear of them (WCAG 2.4.11). */
+.pinnedEdges {
+  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-1))
+    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-1));
+}
 
 /* «First» and «last» below skip what renders nothing — a hidden input (a
  * CSRF token, a server action's id), a template, a script — so a <form>
  * that starts with one still has its header first. */
-.content:has(.header) {
+.pinnedEdges:has(.header) {
   padding-top: 0;
 }
 
-.content:has(.footer) {
+.pinnedEdges:has(.footer) {
   padding-bottom: 0;
 }
 
 /* The room that the panel's padding gave what comes before the header (or
  * after the footer): with the panel's gap after (before) it, as much as the
  * padding it replaces, so that content stays where it was. */
-.content:has(.header):not(
+.pinnedEdges:has(.header):not(
     :has(
       > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
       > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
@@ -167,7 +175,7 @@
         > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
     )
   )::before,
-.content:has(.footer):not(
+.pinnedEdges:has(.footer):not(
     :has(
       > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
       > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
@@ -187,7 +195,7 @@
 /* A header after something else — at any depth — sticks to the panel's very
  * edge too, and owns room above its title (`spacing.4`): while it is pinned
  * that room is painted, so nothing scrolls into view over the title. */
-.content .header {
+.pinnedEdges .header {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -199,11 +207,12 @@
 /* A header that comes first — in the panel, or first in its first child, or
  * one level further (a <form> with a layout <div>) — carries the panel's top
  * padding. */
-.content > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-.content
+.pinnedEdges
+  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+.pinnedEdges
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-.content
+.pinnedEdges
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
@@ -214,15 +223,15 @@
  * panel's — the header right in the panel, or first in one of its children —
  * a negative margin gives that room back to the flow, so nothing moves.
  * Deeper, the room adds to whatever spacing the consumer's layout has. */
-.content
+.pinnedEdges
   > .header:not(:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))),
-.content
+.pinnedEdges
   > :not(:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)))
   > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
   margin-top: calc(-1 * var(--pharos-spacing-4));
 }
 
-.content .footer {
+.pinnedEdges .footer {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -231,12 +240,12 @@
   background-color: var(--pharos-color-base-white);
 }
 
-.content
+.pinnedEdges
   > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-.content
+.pinnedEdges
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-.content
+.pinnedEdges
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
@@ -244,11 +253,11 @@
 }
 
 /* The same for a footer before something else, at the bottom edge. */
-.content
+.pinnedEdges
   > .footer:not(
     :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   ),
-.content
+.pinnedEdges
   > :not(:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)))
   > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
   margin-bottom: calc(-1 * var(--pharos-spacing-4));
@@ -258,12 +267,12 @@
  * when the content is taller than the panel), a rule and some room set the
  * pinned header and footer apart from it, so the scrolling region reads as
  * one and nothing seems cut off. */
-.content[data-pharos-scrollable] .header {
+.pinnedEdges[data-pharos-scrollable] .header {
   padding-bottom: var(--pharos-spacing-4);
   border-bottom: 1px solid var(--pharos-color-border-subtle);
 }
 
-.content[data-pharos-scrollable] .footer {
+.pinnedEdges[data-pharos-scrollable] .footer {
   padding-top: var(--pharos-spacing-4);
   border-top: 1px solid var(--pharos-color-border-subtle);
 }
@@ -272,12 +281,12 @@
  * less than 3rem (`data-pharos-unpinned`, set by usePinnedEdges — a long
  * title and actions that wrap, at 400 % zoom), nothing is pinned and the
  * whole panel scrolls, so none of its content is hidden for good. */
-.content[data-pharos-unpinned] {
+.pinnedEdges[data-pharos-unpinned] {
   scroll-padding-block: 0;
 }
 
-.content[data-pharos-unpinned] .header,
-.content[data-pharos-unpinned] .footer {
+.pinnedEdges[data-pharos-unpinned] .header,
+.pinnedEdges[data-pharos-unpinned] .footer {
   position: static;
 }
 
