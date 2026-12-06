@@ -31,6 +31,9 @@ import { DATA_REGIONS, SKILLS, TIMEZONES } from '../data';
 import { WorkspaceSections } from '../components/WorkspaceSections';
 import { LeaveWorkspaceDialog } from '../components/LeaveWorkspaceDialog';
 import { ExportWorkspaceSheet } from '../components/ExportWorkspaceSheet';
+import { BillingContactSheet } from '../components/BillingContactSheet';
+import { ReportProblemDialog } from '../components/ReportProblemDialog';
+import { DeleteDraftsDialog } from '../components/DeleteDraftsDialog';
 
 const VISIBILITY = {
   private: 'Private',
@@ -271,6 +274,11 @@ export function SettingsPage({ onLeave }: { onLeave: () => void }) {
       </form>
       <WorkspaceSections />
       <ExportWorkspaceSheet />
+      <div className="settings-more">
+        <BillingContactSheet />
+        <ReportProblemDialog />
+        <DeleteDraftsDialog />
+      </div>
       <div className="settings-leave">
         <LeaveWorkspaceDialog onLeave={onLeave} />
       </div>

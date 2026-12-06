@@ -63,6 +63,28 @@ export const WORKSPACE_EXPORT = [
   'Dates in UTC, written in ISO 8601',
 ];
 
+/** Drafts deleted together from Settings — long, so the confirmation scrolls in a low window. */
+export const DRAFTS = [
+  'Q4 roadmap — first outline',
+  'Onboarding guide for new editors',
+  'Pricing page copy, version 3',
+  'Release notes for the mobile app',
+  'Customer interview notes, October',
+  'Design review checklist',
+  'Hiring plan for the platform team',
+  'Incident report template',
+  'Partner newsletter, November',
+  'Accessibility audit summary',
+  'Migration plan for the reports database',
+  'Brand voice guidelines',
+  'Support macros for billing questions',
+  'Sprint retrospective, week 44',
+  'Workshop agenda for the design sprint',
+  'Security questionnaire answers',
+  'Translation glossary for Spanish',
+  'Data retention policy, draft',
+];
+
 /** The edge the export panel docks to, as the person chooses it on Settings. */
 export const PANEL_SIDES = {
   top: 'Top',
