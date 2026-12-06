@@ -17,9 +17,9 @@ import {
 // holds for a SidePanel in its modal form, below its breakpoint (64rem): at
 // 1038×485 it is inline, which this spec does not cover. A control the
 // keyboard reaches is never covered by the pinned header or footer (WCAG
-// 2.4.11). When they would leave the body less than 3rem, nothing is pinned
-// and the whole panel scrolls, so every part of it stays reachable. With room
-// to spare the panel looks as it always did.
+// 2.4.11). When they would leave the body less than 3rem (320×200 here),
+// nothing is pinned and the whole panel scrolls, so every part of it stays
+// reachable. With room to spare the panel looks as it always did.
 const LOW_WINDOWS = [
   { width: 844, height: 390 },
   { width: 1038, height: 485 },
@@ -133,16 +133,6 @@ async function everyPartReachable(layer: Layer, parts: Locator[]) {
   }
 }
 
-/** Pinned or not, as the 3rem rule says for what this window leaves the body. */
-async function keepsTitleAndActionReachable(page: Page, layer: Layer, middle: Locator[]) {
-  await expect(layer.panel).toHaveAttribute('data-pharos-scrollable', '');
-  if ((await bodyRoom(layer)) >= MIN_BODY) {
-    await scrollToTheEndKeepingEdges(page, layer);
-  } else {
-    await everyPartReachable(layer, [layer.title, ...middle, layer.action]);
-  }
-}
-
 for (const size of LOW_WINDOWS) {
   test.describe(`In a ${size.width}×${size.height} window`, () => {
     test.use({ viewport: size });
@@ -156,10 +146,10 @@ for (const size of LOW_WINDOWS) {
         const box = (await layer.panel.boundingBox())!;
         expect(box.y).toBeGreaterThanOrEqual(0);
         expect(box.y + box.height).toBeLessThanOrEqual(size.height + 1);
-        await keepsTitleAndActionReachable(page, layer, [
-          layer.panel.getByText('Every project, with its tasks and milestones'),
-          layer.panel.getByRole('checkbox', { name: 'Include archived projects' }),
-        ]);
+        // Pinned at every one of these sizes: at 320×256 the header and the
+        // footer still leave the list more than 3rem. A header or footer that
+        // grew would unpin them and fail here.
+        await scrollToTheEndKeepingEdges(page, layer);
       });
 
       test(`a Sheet from the ${side}: the control with the focus is never covered`, async ({
@@ -189,10 +179,7 @@ for (const size of LOW_WINDOWS) {
         page,
       }) => {
         const layer = await openNewAction(page);
-        await keepsTitleAndActionReachable(page, layer, [
-          layer.panel.getByLabel('Action'),
-          layer.panel.getByLabel('Notes'),
-        ]);
+        await scrollToTheEndKeepingEdges(page, layer);
         // The action still works: the step lands in the coaching plan.
         await layer.panel.getByLabel('Action').fill('Write the onboarding guide');
         await layer.action.scrollIntoViewIfNeeded();
@@ -214,6 +201,32 @@ for (const size of LOW_WINDOWS) {
     }
   });
 }
+
+// Lower still (320×200, beyond 400 % zoom): the header and the footer would
+// leave the list less than 3rem, so nothing is pinned and the whole panel
+// scrolls — on every side — and every part of it, and every control the
+// keyboard reaches, is in view when it is reached.
+test.describe('In a 320×200 window', () => {
+  test.use({ viewport: { width: 320, height: 200 } });
+
+  for (const side of SIDES) {
+    test(`a Sheet from the ${side} scrolls as a whole and everything in it is reachable`, async ({
+      page,
+    }) => {
+      const layer = await openExport(page, side);
+      await expect(layer.panel).toHaveAttribute('data-pharos-scrollable', '');
+      expect(await bodyRoom(layer)).toBeLessThan(MIN_BODY);
+      await everyPartReachable(layer, [
+        layer.title,
+        layer.panel.getByText('Every project, with its tasks and milestones'),
+        layer.panel.getByRole('checkbox', { name: 'Include archived projects' }),
+        layer.action,
+      ]);
+      await goAroundAndCheckFocus(page, 'Tab');
+      await goAroundAndCheckFocus(page, 'Shift+Tab');
+    });
+  }
+});
 
 test.describe('In a tall window', () => {
   test.use({ viewport: TALL });
