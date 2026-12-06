@@ -513,3 +513,189 @@ export const LowWindowBeforeTheHeader: Story = {
     });
   },
 };
+
+/** The terms, the checkbox that ends them, and a form's own layout. */
+const FORM_STYLE = {
+  display: 'flex',
+  flexDirection: 'column',
+  flex: 1,
+  gap: 'var(--pharos-spacing-4)',
+} as const;
+
+function keepTheStoryOpen(event: { preventDefault(): void }) {
+  event.preventDefault();
+}
+
+function ExportTerms() {
+  return (
+    <>
+      {EXPORT_TERMS.map(function term(text) {
+        return (
+          <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+            {text}
+          </p>
+        );
+      })}
+      <label
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--pharos-spacing-2)' }}
+      >
+        <Checkbox />I have read what the export holds
+      </label>
+    </>
+  );
+}
+
+function ExportHeader() {
+  return (
+    <SheetHeader>
+      <SheetTitle>Export the workspace</SheetTitle>
+      <SheetDescription>Read what the export holds before you start it.</SheetDescription>
+    </SheetHeader>
+  );
+}
+
+function ExportFooter() {
+  return (
+    <SheetFooter>
+      <SheetClose render={<Button intent="ghost">Not now</Button>} />
+      <Button type="submit">Start the export</Button>
+    </SheetFooter>
+  );
+}
+
+/**
+ * The checks of the LowWindow stories whose header and footer sit in a form,
+ * wherever: the focus starts on the checkbox at the end of the terms, every
+ * corner of it seen, between the pinned edges (WCAG 2.4.11); halfway down,
+ * the header starts at the panel's very top edge and the footer ends at its
+ * very bottom edge, with nothing showing past them across the panel's width;
+ * and the title and the actions keep `room` (CSS pixels) from those edges.
+ */
+function playPinnedInForm(room: number) {
+  return async function play({ canvasElement }: { canvasElement: HTMLElement }) {
+    const page = within(canvasElement.ownerDocument.body);
+    const sheet = await page.findByRole('dialog', { name: 'Export the workspace' });
+    await waitFor(() => expect(sheet).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
+    await expect(sheet).not.toHaveAttribute('data-pharos-unpinned');
+    const header = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-header"]')!;
+    const footer = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-footer"]')!;
+
+    const agree = page.getByRole('checkbox', { name: 'I have read what the export holds' });
+    await waitFor(() => expect(agree).toHaveFocus());
+    await waitFor(() => {
+      const focused = agree.getBoundingClientRect();
+      expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expect(cornersSeen(agree)).toBe(true);
+    });
+
+    await expectPinnedWithRoom(sheet, header, footer, room);
+  };
+}
+
+/**
+ * Halfway down the panel: the header and the footer are flush with its edges,
+ * what the person sees just inside each edge — left, middle and right — is
+ * them, and the title and the last action keep `room` from the edges.
+ */
+async function expectPinnedWithRoom(
+  panel: HTMLElement,
+  header: HTMLElement,
+  footer: HTMLElement,
+  room: number,
+) {
+  panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
+  const title = header.querySelector('h1, h2, h3, h4, h5, h6')!;
+  const action = footer.lastElementChild!;
+  await waitFor(() => {
+    const box = panel.getBoundingClientRect();
+    expect(header.getBoundingClientRect().top).toBeCloseTo(box.top, 0);
+    expect(footer.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
+    for (const x of [box.left + 4, box.left + box.width / 2, box.right - 4]) {
+      expect(header.contains(panel.ownerDocument.elementFromPoint(x, box.top + 1))).toBe(true);
+      expect(footer.contains(panel.ownerDocument.elementFromPoint(x, box.bottom - 2))).toBe(true);
+    }
+    expect(title.getBoundingClientRect().top - box.top).toBeCloseTo(room, 0);
+    expect(box.bottom - action.getBoundingClientRect().bottom).toBeCloseTo(room, 0);
+  });
+}
+
+/**
+ * A step indicator, then a `<form>` holding the header, the terms and the
+ * footer, then a note: the header is first in a child that is not first, and
+ * the footer last in a child that is not last. Pinned, they still sit at the
+ * panel's very edges, with the gap above the header (below the footer) as
+ * their own room: 16px (`spacing.4`).
+ */
+export const LowWindowFormAfterStep: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Export workspace</Button>} />
+      <SheetContent>
+        <Badge style={{ alignSelf: 'flex-start' }}>Step 2 of 3</Badge>
+        <form style={FORM_STYLE} onSubmit={keepTheStoryOpen}>
+          <ExportHeader />
+          <ExportTerms />
+          <ExportFooter />
+        </form>
+        <p style={{ margin: 0, color: 'var(--pharos-color-neutral-600)' }}>
+          Next: choose where we send the link.
+        </p>
+      </SheetContent>
+    </Sheet>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playPinnedInForm(16),
+};
+
+/**
+ * A `<form>` that starts with a hidden input (a CSRF token, a server action's
+ * id) and ends with another: they are not something before the header or
+ * after the footer, so the header and the footer still come first and last
+ * and carry the panel's padding — 24px (`spacing.6`) of room, flush with the
+ * edges.
+ */
+export const LowWindowFormWithHiddenInputs: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Export workspace</Button>} />
+      <SheetContent>
+        <form style={FORM_STYLE} onSubmit={keepTheStoryOpen}>
+          <input type="hidden" name="csrf" value="token" />
+          <ExportHeader />
+          <ExportTerms />
+          <ExportFooter />
+          <input type="hidden" name="action" value="export" />
+        </form>
+      </SheetContent>
+    </Sheet>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playPinnedInForm(24),
+};
+
+/**
+ * The header, the terms and the footer in a `<div>` inside the form (a
+ * consumer's own layout wrapper): the header and the footer still come first
+ * and last, so they carry the panel's padding — 24px of room, flush with the
+ * edges.
+ */
+export const LowWindowWrappedInForm: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Export workspace</Button>} />
+      <SheetContent>
+        <form style={FORM_STYLE} onSubmit={keepTheStoryOpen}>
+          <div style={FORM_STYLE}>
+            <ExportHeader />
+            <ExportTerms />
+            <ExportFooter />
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: playPinnedInForm(24),
+};
