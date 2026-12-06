@@ -15,7 +15,7 @@ import {
 // from any of its four sides, keeps its header at the top and its footer at
 // the bottom, in view, and only what lies between them scrolls. The same
 // holds for a SidePanel in its modal form, below its breakpoint (64rem): at
-// 1038×485 it is inline, which this spec does not cover. A control the
+// 1038×485 it is inline, which low-window-side-panel.spec.ts covers. A control the
 // keyboard reaches is never covered by the pinned header or footer (WCAG
 // 2.4.11). When they would leave the body less than 3rem (320×200 here),
 // nothing is pinned and the whole panel scrolls, so every part of it stays
