@@ -238,3 +238,49 @@ export const LowWindow: Story = {
     await expect(isSeen(page.getByText(PILOT_TERMS[0]!))).toBe(false);
   },
 };
+
+/** A pharos-tokens length in CSS pixels, as the browser resolves it. */
+function tokenPixels(token: string): string {
+  const probe = document.createElement('div');
+  probe.style.paddingTop = `var(${token})`;
+  document.body.appendChild(probe);
+  const pixels = getComputedStyle(probe).paddingTop;
+  probe.remove();
+  return pixels;
+}
+
+/**
+ * Only a header that comes first — in the panel, or in its first child, such
+ * as a `<form>` holding the header, the fields and the footer — takes over the
+ * panel's top padding. Here a step indicator comes before a form with the
+ * header, so the panel keeps its padding above it; the footer, last in the
+ * panel, takes over the bottom padding.
+ */
+export const BeforeTheHeader: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogTrigger render={<Button>Invite people</Button>} />
+      <DialogContent>
+        <p style={{ margin: 0, color: 'var(--pharos-color-neutral-600)' }}>Step 2 of 3</p>
+        <form style={{ display: 'flex', flexDirection: 'column', gap: 'var(--pharos-spacing-4)' }}>
+          <DialogHeader>
+            <DialogTitle>Invite people</DialogTitle>
+            <DialogDescription>They join the workspace as members.</DialogDescription>
+          </DialogHeader>
+          <p style={{ margin: 0 }}>Dialog body content goes here.</p>
+        </form>
+        <DialogFooter>
+          <DialogClose render={<Button>Done</Button>} />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: 'Invite people' });
+    const header = dialog.querySelector<HTMLElement>('[data-pharos-slot="dialog-header"]')!;
+    await expect(getComputedStyle(dialog).paddingTop).toBe(tokenPixels('--pharos-spacing-6'));
+    await expect(getComputedStyle(header).paddingTop).toBe('0px');
+    await expect(getComputedStyle(dialog).paddingBottom).toBe('0px');
+  },
+};

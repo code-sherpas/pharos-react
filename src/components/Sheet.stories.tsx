@@ -244,3 +244,134 @@ export const LowWindowBottom: Story = {
   parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
   play: playLowWindow,
 };
+
+/** A pharos-tokens length in CSS pixels, as the browser resolves it. */
+function tokenPixels(token: string): string {
+  const probe = document.createElement('div');
+  probe.style.paddingTop = `var(${token})`;
+  document.body.appendChild(probe);
+  const pixels = getComputedStyle(probe).paddingTop;
+  probe.remove();
+  return pixels;
+}
+
+async function findSheet(canvasElement: HTMLElement, name: string) {
+  const page = within(canvasElement.ownerDocument.body);
+  const sheet = await page.findByRole('dialog', { name });
+  await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
+  return sheet;
+}
+
+/**
+ * A Sheet with neither a header nor a footer — a navigation drawer — keeps
+ * the panel's own padding on every edge, as before the header and the footer
+ * were pinned. The only difference is invisible: a scroll padding of
+ * `spacing.1` that keeps a focused link's ring clear of the panel's edges.
+ */
+export const WithoutHeaderOrFooter: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Menu</Button>} />
+      <SheetContent side="left" aria-label="Navigation">
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: 'var(--pharos-spacing-3)' }}>
+          {['Dashboard', 'Projects', 'Team', 'Reports', 'Settings'].map(function link(label) {
+            return (
+              <a key={label} href={`#${label.toLowerCase()}`}>
+                {label}
+              </a>
+            );
+          })}
+        </nav>
+      </SheetContent>
+    </Sheet>
+  ),
+  play: async ({ canvasElement }) => {
+    const sheet = await findSheet(canvasElement, 'Navigation');
+    const padding = tokenPixels('--pharos-spacing-6');
+    await expect(getComputedStyle(sheet).paddingTop).toBe(padding);
+    await expect(getComputedStyle(sheet).paddingBottom).toBe(padding);
+    await expect(sheet).not.toHaveAttribute('data-pharos-scrollable');
+  },
+};
+
+/**
+ * The header, the fields and the footer inside one `<form>`, the panel's only
+ * child (a form that submits from its footer): the header and the footer
+ * still take over the panel's top and bottom padding, so they start and end
+ * flush with its edges and stay pinned when the form scrolls.
+ */
+export const FormInside: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Edit caption</Button>} />
+      <SheetContent>
+        <form
+          // Grows to the panel's height, so the footer sits at its end.
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            gap: 'var(--pharos-spacing-4)',
+          }}
+          onSubmit={function keepTheStoryOpen(event) {
+            event.preventDefault();
+          }}
+        >
+          <SheetHeader>
+            <SheetTitle>Edit caption</SheetTitle>
+            <SheetDescription>The caption shows under the lesson video.</SheetDescription>
+          </SheetHeader>
+          <p style={{ margin: 0 }}>Panel body content goes here.</p>
+          <SheetFooter>
+            <SheetClose render={<Button intent="ghost">Cancel</Button>} />
+            <Button type="submit">Save</Button>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  ),
+  play: async ({ canvasElement }) => {
+    const sheet = await findSheet(canvasElement, 'Edit caption');
+    const header = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-header"]')!;
+    const footer = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-footer"]')!;
+    const padding = tokenPixels('--pharos-spacing-6');
+    await expect(getComputedStyle(sheet).paddingTop).toBe('0px');
+    await expect(getComputedStyle(sheet).paddingBottom).toBe('0px');
+    await expect(getComputedStyle(header).paddingTop).toBe(padding);
+    await expect(getComputedStyle(footer).paddingBottom).toBe(padding);
+  },
+};
+
+/**
+ * Something the consumer puts before the header — here a step indicator, then
+ * a form with the header — keeps the panel's top padding above it: only a
+ * header that comes first, in the panel or in its first child, takes it over.
+ */
+export const BeforeTheHeader: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Invite</Button>} />
+      <SheetContent>
+        <p style={{ margin: 0, color: 'var(--pharos-color-neutral-600)' }}>Step 2 of 3</p>
+        <form style={{ display: 'flex', flexDirection: 'column', gap: 'var(--pharos-spacing-4)' }}>
+          <SheetHeader>
+            <SheetTitle>Invite people</SheetTitle>
+            <SheetDescription>They join the workspace as members.</SheetDescription>
+          </SheetHeader>
+          <p style={{ margin: 0 }}>Panel body content goes here.</p>
+        </form>
+        <SheetFooter>
+          <SheetClose render={<Button>Done</Button>} />
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  ),
+  play: async ({ canvasElement }) => {
+    const sheet = await findSheet(canvasElement, 'Invite people');
+    const header = sheet.querySelector<HTMLElement>('[data-pharos-slot="sheet-header"]')!;
+    await expect(getComputedStyle(sheet).paddingTop).toBe(tokenPixels('--pharos-spacing-6'));
+    await expect(getComputedStyle(header).paddingTop).toBe('0px');
+    // The footer is the panel's last child: it takes over the bottom padding.
+    await expect(getComputedStyle(sheet).paddingBottom).toBe('0px');
+  },
+};
