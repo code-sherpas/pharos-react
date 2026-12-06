@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import {
   SidePanel,
   SidePanelTrigger,
@@ -161,9 +161,9 @@ function isSeen(element: Element): boolean {
  * In a low window below the breakpoint — here a landscape phone's width, with
  * more guidance than the capture's height — the panel opens as the modal
  * Sheet, keeps its header at the top and its footer at the bottom, and only
- * the guidance scrolls between them. Tabbing to the checkbox at its end
- * reveals it wholly between them (WCAG 2.4.11). The inline form (Open) is not
- * changed by this.
+ * the guidance scrolls between them. The focus starts on the checkbox at its
+ * end, revealed wholly between them (WCAG 2.4.11). The inline form (Open) is
+ * not changed by this.
  */
 export const LowWindow: Story = {
   render: () => (
@@ -215,11 +215,10 @@ export const LowWindow: Story = {
     await Promise.all(panel.getAnimations().map((animation) => animation.finished));
     await expect(panel).not.toHaveAttribute('data-pharos-unpinned');
 
+    // Opening the modal form moves the focus to its first focusable control,
+    // the checkbox at the end of the guidance. Only wait for it: pressing Tab
+    // before that focus lands raced with it and left the focus on Cancel.
     const agree = page.getByRole('checkbox', { name: 'I have read how actions work' });
-    if (!panel.contains(document.activeElement) || document.activeElement === panel) {
-      // Opened from the first render: move into the panel from the keyboard.
-      await userEvent.tab();
-    }
     await waitFor(() => expect(agree).toHaveFocus());
     const header = panel.querySelector('[data-pharos-slot="side-panel-header"]')!;
     const footer = panel.querySelector('[data-pharos-slot="side-panel-footer"]')!;
