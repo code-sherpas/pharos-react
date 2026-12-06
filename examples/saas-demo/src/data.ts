@@ -47,6 +47,32 @@ export const WORKSPACE_ACCESS = [
   'Billing and plan details, if you are an admin',
 ];
 
+/** What the workspace export holds — long on purpose, like WORKSPACE_ACCESS. */
+export const WORKSPACE_EXPORT = [
+  'Every project, with its tasks and milestones',
+  'Comments, with who wrote them and when',
+  'Files attached to tasks, as links valid for seven days',
+  'Custom fields, one column per field',
+  'Time entries, with the task they belong to',
+  'The team directory, without email addresses',
+  'Reports shared with the team',
+  'The competency taxonomy and its assessments',
+  'Automations, by name, without their run history',
+  'Integrations, by name, without their credentials',
+  'The workspace calendar and its reminders',
+  'Dates in UTC, written in ISO 8601',
+];
+
+/** The edge the export panel docks to, as the person chooses it on Settings. */
+export const PANEL_SIDES = {
+  top: 'Top',
+  right: 'Right',
+  bottom: 'Bottom',
+  left: 'Left',
+} as const;
+
+export type PanelSide = keyof typeof PANEL_SIDES;
+
 export const TIMEZONES = [
   'UTC',
   'Europe/Madrid',
