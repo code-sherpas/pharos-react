@@ -1,5 +1,12 @@
 # @examples/next-rsc
 
+## 0.0.34
+
+### Patch Changes
+
+- Updated dependencies [e44ba0b]
+  - @code-sherpas/pharos-react@5.3.3
+
 ## 0.0.33
 
 ### Patch Changes
