@@ -426,3 +426,33 @@ body {
   margin: 0;
   font-weight: 600;
 }
+
+/* ---- Leave the workspace (a long AlertDialog) ---- */
+.settings-leave {
+  margin-top: var(--pharos-spacing-8, 2rem);
+}
+
+.leave-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pharos-spacing-2, 0.5rem);
+}
+
+.leave-heading {
+  margin: 0;
+  font-size: var(--pharos-font-size-sm, 0.875rem);
+  font-weight: 600;
+}
+
+.leave-list {
+  margin: 0;
+  padding-inline-start: var(--pharos-spacing-5, 1.25rem);
+  line-height: 1.6;
+}
+
+.leave-drafts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pharos-spacing-2, 0.5rem);
+  margin-top: var(--pharos-spacing-2, 0.5rem);
+}

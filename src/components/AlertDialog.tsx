@@ -14,6 +14,8 @@ import { AlertDialog as BaseAlertDialog } from '@base-ui/react/alert-dialog';
 import { Button, type ButtonProps } from './Button';
 import { Spinner } from './Spinner';
 import { cn } from '../lib/cn';
+import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
+import { usePopupRef } from '../lib/usePopupRef';
 // Same look as Dialog (decision 9 of the AlertDialog task: no new tokens, the
 // appearance is Dialog's). One stylesheet for both keeps them from drifting.
 import styles from './Dialog.module.css';
@@ -123,10 +125,18 @@ AlertDialogTrigger.displayName = 'AlertDialogTrigger';
  */
 const CancelRefContext = createContext<RefObject<HTMLElement | null> | null>(null);
 
+/** The header and footer that stay in view while the body scrolls between them. */
+const ALERT_DIALOG_EDGES: PinnedEdgeSlots = {
+  header: '[data-pharos-slot="alert-dialog-header"]',
+  footer: '[data-pharos-slot="alert-dialog-footer"]',
+};
+
 /**
  * The centered panel. Collapses Base UI's `Portal` + `Backdrop` + `Popup`, like
  * `DialogContent`, on the same `--pharos-z-index-modal` layer (D29). Focus
- * starts on `AlertDialogCancel`; `initialFocus` overrides it.
+ * starts on `AlertDialogCancel`; `initialFocus` overrides it. The header and
+ * the footer are pinned, like Dialog's: in a low window only what lies between
+ * them scrolls, so the question and the actions stay in view.
  */
 export interface AlertDialogContentProps extends ComponentProps<typeof BaseAlertDialog.Popup> {}
 
@@ -134,10 +144,13 @@ export function AlertDialogContent({
   className,
   children,
   initialFocus,
+  ref,
   ...rest
 }: AlertDialogContentProps) {
   const cancelRef = useRef<HTMLElement | null>(null);
   const pending = useContext(PendingContext);
+  const [popup, setPopupRef] = usePopupRef(ref);
+  usePinnedEdges(popup, ALERT_DIALOG_EDGES);
 
   /** Cancel when it is there; otherwise Base UI's default (the first tabbable). */
   function focusCancel(): HTMLElement | boolean {
@@ -153,6 +166,7 @@ export function AlertDialogContent({
         initialFocus={initialFocus ?? focusCancel}
         aria-busy={pending || undefined}
         {...rest}
+        ref={setPopupRef}
       >
         <CancelRefContext.Provider value={cancelRef}>{children}</CancelRefContext.Provider>
       </BaseAlertDialog.Popup>

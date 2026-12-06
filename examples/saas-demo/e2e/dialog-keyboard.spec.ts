@@ -260,8 +260,11 @@ test.describe('Dialog on a phone turned sideways with the keyboard open', () => 
     expect(notesBox.y).toBeLessThan(box.y + box.height);
     expect(notesBox.y + notesBox.height).toBeGreaterThan(box.y);
 
-    // The footer is at the end of the body, above the keyboard: «Cancel» and
-    // «Create pillar» are reached by scrolling the panel, never covered.
+    // What the keyboard leaves (215px) is too low to pin the header and the
+    // footer and still leave the body 3rem, so nothing is pinned: the footer
+    // is at the end of the body, above the keyboard, and «Cancel» and «Create
+    // pillar» are reached by scrolling the panel, never covered.
+    await expect(dialog).toHaveAttribute('data-pharos-unpinned', '');
     await dialog.evaluate(function scrollToEnd(node) {
       node.scrollTop = node.scrollHeight;
     });
@@ -296,7 +299,8 @@ test.describe('Dialog on a desktop, with no on-screen keyboard', () => {
     expect(box.y + box.height / 2).toBeCloseTo(DESKTOP.height / 2, 0);
     // 100dvh minus the margins, as in 4.0.0.
     await expect(dialog).toHaveCSS('max-height', `${DESKTOP.height - 48}px`);
-    await expect(header).toHaveCSS('position', 'static');
-    await expect(footer).toHaveCSS('position', 'static');
+    // Header and footer are pinned at every height (no height breakpoint).
+    await expect(header).toHaveCSS('position', 'sticky');
+    await expect(footer).toHaveCSS('position', 'sticky');
   });
 });

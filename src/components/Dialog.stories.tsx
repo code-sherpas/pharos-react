@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
 import {
   Dialog,
   DialogTrigger,
@@ -10,6 +11,7 @@ import {
   DialogClose,
 } from './Dialog';
 import { Button } from './Button';
+import { Checkbox } from './Checkbox';
 import { Input } from './Input';
 import { Textarea } from './Textarea';
 
@@ -18,9 +20,10 @@ import { Textarea } from './Textarea';
  * `Dialog` — focus trap, scroll lock, backdrop, Escape / backdrop-click
  * dismiss, focus return to the trigger. Sibling of `Sheet` (edge-docked);
  * distinct from `Popover` (non-modal, anchored) and `DropdownMenu`
- * (menu-button). Below the compact width (`breakpoint.compact` in
- * pharos-tokens) the same panel fills the screen, with the header and the
- * footer always in view and only the body scrolling between them. There its
+ * (menu-button). In every form the header and the footer stay in view and
+ * only the body scrolls between them, so in a low window the title and the
+ * actions are never scrolled away (LowWindow). Below the compact width
+ * (`breakpoint.compact` in pharos-tokens) the same panel fills the screen. There its
  * height follows the visual viewport, so with a phone's on-screen keyboard
  * open the footer sits right above the keyboard and the focused field stays
  * in view; the centered panel stays within the visual viewport too (exercised
@@ -120,4 +123,118 @@ export const Compact: Story = {
     </Dialog>
   ),
   parameters: { visual: { modes: { phone: { width: 375 } } } },
+};
+
+const PILOT_TERMS = [
+  'The pilot runs for twelve weeks from the day your workspace joins it.',
+  'Features in the pilot can change or be withdrawn before they are released.',
+  'We collect usage figures for the pilot features only, never the content you create.',
+  'You can leave the pilot at any time from the workspace settings.',
+  'Leaving the pilot keeps everything you created with its features.',
+  'Support for pilot features is given on working days, in English and Spanish.',
+  'Pilot features are not covered by the service level of your plan.',
+  'We may ask you for an interview of thirty minutes about how you use them.',
+  'An interview is always optional, and declining it changes nothing.',
+  'Feedback you send may be quoted, without your name, in our release notes.',
+  'Admins of the workspace can turn each pilot feature off for everyone.',
+  'When the pilot ends, the features you used either ship or are removed.',
+  'If a feature is removed, its data is exported for you before it goes.',
+  'Pilot features may be slower than released ones while we measure them.',
+  'We announce every change to a pilot feature in the workspace a week ahead.',
+  'A pilot feature never changes the permissions people already have.',
+  'Guests of the workspace do not see pilot features unless an admin allows it.',
+  'Data created with a pilot feature stays in your workspace’s region.',
+  'You can export what you created with a pilot feature at any time.',
+  'We do not train any model on what you create with a pilot feature.',
+  'Accessibility issues found in the pilot are fixed before the feature ships.',
+  'Each pilot feature has its own page explaining what it does and how to leave it.',
+  'Questions about the pilot go to the support address of your plan.',
+  'We may end the pilot early, with two weeks’ notice to every admin.',
+  'Joining the pilot again after leaving it starts a new twelve weeks.',
+  'These terms add to the terms of your plan and do not replace them.',
+];
+
+/** Whether `element` is what the person sees at the point `y` of its centre line. */
+function isSeenAt(element: Element, y: number): boolean {
+  const box = element.getBoundingClientRect();
+  const seen = element.ownerDocument.elementFromPoint(box.x + box.width / 2, y);
+  return seen !== null && (seen === element || element.contains(seen));
+}
+
+function isSeen(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return isSeenAt(element, box.y + box.height / 2);
+}
+
+/**
+ * In a low window — here a landscape phone's width, with more text than the
+ * capture's height — the centered panel stays centered and no taller than
+ * the window, its header stays at the top and its footer at the bottom, and
+ * only the terms scroll between them (no height breakpoint). The focus starts
+ * on the checkbox at the end of the terms, revealed clear of the pinned
+ * footer (WCAG 2.4.11). With room to spare (Open) it looks as it always did.
+ */
+export const LowWindow: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogTrigger render={<Button>Join the pilot</Button>} />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Join the pilot programme</DialogTitle>
+          <DialogDescription>Read the terms before your workspace joins.</DialogDescription>
+        </DialogHeader>
+        {PILOT_TERMS.map(function term(text) {
+          return (
+            <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+              {text}
+            </p>
+          );
+        })}
+        <label
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--pharos-spacing-2)' }}
+        >
+          <Checkbox />I have read the terms of the pilot
+        </label>
+        <DialogFooter>
+          <DialogClose render={<Button intent="ghost">Not now</Button>} />
+          <Button>Join the pilot</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: 'Join the pilot programme' });
+    await waitFor(() => expect(dialog).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    await expect(dialog).toHaveAttribute('data-pharos-mode', 'centered');
+    await expect(dialog).not.toHaveAttribute('data-pharos-unpinned');
+
+    // Still centered, and no taller than the window.
+    const box = dialog.getBoundingClientRect();
+    await expect(Math.abs(box.left + box.width / 2 - window.innerWidth / 2)).toBeLessThan(1);
+    await expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+
+    // The focus starts on the checkbox at the end of the terms: in view,
+    // wholly between the pinned header and footer.
+    const agree = page.getByRole('checkbox', { name: 'I have read the terms of the pilot' });
+    await waitFor(() => expect(agree).toHaveFocus());
+    const header = dialog.querySelector('[data-pharos-slot="dialog-header"]')!;
+    const footer = dialog.querySelector('[data-pharos-slot="dialog-footer"]')!;
+    await waitFor(() => {
+      const focused = agree.getBoundingClientRect();
+      expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
+      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expect(isSeen(agree)).toBe(true);
+    });
+
+    // Scrolled away from the top, the title and the action stay in view.
+    await expect(dialog.scrollTop).toBeGreaterThan(0);
+    await expect(isSeen(page.getByRole('heading', { name: 'Join the pilot programme' }))).toBe(
+      true,
+    );
+    await expect(isSeen(page.getByRole('button', { name: 'Join the pilot' }))).toBe(true);
+    await expect(isSeen(page.getByText(PILOT_TERMS[0]!))).toBe(false);
+  },
 };

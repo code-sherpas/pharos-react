@@ -193,9 +193,10 @@ test.describe('Dialog on a desktop', () => {
     expect(box.width).toBe(512);
     expect(box.x + box.width / 2).toBeCloseTo(DESKTOP.width / 2, 0);
     expect(box.y + box.height / 2).toBeCloseTo(DESKTOP.height / 2, 0);
-    // Header and footer are not pinned on a desktop.
-    await expect(header).toHaveCSS('position', 'static');
-    await expect(footer).toHaveCSS('position', 'static');
+    // Header and footer are pinned in the centered form too: there is no
+    // height breakpoint (e2e/low-window-dialogs.spec.ts).
+    await expect(header).toHaveCSS('position', 'sticky');
+    await expect(footer).toHaveCSS('position', 'sticky');
 
     await expect(dialog.getByLabel('Name')).toBeFocused();
     await page.keyboard.press('Escape');
