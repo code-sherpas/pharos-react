@@ -343,7 +343,8 @@ screen) and compares it with
   island and home bar take from an app that fills the screen — through
   Chromium's DevTools override (a Playwright command,
   `tests/visual/commands.ts`); declared by Sheet Bottom, LowWindowRight,
-  LowWindowTop and LowWindowBottom, Dialog Compact and Toast OnAPhone.
+  LowWindowTop and LowWindowBottom, Dialog Compact, AlertDialog, DropdownMenu
+  and Popover LowWindow, and Toast OnAPhone.
   `disable: true` skips the story. `states: ['hover', 'focus']` adds a
   capture per state in every mode, each rendered from scratch: `hover` puts
   the real pointer over the target, `focus` gives it keyboard focus (a key

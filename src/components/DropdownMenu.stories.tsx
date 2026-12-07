@@ -229,7 +229,13 @@ export const LowWindow: Story = {
     // A landscape phone's width; the options / content run past the 900px
     // capture height, so the capture shows the surface held to the window
     // and scrolled by the play function.
-    visual: { modes: { 'landscape-phone': { width: 844 } } },
+    visual: {
+      modes: {
+        'landscape-phone': { width: 844 },
+        // On an iPhone turned sideways: it ends above the home bar.
+        'iphone-sideways': { width: 844, safeArea: { top: 0, right: 59, bottom: 21, left: 59 } },
+      },
+    },
   },
   render: () => (
     <div style={{ padding: 'var(--pharos-spacing-4)' }}>

@@ -44,8 +44,7 @@ export function Demo() {
 }
 ```
 
-On a phone, layers that reach an edge of the screen (`Sheet`, the full-screen
-`Dialog`, `Toaster`) keep their content out of the areas the system takes
+On a phone, layers keep their content out of the areas the system takes
 there — an iPhone's home bar and island — when your app fills the screen:
 `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
 Without `viewport-fit=cover` the browser keeps the page itself out of those

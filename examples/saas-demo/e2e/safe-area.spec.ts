@@ -310,3 +310,80 @@ test.describe('With no area reserved by the system', () => {
     expect(footer.y + footer.height - (start.y + start.height)).toBeCloseTo(24, 0);
   });
 });
+
+/**
+ * An upright iPhone with the text made twice as large (Safari's page zoom at
+ * 200 %): the page sees a screen half as wide and half as tall, and the
+ * system's areas halved too. Ordinary layers are then taller than the screen.
+ */
+const ZOOMED = {
+  viewport: { width: 195, height: 422 },
+  insets: { top: 30, right: 0, bottom: 17, left: 0 },
+};
+
+/** The box lies wholly inside the part of the screen the system leaves. */
+async function expectInsideTheClearArea(page: Page, insets: Insets, target: Locator) {
+  const area = clearArea(page, insets);
+  const box = (await target.boundingBox())!;
+  expect(box.y, 'top').toBeGreaterThanOrEqual(area.top);
+  expect(box.y + box.height, 'bottom').toBeLessThanOrEqual(area.bottom);
+}
+
+test.describe('An upright iPhone at 200 % zoom, with the system’s areas reserved', () => {
+  test.use({ viewport: ZOOMED.viewport });
+
+  test.beforeEach(async ({ page }) => {
+    await reserveSystemAreas(page, ZOOMED.insets);
+  });
+
+  test('a centered AlertDialog taller than the screen starts below the island and ends above the home bar', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Leave Nimbus' }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Leave Nimbus?' });
+    await settle(confirm);
+    const box = (await confirm.boundingBox())!;
+    // 24 px from the edge of what the system leaves, on both edges.
+    expect(box.y).toBeCloseTo(ZOOMED.insets.top + 24, 0);
+    expect(box.y + box.height).toBeCloseTo(ZOOMED.viewport.height - ZOOMED.insets.bottom - 24, 0);
+    // So narrow, the header and the footer would leave the body less than 3rem:
+    // the whole panel scrolls (D5). Its title, at the top, and its actions, at
+    // the end, are each seen clear of the system.
+    await expect(confirm).toHaveAttribute('data-pharos-unpinned', '');
+    await confirm.evaluate((node) => node.scrollTo(0, 0));
+    await expectClearOfTheSystem(page, ZOOMED.insets, [
+      confirm.getByRole('heading', { name: 'Leave Nimbus?' }),
+    ]);
+    await confirm.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    await expectClearOfTheSystem(page, ZOOMED.insets, [
+      confirm.getByRole('button', { name: 'Leave Nimbus' }),
+      confirm.getByRole('button', { name: 'Stay in Nimbus' }),
+    ]);
+  });
+
+  test('a menu that fills the space below its trigger ends above the home bar', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expectInsideTheClearArea(page, ZOOMED.insets, menu);
+    // Its last option, scrolled to, is seen above the home bar.
+    const signOut = page.getByRole('menuitem', { name: 'Sign out' });
+    await signOut.scrollIntoViewIfNeeded();
+    await expectClearOfTheSystem(page, ZOOMED.insets, [signOut]);
+  });
+
+  test('a popover that fills the space below its trigger ends above the home bar', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.getByRole('button', { name: 'Notifications' }).click();
+    const popover = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(popover).toBeVisible();
+    await expectInsideTheClearArea(page, ZOOMED.insets, popover);
+  });
+});
