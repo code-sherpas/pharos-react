@@ -299,7 +299,15 @@ export const LowWindowLeft: Story = {
 /** The same, docked at the top: the panel is as tall as the window at most. */
 export const LowWindowTop: Story = {
   render: () => <LowWindowSheet side="top" />,
-  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  parameters: {
+    visual: {
+      modes: {
+        'landscape-phone': { width: 844 },
+        // Upright on an iPhone: taller than the screen, it stops above the home bar.
+        iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
+      },
+    },
+  },
   play: playLowWindow,
 };
 
@@ -315,6 +323,8 @@ export const LowWindowBottom: Story = {
       modes: {
         'landscape-phone': { width: 844 },
         'iphone-sideways': { width: 844, safeArea: { top: 0, right: 59, bottom: 21, left: 59 } },
+        // Upright: taller than the screen, it stops below the island.
+        iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
       },
     },
   },

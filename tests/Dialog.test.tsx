@@ -423,6 +423,9 @@ describe('Dialog with the on-screen keyboard open', () => {
     expect(homeBarRoom()).toBe('0px');
     keyboard.scrollTo(120);
     expect(homeBarRoom()).toBe('0px');
+    // Scrolled all the way down: it ends at the window's bottom, keyboard still open.
+    keyboard.scrollTo(812 - 476);
+    expect(homeBarRoom()).toBe('0px');
 
     keyboard.closeKeyboard();
     expect(homeBarRoom()).toBe('');

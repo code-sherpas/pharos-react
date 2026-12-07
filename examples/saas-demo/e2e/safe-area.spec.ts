@@ -1,6 +1,12 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { isOnTop, settle } from './low-window';
+import { isOnTop, overflowOf, scrollPanelBy, settle } from './low-window';
+import {
+  KEYBOARD,
+  closeKeyboard,
+  installOnScreenKeyboard,
+  openKeyboard,
+} from './on-screen-keyboard';
 
 // On a phone whose system takes part of the screen — an iPhone's home bar at
 // the bottom, its island at the top, and the sides when it is turned — a
@@ -125,22 +131,59 @@ async function expectClearOfTheSystem(page: Page, insets: Insets, targets: Locat
   }
 }
 
-/** The header and the footer are still pinned, and still fill the panel's width and edges. */
-async function expectPinnedToTheEdges(layer: Layer, side: Side | 'full') {
+/** The box inside the panel's borders: what its header and footer must span. */
+function innerBoxOf(panel: Locator) {
+  return panel.evaluate(function readInnerBox(node) {
+    const box = node.getBoundingClientRect();
+    const top = box.top + node.clientTop;
+    const left = box.left + node.clientLeft;
+    return { top, left, width: node.clientWidth, bottom: top + node.clientHeight };
+  });
+}
+
+/**
+ * The header and the footer are pinned, span the panel's width and reach its
+ * very edges, so they paint the system's area there and nothing scrolls into
+ * view through it — at rest and with the body scrolled to its end.
+ */
+async function expectPinnedToTheEdges(layer: Layer) {
   const { panel, header, footer } = layer;
   await expect(header).toHaveCSS('position', 'sticky');
   await expect(footer).toHaveCSS('position', 'sticky');
-  const panelBox = (await panel.boundingBox())!;
-  const headerBox = (await header.boundingBox())!;
-  const footerBox = (await footer.boundingBox())!;
-  // The header and the footer paint the area they leave clear, edge to edge,
-  // so nothing scrolls into view through it.
-  expect(headerBox.x).toBeCloseTo(panelBox.x + (side === 'right' ? 1 : 0), 0);
-  expect(headerBox.width).toBeCloseTo(
-    panelBox.width - (side === 'left' || side === 'right' ? 1 : 0),
-    0,
-  );
-  expect(footerBox.width).toBeCloseTo(headerBox.width, 0);
+  async function check(when: string) {
+    const inner = await innerBoxOf(panel);
+    const headerBox = (await header.boundingBox())!;
+    const footerBox = (await footer.boundingBox())!;
+    expect(headerBox.y, `header at the panel's top ${when}`).toBeCloseTo(inner.top, 0);
+    expect(footerBox.y + footerBox.height, `footer at the panel's bottom ${when}`).toBeCloseTo(
+      inner.bottom,
+      0,
+    );
+    for (const [name, box] of [
+      ['header', headerBox],
+      ['footer', footerBox],
+    ] as const) {
+      expect(box.x, `${name} at the panel's left ${when}`).toBeCloseTo(inner.left, 0);
+      expect(box.width, `${name} as wide as the panel ${when}`).toBeCloseTo(inner.width, 0);
+    }
+  }
+  await check('at rest');
+  const overflow = await overflowOf(panel);
+  if (overflow > 0) {
+    await scrollPanelBy(panel, overflow);
+    await check('scrolled to the end');
+  }
+}
+
+/** Makes the Export sheet's list longer than any screen, as content can be. */
+function lengthenTheExport(panel: Locator) {
+  return panel.locator('.leave-list').evaluate(function addItems(list) {
+    for (let index = 0; index < 40; index += 1) {
+      const item = document.createElement('li');
+      item.textContent = `Extra item ${index + 1}`;
+      list.appendChild(item);
+    }
+  });
 }
 
 for (const phone of [
@@ -156,7 +199,31 @@ for (const phone of [
       }) => {
         await reserveSystemAreas(page, phone.insets);
         const layer = await openExport(page, side);
-        await expectPinnedToTheEdges(layer, side);
+        await expectPinnedToTheEdges(layer);
+        await expectClearOfTheSystem(page, phone.insets, [
+          layer.title,
+          ...(await layer.actions.all()),
+        ]);
+      });
+    }
+
+    for (const side of ['top', 'bottom'] as const) {
+      test(`a Sheet from the ${side} taller than the screen stops short of the far edge’s area`, async ({
+        page,
+      }) => {
+        await reserveSystemAreas(page, phone.insets);
+        const layer = await openExport(page, side);
+        await lengthenTheExport(layer.panel);
+        await expect(layer.panel).toHaveAttribute('data-pharos-scrollable', '');
+        const panel = (await layer.panel.boundingBox())!;
+        if (side === 'bottom') expect(panel.y).toBeCloseTo(phone.insets.top, 0);
+        else {
+          expect(panel.y + panel.height).toBeCloseTo(
+            phone.viewport.height - phone.insets.bottom,
+            0,
+          );
+        }
+        await expectPinnedToTheEdges(layer);
         await expectClearOfTheSystem(page, phone.insets, [
           layer.title,
           ...(await layer.actions.all()),
@@ -182,7 +249,7 @@ for (const phone of [
     }) => {
       await reserveSystemAreas(page, phone.insets);
       const layer = await openNewAction(page);
-      await expectPinnedToTheEdges(layer, 'right');
+      await expectPinnedToTheEdges(layer);
       await expectClearOfTheSystem(page, phone.insets, [
         layer.title,
         ...(await layer.actions.all()),
@@ -197,11 +264,35 @@ test.describe('A full-screen Dialog on an upright iPhone, with the system’s ar
   test('keeps its title and its actions clear of the island and the home bar', async ({ page }) => {
     await reserveSystemAreas(page, UPRIGHT.insets);
     const layer = await openNewPillar(page);
-    await expectPinnedToTheEdges(layer, 'full');
+    await expectPinnedToTheEdges(layer);
     await expectClearOfTheSystem(page, UPRIGHT.insets, [
       layer.title,
       ...(await layer.actions.all()),
     ]);
+  });
+
+  test('keeps no room for the home bar above the keyboard, and takes it back', async ({ page }) => {
+    await page.addInitScript(installOnScreenKeyboard);
+    await reserveSystemAreas(page, UPRIGHT.insets);
+    const layer = await openNewPillar(page);
+    const create = layer.panel.getByRole('button', { name: 'Create pillar' });
+    /** Room between the bottom of the actions and the bottom of the panel. */
+    async function roomUnderTheActions() {
+      const inner = await innerBoxOf(layer.panel);
+      const box = (await create.boundingBox())!;
+      return inner.bottom - (box.y + box.height);
+    }
+    expect(await roomUnderTheActions()).toBeCloseTo(24 + UPRIGHT.insets.bottom, 0);
+
+    // The keyboard covers the home bar; the browser has scrolled what it shows
+    // all the way down, so it ends where the window does.
+    await openKeyboard(page, KEYBOARD);
+    await expect.poll(roomUnderTheActions).toBeCloseTo(24, 0);
+    const footer = (await layer.footer.boundingBox())!;
+    expect(footer.y + footer.height).toBeCloseTo(UPRIGHT.viewport.height, 0);
+
+    await closeKeyboard(page);
+    await expect.poll(roomUnderTheActions).toBeCloseTo(24 + UPRIGHT.insets.bottom, 0);
   });
 });
 

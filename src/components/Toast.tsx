@@ -182,7 +182,11 @@ export interface ToasterProps extends Omit<
    * Distance from the edge the toasts sit on: a number of pixels or any CSS
    * length, `var()` included. For a layout whose top or bottom is taken by
    * its own bars, so the toasts appear below or above them, not over them.
-   * @default 16px (`--pharos-spacing-4`)
+   * It is measured from the screen's edge as given: unlike the default, it
+   * does not add the area a phone's system takes there (an iPhone's island or
+   * home bar); add `env(safe-area-inset-top)` or `env(safe-area-inset-bottom)`
+   * to it when the layout needs it.
+   * @default 16px (`--pharos-spacing-4`) plus that edge's safe area
    */
   offset?: number | string;
 }
