@@ -387,3 +387,142 @@ test.describe('An upright iPhone at 200 % zoom, with the system’s areas reserv
     await expectInsideTheClearArea(page, ZOOMED.insets, popover);
   });
 });
+
+/** The bottom edge of a floating panel, once it has settled where Base UI puts it. */
+async function bottomOf(target: Locator) {
+  await expect(target).toBeVisible();
+  await settle(target);
+  const box = (await target.boundingBox())!;
+  return box.y + box.height;
+}
+
+/** Whether a list holds more than it shows: it filled all the room it had. */
+function fillsItsRoom(list: Locator) {
+  return list.evaluate(function overflows(node) {
+    const scroller = [node, ...node.querySelectorAll('*')].find(
+      (element) => element.scrollHeight > element.clientHeight + 1,
+    );
+    return scroller !== undefined;
+  });
+}
+
+test.describe('Floating lists on an iPhone at 200 % zoom, with the system’s areas reserved', () => {
+  test.use({ viewport: ZOOMED.viewport });
+
+  test.beforeEach(async ({ page }) => {
+    await reserveSystemAreas(page, ZOOMED.insets);
+    await signIn(page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  });
+
+  test('a Select opened near the bottom keeps its whole list clear of the home bar', async ({
+    page,
+  }) => {
+    const trigger = page.getByRole('combobox', { name: 'Profile visibility' });
+    // Its list is short; measure it once, opened with room to spare.
+    await trigger.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    await trigger.click();
+    const panel = page.locator('[data-pharos-slot="select-content"]');
+    await settle(panel);
+    const listHeight = (await panel.boundingBox())!.height;
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('listbox')).toBeHidden();
+    // Scroll the trigger down so that, opened below it 8 px away, the list
+    // would end 8 px from the screen's edge: inside the home bar's 17 px.
+    const wouldEndAt = ZOOMED.viewport.height - 8;
+    const triggerBottom = await trigger.evaluate((node) => node.getBoundingClientRect().bottom);
+    const desiredTriggerBottom = wouldEndAt - 8 - listHeight;
+    await page.evaluate((by) => window.scrollBy(0, by), triggerBottom - desiredTriggerBottom);
+    await expect
+      .poll(() => trigger.evaluate((node) => node.getBoundingClientRect().bottom))
+      .toBeCloseTo(desiredTriggerBottom, 0);
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    await settle(panel);
+    // What shows of the list is the panel, which scrolls it when it is clipped.
+    await expectInsideTheClearArea(page, ZOOMED.insets, panel);
+  });
+
+  test('a Combobox’s list that fills the room below it ends above the home bar', async ({
+    page,
+  }) => {
+    const input = page.getByRole('combobox', { name: 'Timezone' });
+    await input.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    await input.click();
+    const list = page.locator('[data-pharos-slot="combobox-content"]');
+    await expect(list).toBeVisible();
+    await settle(list);
+    expect(await fillsItsRoom(list), 'the list has more than fits').toBe(true);
+    expect(await bottomOf(list)).toBeCloseTo(ZOOMED.viewport.height - ZOOMED.insets.bottom - 5, 0);
+  });
+});
+
+test.describe('An iPhone at 200 % zoom with the on-screen keyboard open', () => {
+  test.use({ viewport: ZOOMED.viewport });
+
+  test('a Combobox’s list ends just above the keyboard, which covers the home bar', async ({
+    page,
+  }) => {
+    await page.addInitScript(installOnScreenKeyboard);
+    await reserveSystemAreas(page, ZOOMED.insets);
+    await signIn(page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const input = page.getByRole('combobox', { name: 'Timezone' });
+    await input.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    // Typing in it is what opens the keyboard.
+    const keyboard = 168;
+    await openKeyboard(page, 0, keyboard);
+    await input.click();
+    const list = page.locator('[data-pharos-slot="combobox-content"]');
+    await expect(list).toBeVisible();
+    await settle(list);
+    expect(await fillsItsRoom(list), 'the list has more than fits').toBe(true);
+    // Base UI's 5 px from what the keyboard leaves, and nothing for the home bar under it.
+    expect(await bottomOf(list)).toBeCloseTo(ZOOMED.viewport.height - keyboard - 5, 0);
+  });
+});
+
+test.describe('Turning the iPhone with the system’s areas reserved', () => {
+  test.use({ viewport: UPRIGHT.viewport });
+
+  test('a menu opened after turning keeps clear of the areas of the new orientation', async ({
+    page,
+  }) => {
+    await reserveSystemAreas(page, UPRIGHT.insets);
+    await signIn(page);
+    // Turning gives the system's areas to other edges, then resizes the window.
+    await reserveSystemAreas(page, SIDEWAYS.insets);
+    await page.setViewportSize(SIDEWAYS.viewport);
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    const menu = page.getByRole('menu');
+    expect(await fillsItsRoom(menu), 'the menu has more than fits').toBe(true);
+    expect(await bottomOf(menu)).toBeCloseTo(
+      SIDEWAYS.viewport.height - SIDEWAYS.insets.bottom - 5,
+      0,
+    );
+  });
+});
+
+test.describe('A centered Dialog on an iPhone turned sideways, with the system’s areas reserved', () => {
+  test.use({ viewport: SIDEWAYS.viewport });
+
+  test('taller than the screen, it ends 24 px above the home bar', async ({ page }) => {
+    await reserveSystemAreas(page, SIDEWAYS.insets);
+    await signIn(page);
+    await page.getByRole('button', { name: 'Taxonomy', exact: true }).click();
+    await page.getByRole('button', { name: 'New pillar' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New pillar' });
+    await expect(dialog).toHaveAttribute('data-pharos-mode', 'centered');
+    await settle(dialog);
+    const box = (await dialog.boundingBox())!;
+    expect(box.y).toBeCloseTo(24, 0);
+    expect(box.y + box.height).toBeCloseTo(
+      SIDEWAYS.viewport.height - SIDEWAYS.insets.bottom - 24,
+      0,
+    );
+    await expectClearOfTheSystem(page, SIDEWAYS.insets, [
+      dialog.getByRole('heading', { name: 'New pillar' }),
+      dialog.getByRole('button', { name: 'Create pillar' }),
+    ]);
+  });
+});

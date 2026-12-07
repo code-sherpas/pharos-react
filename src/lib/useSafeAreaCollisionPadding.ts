@@ -58,13 +58,38 @@ function measure(): SafeAreaInsets {
   };
 }
 
+/**
+ * Whether an on-screen keyboard is open: the window keeps its size and only
+ * the visual viewport gets shorter (iOS Safari, Chrome on Android by default).
+ * Its height decides, not where it ends: the browser may scroll it down to the
+ * window's bottom while the keyboard still covers the screen below. A pinch
+ * zoom also shrinks it, but opens no keyboard. The same test as the Dialog's.
+ */
+function keyboardIsOpen(): boolean {
+  const viewport = window.visualViewport;
+  if (!viewport || Math.abs(viewport.scale - 1) >= 0.01) return false;
+  return viewport.height < window.innerHeight - 1;
+}
+
+/**
+ * The areas a floating panel must keep clear of. Base UI keeps it inside the
+ * visual viewport, which ends above an open keyboard, and the keyboard covers
+ * the home bar: no room for it then.
+ */
+function clearOfTheKeyboard(insets: SafeAreaInsets): SafeAreaInsets {
+  return keyboardIsOpen() ? { ...insets, bottom: 0 } : insets;
+}
+
 function sameInsets(a: SafeAreaInsets, b: SafeAreaInsets): boolean {
   return a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
 }
 
-/** The areas change when the phone turns, which resizes the window. */
+/**
+ * The areas change when the phone turns, which resizes the window; what the
+ * keyboard covers changes with the visual viewport.
+ */
 function remeasure() {
-  const next = measure();
+  const next = clearOfTheKeyboard(measure());
   if (sameInsets(next, current)) return;
   current = next;
   listeners.forEach(function notify(listener) {
@@ -74,12 +99,18 @@ function remeasure() {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener('resize', remeasure);
+  if (listeners.size === 1) {
+    window.addEventListener('resize', remeasure);
+    window.visualViewport?.addEventListener('resize', remeasure);
+    window.visualViewport?.addEventListener('scroll', remeasure);
+  }
   remeasure();
   return function unsubscribe() {
     listeners.delete(listener);
     if (listeners.size > 0) return;
     window.removeEventListener('resize', remeasure);
+    window.visualViewport?.removeEventListener('resize', remeasure);
+    window.visualViewport?.removeEventListener('scroll', remeasure);
     probe?.remove();
     probe = null;
     current = NO_SAFE_AREA;
@@ -98,7 +129,9 @@ function readOnTheServer(): SafeAreaInsets {
  * The `collisionPadding` for a Base UI positioner: Base UI's own room from
  * each edge of the screen, plus the area the system takes there, so a menu or
  * a list that fills the space it has never puts an option under an iPhone's
- * home bar or island. With no system areas it is Base UI's default.
+ * home bar or island — or, with the on-screen keyboard open, above the
+ * keyboard, which covers the home bar. With no system areas it is Base UI's
+ * default.
  */
 export function useSafeAreaCollisionPadding(): SafeAreaInsets {
   const insets = useSyncExternalStore(subscribe, readCurrent, readOnTheServer);
