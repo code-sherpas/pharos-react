@@ -408,6 +408,26 @@ describe('Dialog with the on-screen keyboard open', () => {
     expect(followed(dialog)).toEqual({ top: '0px', height: '812px' });
   });
 
+  it('keeps no room for the home bar while the keyboard is open, and takes it back', async () => {
+    viewport(PHONE);
+    // The window is the phone's screen: as tall as the visual viewport with no keyboard.
+    vi.stubGlobal('innerHeight', 812);
+    const keyboard = visualViewport();
+    render(<FormDialog />);
+    const dialog = await screen.findByRole('dialog', { name: 'New pillar' });
+    const homeBarRoom = () => dialog.style.getPropertyValue('--dialog-safe-bottom');
+    // At the bottom of the screen the CSS keeps the system's area.
+    expect(homeBarRoom()).toBe('');
+
+    keyboard.openKeyboard(476);
+    expect(homeBarRoom()).toBe('0px');
+    keyboard.scrollTo(120);
+    expect(homeBarRoom()).toBe('0px');
+
+    keyboard.closeKeyboard();
+    expect(homeBarRoom()).toBe('');
+  });
+
   it('moves with the visual viewport when the browser scrolls it', async () => {
     viewport(PHONE);
     const keyboard = visualViewport();

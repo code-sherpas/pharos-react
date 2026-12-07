@@ -338,6 +338,12 @@ screen) and compares it with
   a mode guards how the component looks when it honours the preference —
   declared today by Spinner Default and Sheet Right, whose reduced-motion
   captures equal their base ones until that look changes.
+  `safeArea: { top, right, bottom, left }` captures with
+  `env(safe-area-inset-*)` reporting those pixels — the areas an iPhone's
+  island and home bar take from an app that fills the screen — through
+  Chromium's DevTools override (a Playwright command,
+  `tests/visual/commands.ts`); declared by Sheet Bottom, LowWindowRight and
+  LowWindowBottom, Dialog Compact and Toast OnAPhone.
   `disable: true` skips the story. `states: ['hover', 'focus']` adds a
   capture per state in every mode, each rendered from scratch: `hover` puts
   the real pointer over the target, `focus` gives it keyboard focus (a key

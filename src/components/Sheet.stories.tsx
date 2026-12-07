@@ -94,6 +94,12 @@ export const Top: Story = {
   ),
 };
 
+/**
+ * Docked at the bottom. On an iPhone held upright (`iphone`: the island takes
+ * 59px at the top and the home bar 34px at the bottom of an app that fills the
+ * screen), the footer's actions sit above the home bar, and the footer still
+ * paints down to the screen's edge.
+ */
 export const Bottom: Story = {
   render: () => (
     <Sheet defaultOpen>
@@ -101,6 +107,14 @@ export const Bottom: Story = {
       <DemoContent side="bottom" />
     </Sheet>
   ),
+  parameters: {
+    visual: {
+      modes: {
+        base: { width: 1200 },
+        iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
+      },
+    },
+  },
 };
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -263,7 +277,15 @@ async function playLowWindow({ canvasElement }: { canvasElement: HTMLElement }) 
  */
 export const LowWindowRight: Story = {
   render: () => <LowWindowSheet side="right" />,
-  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  parameters: {
+    visual: {
+      modes: {
+        'landscape-phone': { width: 844 },
+        // Upright on an iPhone: the title below the island, the actions above the home bar.
+        iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
+      },
+    },
+  },
   play: playLowWindow,
 };
 
@@ -281,10 +303,21 @@ export const LowWindowTop: Story = {
   play: playLowWindow,
 };
 
-/** The same, docked at the bottom. */
+/**
+ * The same, docked at the bottom. On an iPhone turned sideways
+ * (`iphone-sideways`: the island takes 59px on each side and the home bar 21px
+ * at the bottom), the title, the text and the actions stay clear of them.
+ */
 export const LowWindowBottom: Story = {
   render: () => <LowWindowSheet side="bottom" />,
-  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  parameters: {
+    visual: {
+      modes: {
+        'landscape-phone': { width: 844 },
+        'iphone-sideways': { width: 844, safeArea: { top: 0, right: 59, bottom: 21, left: 59 } },
+      },
+    },
+  },
   play: playLowWindow,
 };
 

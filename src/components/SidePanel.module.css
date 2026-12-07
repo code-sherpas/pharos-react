@@ -82,6 +82,13 @@
   flex-direction: column;
   gap: var(--pharos-spacing-4);
   padding: var(--pharos-spacing-6);
+  /* It sits in the consumer's layout, not against the screen's edge: the
+   * system's areas there are the layout's to keep (the Sheet's do, in the
+   * modal form). Set here so none is inherited from a Sheet around it. */
+  --layer-safe-top: 0px;
+  --layer-safe-right: 0px;
+  --layer-safe-bottom: 0px;
+  --layer-safe-left: 0px;
 }
 
 /* Focus lands on the aside itself only when it holds nothing focusable. */

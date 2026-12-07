@@ -166,6 +166,10 @@ function isUnzoomed(visualViewport: VisualViewport): boolean {
  * scrolled into the body that is left, and when the keyboard closes the panel
  * takes its room back. With no keyboard the visual viewport is the window, so
  * on a desktop the panel stays exactly where it was.
+ *
+ * While the visual viewport ends above the bottom of the window (the keyboard
+ * is open), the full-screen panel ends above the keyboard, away from the
+ * system's home bar, so it keeps no room for it: `--dialog-safe-bottom` is 0.
  */
 function useFollowVisualViewport(popup: HTMLElement | null): void {
   useBrowserLayoutEffect(
@@ -179,6 +183,7 @@ function useFollowVisualViewport(popup: HTMLElement | null): void {
       function release() {
         panel.style.removeProperty('--dialog-viewport-top');
         panel.style.removeProperty('--dialog-viewport-height');
+        panel.style.removeProperty('--dialog-safe-bottom');
         followedHeight = null;
       }
 
@@ -205,6 +210,11 @@ function useFollowVisualViewport(popup: HTMLElement | null): void {
         const shrank = followedHeight !== null && viewport.height < followedHeight;
         panel.style.setProperty('--dialog-viewport-top', `${viewport.offsetTop}px`);
         panel.style.setProperty('--dialog-viewport-height', `${viewport.height}px`);
+        if (viewport.offsetTop + viewport.height < window.innerHeight - 1) {
+          panel.style.setProperty('--dialog-safe-bottom', '0px');
+        } else {
+          panel.style.removeProperty('--dialog-safe-bottom');
+        }
         followedHeight = viewport.height;
         if (shrank) revealFocusedField();
       }

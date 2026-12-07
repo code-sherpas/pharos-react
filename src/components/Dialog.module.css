@@ -25,6 +25,17 @@
  * only what lies between them scrolls. There is no height breakpoint: in a
  * window too low for the whole panel the title and the actions stay in view;
  * with room to spare nothing scrolls and the panel looks as it always did.
+ *
+ * Safe areas: at full screen the panel touches every edge of the screen, so
+ * on a phone whose system takes part of it — an iPhone's island or notch at
+ * the top, its home bar at the bottom, the sides when it is turned — the
+ * panel, its pinned header and its pinned footer keep their content out of
+ * those areas (`env(safe-area-inset-*)`, which an app that fills the screen
+ * with `viewport-fit=cover` gets; elsewhere they are 0). The full-screen form
+ * sets `--layer-safe-*`, and every padding and negative margin on an edge
+ * adds that edge's area. The centered forms never touch an edge: 0. With the
+ * on-screen keyboard open the panel ends above it, away from the home bar,
+ * and DialogContent sets `--dialog-safe-bottom` to 0.
  */
 
 /* === Backdrop (Dialog.Backdrop) === */
@@ -73,7 +84,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--pharos-spacing-4);
-  padding: var(--pharos-spacing-6);
+  /* The system's areas on the screen's edges; only the full-screen form
+   * touches them. */
+  --layer-safe-top: 0px;
+  --layer-safe-right: 0px;
+  --layer-safe-bottom: 0px;
+  --layer-safe-left: 0px;
+  padding: calc(var(--pharos-spacing-6) + var(--layer-safe-top))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-right))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-bottom))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
 
   background-color: var(--pharos-color-base-white);
   border-radius: var(--pharos-radius-lg);
@@ -156,7 +176,17 @@
   )::after {
   content: '';
   flex: none;
-  height: calc(var(--pharos-spacing-6) - var(--pharos-spacing-4));
+  height: calc(var(--pharos-spacing-6) - var(--pharos-spacing-4) + var(--layer-spacer-safe, 0px));
+}
+
+/* Before the header the room grows by the top edge's safe area; after the
+ * footer, by the bottom edge's. */
+.content::before {
+  --layer-spacer-safe: var(--layer-safe-top);
+}
+
+.content::after {
+  --layer-spacer-safe: var(--layer-safe-bottom);
 }
 
 /* A header after something else — at any depth — sticks to the panel's very
@@ -166,8 +196,11 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: var(--pharos-spacing-4) var(--pharos-spacing-6) 0;
+  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right)));
+  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left)));
+  padding: calc(var(--pharos-spacing-4) + var(--layer-safe-top))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-right)) 0
+    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
   background-color: var(--pharos-color-base-white);
 }
 
@@ -182,7 +215,7 @@
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
-  padding-top: var(--pharos-spacing-6);
+  padding-top: calc(var(--pharos-spacing-6) + var(--layer-safe-top));
 }
 
 /* Where the gap above a header that does not come first is known to be the
@@ -201,8 +234,11 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: 0 var(--pharos-spacing-6) var(--pharos-spacing-4);
+  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right)));
+  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left)));
+  padding: 0 calc(var(--pharos-spacing-6) + var(--layer-safe-right))
+    calc(var(--pharos-spacing-4) + var(--layer-safe-bottom))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
   background-color: var(--pharos-color-base-white);
 }
 
@@ -215,7 +251,7 @@
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
-  padding-bottom: var(--pharos-spacing-6);
+  padding-bottom: calc(var(--pharos-spacing-6) + var(--layer-safe-bottom));
 }
 
 /* The same for a footer before something else, at the bottom edge. */
@@ -279,6 +315,10 @@
   max-height: none;
   border-radius: 0;
   box-shadow: none;
+  --layer-safe-top: env(safe-area-inset-top, 0px);
+  --layer-safe-right: env(safe-area-inset-right, 0px);
+  --layer-safe-bottom: var(--dialog-safe-bottom, env(safe-area-inset-bottom, 0px));
+  --layer-safe-left: env(safe-area-inset-left, 0px);
 }
 
 .content[data-pharos-mode='fullscreen'][data-starting-style],
