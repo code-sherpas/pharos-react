@@ -44,6 +44,13 @@ export function Demo() {
 }
 ```
 
+On a phone, layers that reach an edge of the screen (`Sheet`, the full-screen
+`Dialog`, `Toaster`) keep their content out of the areas the system takes
+there — an iPhone's home bar and island — when your app fills the screen:
+`<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
+Without `viewport-fit=cover` the browser keeps the page itself out of those
+areas.
+
 ## Rules for consumers
 
 See [the rules for consumers](https://app.notion.com/p/4071751eee1081239c1efa6a8fdde525) in Notion (Programa Pharos), where Pharos keeps its documentation (decision D27).
@@ -84,8 +91,11 @@ A story says how it is captured with its `visual` parameter:
 - `{ modes: { phone: { width: 375 } } }` captures it at that width instead of
   the 1200 × 900 base screen (the modes replace `base`, so name it too when
   adding one); a mode with `reducedMotion: true` captures it with
-  `prefers-reduced-motion: reduce`, and one with `direction: 'rtl'` with
-  `dir="rtl"` on the document;
+  `prefers-reduced-motion: reduce`, one with `direction: 'rtl'` with
+  `dir="rtl"` on the document, and one with
+  `safeArea: { top: 59, right: 0, bottom: 34, left: 0 }` with
+  `env(safe-area-inset-*)` reporting those areas, as an iPhone's island and
+  home bar do;
 - `{ states: ['hover', 'focus'] }` also captures it hovered and with keyboard
   focus, in every mode — on the first element the keyboard reaches, or on the
   one `target: '<css selector>'` names;

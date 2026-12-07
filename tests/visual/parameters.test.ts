@@ -63,6 +63,41 @@ describe('planVisualCapture', () => {
     ).toThrow('`direction` of "ltr" or "rtl"');
   });
 
+  it('keeps a mode with the areas a phone’s system takes', () => {
+    const plan = planVisualCapture(STORY, {
+      modes: { iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } } },
+    });
+    expect(plan.kind === 'capture' && plan.modes).toEqual([
+      ['iphone', { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } }],
+    ]);
+  });
+
+  it('refuses a safeArea that leaves out an edge or names another', () => {
+    expect(() =>
+      planVisualCapture(STORY, {
+        modes: { iphone: { width: 390, safeArea: { top: 59, bottom: 34 } } },
+      }),
+    ).toThrow('every edge, and nothing else');
+    expect(() =>
+      planVisualCapture(STORY, {
+        modes: {
+          iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0, notch: 1 } },
+        },
+      }),
+    ).toThrow('every edge, and nothing else');
+  });
+
+  it('refuses a safeArea edge that is not a whole number of pixels, 0 or more', () => {
+    expect(() =>
+      planVisualCapture(STORY, {
+        modes: { iphone: { width: 390, safeArea: { top: -1, right: 0, bottom: 34, left: 0 } } },
+      }),
+    ).toThrow('whole pixels, 0 or more (top is -1)');
+    expect(() =>
+      planVisualCapture(STORY, { modes: { iphone: { width: 390, safeArea: 34 } } }),
+    ).toThrow('needs a `safeArea` like');
+  });
+
   it('keeps the states a story asks for and the element it names for them', () => {
     expect(planVisualCapture(STORY, { states: ['hover', 'focus'], target: 'input' })).toEqual({
       kind: 'capture',

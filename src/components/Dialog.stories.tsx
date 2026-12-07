@@ -123,7 +123,16 @@ export const Compact: Story = {
       </DialogContent>
     </Dialog>
   ),
-  parameters: { visual: { modes: { phone: { width: 375 } } } },
+  // `iphone`: the island and the home bar of an app that fills the screen —
+  // the title stays below the one and the actions above the other.
+  parameters: {
+    visual: {
+      modes: {
+        phone: { width: 375 },
+        iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
+      },
+    },
+  },
 };
 
 const PILOT_TERMS = [

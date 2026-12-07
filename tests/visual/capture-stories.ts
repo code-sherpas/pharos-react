@@ -19,6 +19,7 @@ import {
   BASE_SCREEN,
   planVisualCapture,
   plannedCaptures,
+  type SafeArea,
   type VisualCapture,
   type VisualPlan,
   type VisualState,
@@ -34,6 +35,7 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     /** tests/visual/commands.ts, registered in vitest.config.ts. */
     emulateReducedMotion: (reduce: boolean) => Promise<void>;
+    emulateSafeArea: (safeArea: SafeArea | null) => Promise<void>;
   }
 }
 
@@ -327,8 +329,9 @@ async function captureOne(
   const leftovers: Element[] = [canvas];
   // `finally`, not a result: whatever happens to this capture, the next one —
   // and the next story — must start from a page without this one's canvas,
-  // frame, frozen motion, direction or emulated preference.
+  // frame, frozen motion, direction, emulated preference or safe area.
   const reducedMotion = capture.settings.reducedMotion === true;
+  const { safeArea } = capture.settings;
   const documentDirection = document.documentElement.getAttribute('dir');
   try {
     if (capture.settings.direction === 'rtl') document.documentElement.setAttribute('dir', 'rtl');
@@ -338,6 +341,7 @@ async function captureOne(
         throw new Error('The browser did not take the reduced-motion preference.');
       }
     }
+    if (safeArea !== undefined) await commands.emulateSafeArea(safeArea);
     await story.run({ canvasElement: canvas });
     await settleAssets();
     if (capture.state !== undefined) await applyState(capture.state, options.target);
@@ -361,6 +365,7 @@ async function captureOne(
     if (documentDirection === null) document.documentElement.removeAttribute('dir');
     else document.documentElement.setAttribute('dir', documentDirection);
     if (reducedMotion) await commands.emulateReducedMotion(false);
+    if (safeArea !== undefined) await commands.emulateSafeArea(null);
   }
 }
 

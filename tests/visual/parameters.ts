@@ -6,6 +6,7 @@
 //     base: { width: 1200 },
 //     'reduced-motion': { width: 1200, reducedMotion: true },
 //     rtl: { width: 1200, direction: 'rtl' },
+//     iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
 //   } } }
 //   parameters: { visual: { states: ['hover', 'focus'] } }
 //   parameters: { visual: { threshold: 0.05, ignore: ['[data-clock]'] } }
@@ -26,7 +27,24 @@ export interface VisualMode {
   readonly reducedMotion?: boolean;
   /** `'rtl'` captures with `dir="rtl"` on the document, as a right-to-left page has it. */
   readonly direction?: 'ltr' | 'rtl';
+  /**
+   * The areas of the screen the system takes, in CSS pixels — an iPhone's
+   * island at the top and home bar at the bottom — as
+   * `env(safe-area-inset-*)` reports them to an app that fills the screen.
+   * Without it they are all 0.
+   */
+  readonly safeArea?: SafeArea;
 }
+
+/** What `env(safe-area-inset-*)` reports on each edge, in CSS pixels. */
+export interface SafeArea {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+const SAFE_AREA_EDGES = ['top', 'right', 'bottom', 'left'] as const;
 
 /**
  * An interaction state captured on top of the story's own capture, in every
@@ -94,7 +112,7 @@ const KNOWN_PARAMETER_KEYS = new Set([
   'threshold',
   'ignore',
 ]);
-const KNOWN_MODE_KEYS = new Set(['width', 'reducedMotion', 'direction']);
+const KNOWN_MODE_KEYS = new Set(['width', 'reducedMotion', 'direction', 'safeArea']);
 const MODE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** What a story asked for, once checked: either nothing, or what to capture. */
@@ -154,10 +172,35 @@ function readMode(storyId: string, name: string, value: unknown): VisualMode {
   if (direction !== undefined && direction !== 'ltr' && direction !== 'rtl') {
     throw new Error(`${storyId}: visual mode "${name}" needs a \`direction\` of "ltr" or "rtl".`);
   }
+  const safeArea = readSafeArea(storyId, name, value.safeArea);
   return {
     width,
     ...(reducedMotion === true ? { reducedMotion } : {}),
     ...(direction === 'rtl' ? { direction } : {}),
+    ...(safeArea === undefined ? {} : { safeArea }),
+  };
+}
+
+function readSafeArea(storyId: string, name: string, value: unknown): SafeArea | undefined {
+  if (value === undefined) return undefined;
+  const shape = `${storyId}: visual mode "${name}" needs a \`safeArea\` like { top: 59, right: 0, bottom: 34, left: 0 }`;
+  if (!isRecord(value)) throw new Error(`${shape}.`);
+  const keys = Object.keys(value);
+  const wrong = keys.filter((key) => !(SAFE_AREA_EDGES as readonly string[]).includes(key));
+  const missing = SAFE_AREA_EDGES.filter((edge) => !keys.includes(edge));
+  if (wrong.length > 0 || missing.length > 0)
+    throw new Error(`${shape}: every edge, and nothing else.`);
+  for (const edge of SAFE_AREA_EDGES) {
+    const inset = value[edge];
+    if (typeof inset !== 'number' || !Number.isInteger(inset) || inset < 0) {
+      throw new Error(`${shape}: whole pixels, 0 or more (${edge} is ${String(inset)}).`);
+    }
+  }
+  return {
+    top: value.top as number,
+    right: value.right as number,
+    bottom: value.bottom as number,
+    left: value.left as number,
   };
 }
 

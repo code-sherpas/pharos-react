@@ -22,6 +22,17 @@
  * as it always did. SidePanel's modal form is this panel, so it gets the same,
  * and its inline form puts the same rules (`.pinnedEdges`) on its own
  * scrolling body.
+ *
+ * Safe areas: on a phone whose system takes part of the screen — an iPhone's
+ * home bar at the bottom, its island or notch at the top, and the sides when
+ * it is turned — the panel keeps its content, its header and its footer out
+ * of those areas on every edge it touches (`env(safe-area-inset-*)`, which an
+ * app that fills the screen with `viewport-fit=cover` gets; elsewhere they
+ * are 0 and nothing changes). Each side sets `--layer-safe-*` for the edges
+ * it reaches, and the padding the panel, the pinned header and the pinned
+ * footer carry on an edge grows by that edge's area, so the actions of a
+ * bottom Sheet sit above the home bar while the footer's background still
+ * reaches the screen's edge.
  */
 
 /* === Backdrop (Dialog.Backdrop) === */
@@ -48,7 +59,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--pharos-spacing-4);
-  padding: var(--pharos-spacing-6);
+  /* The system's areas on the edges the panel touches; each side sets its own. */
+  --layer-safe-top: 0px;
+  --layer-safe-right: 0px;
+  --layer-safe-bottom: 0px;
+  --layer-safe-left: 0px;
+  padding: calc(var(--pharos-spacing-6) + var(--layer-safe-top))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-right))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-bottom))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
 
   background-color: var(--pharos-color-base-white);
   box-shadow: var(--pharos-shadow-xl);
@@ -71,6 +90,9 @@
   height: 100dvh;
   width: min(var(--pharos-width-panel), 100vw);
   border-left: 1px solid var(--pharos-color-neutral-200);
+  --layer-safe-top: env(safe-area-inset-top, 0px);
+  --layer-safe-right: env(safe-area-inset-right, 0px);
+  --layer-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 .sideRight[data-starting-style],
 .sideRight[data-ending-style] {
@@ -84,6 +106,9 @@
   height: 100dvh;
   width: min(var(--pharos-width-panel), 100vw);
   border-right: 1px solid var(--pharos-color-neutral-200);
+  --layer-safe-top: env(safe-area-inset-top, 0px);
+  --layer-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --layer-safe-left: env(safe-area-inset-left, 0px);
 }
 .sideLeft[data-starting-style],
 .sideLeft[data-ending-style] {
@@ -97,6 +122,9 @@
   width: 100vw;
   max-height: 100dvh;
   border-bottom: 1px solid var(--pharos-color-neutral-200);
+  --layer-safe-top: env(safe-area-inset-top, 0px);
+  --layer-safe-right: env(safe-area-inset-right, 0px);
+  --layer-safe-left: env(safe-area-inset-left, 0px);
 }
 .sideTop[data-starting-style],
 .sideTop[data-ending-style] {
@@ -110,6 +138,9 @@
   width: 100vw;
   max-height: 100dvh;
   border-top: 1px solid var(--pharos-color-neutral-200);
+  --layer-safe-right: env(safe-area-inset-right, 0px);
+  --layer-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --layer-safe-left: env(safe-area-inset-left, 0px);
 }
 .sideBottom[data-starting-style],
 .sideBottom[data-ending-style] {
@@ -141,7 +172,12 @@
  * header (or after the footer) keeps its room through a spacer that replaces
  * the padding, and the header (or footer) still sticks to the very edge,
  * with room of its own around the title (the actions). A Sheet with neither
- * looks as it always did. */
+ * looks as it always did.
+ * Every padding and negative margin below on an edge adds the system's area
+ * on that edge (`--layer-safe-*`, 0 unless a Sheet side sets it): the header
+ * and the footer pinned at the screen's edge keep the title and the actions
+ * clear of the island and the home bar, and still paint that area, so
+ * nothing scrolls into view through it. */
 
 /* Sizes of the pinned header and footer, measured by usePinnedEdges, plus
  * room for a focus ring: the browser keeps a control it reveals for the
@@ -189,7 +225,17 @@
   )::after {
   content: '';
   flex: none;
-  height: calc(var(--pharos-spacing-6) - var(--pharos-spacing-4));
+  height: calc(var(--pharos-spacing-6) - var(--pharos-spacing-4) + var(--layer-spacer-safe, 0px));
+}
+
+/* Before the header the room grows by the top edge's safe area; after the
+ * footer, by the bottom edge's. */
+.pinnedEdges::before {
+  --layer-spacer-safe: var(--layer-safe-top, 0px);
+}
+
+.pinnedEdges::after {
+  --layer-spacer-safe: var(--layer-safe-bottom, 0px);
 }
 
 /* A header after something else — at any depth — sticks to the panel's very
@@ -199,8 +245,11 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: var(--pharos-spacing-4) var(--pharos-spacing-6) 0;
+  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right, 0px)));
+  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left, 0px)));
+  padding: calc(var(--pharos-spacing-4) + var(--layer-safe-top, 0px))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-right, 0px)) 0
+    calc(var(--pharos-spacing-6) + var(--layer-safe-left, 0px));
   background-color: var(--pharos-color-base-white);
 }
 
@@ -216,7 +265,7 @@
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
-  padding-top: var(--pharos-spacing-6);
+  padding-top: calc(var(--pharos-spacing-6) + var(--layer-safe-top, 0px));
 }
 
 /* Where the gap above a header that does not come first is known to be the
@@ -235,8 +284,11 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin-inline: calc(-1 * var(--pharos-spacing-6));
-  padding: 0 var(--pharos-spacing-6) var(--pharos-spacing-4);
+  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right, 0px)));
+  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left, 0px)));
+  padding: 0 calc(var(--pharos-spacing-6) + var(--layer-safe-right, 0px))
+    calc(var(--pharos-spacing-4) + var(--layer-safe-bottom, 0px))
+    calc(var(--pharos-spacing-6) + var(--layer-safe-left, 0px));
   background-color: var(--pharos-color-base-white);
 }
 
@@ -249,7 +301,7 @@
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
   > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
-  padding-bottom: var(--pharos-spacing-6);
+  padding-bottom: calc(var(--pharos-spacing-6) + var(--layer-safe-bottom, 0px));
 }
 
 /* The same for a footer before something else, at the bottom edge. */

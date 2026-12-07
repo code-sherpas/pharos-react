@@ -84,6 +84,33 @@ export const Variants: Story = {
   ),
 };
 
+/**
+ * On an iPhone held upright, in an app that fills the screen: the toasts keep
+ * their 16px from the screen's edge plus what the system takes there — the
+ * home bar below a toast at the bottom, the island above one at the top. The
+ * stage is as tall as the screen so the capture shows both edges.
+ */
+export const OnAPhone: Story = {
+  render: () => (
+    <div style={{ height: '100vh' }}>
+      <ToastProvider limit={5}>
+        <RaisedOnMount toasts={[{ title: 'Settings saved', variant: 'success' }]} />
+        <Toaster position="bottom-center" label="Notifications" closeLabel="Close" />
+      </ToastProvider>
+      <ToastProvider limit={5}>
+        <RaisedOnMount toasts={[{ title: 'A new version is available', variant: 'info' }]} />
+        <Toaster position="top-center" label="Updates" closeLabel="Close" />
+      </ToastProvider>
+    </div>
+  ),
+  parameters: {
+    layout: 'fullscreen',
+    visual: {
+      modes: { iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } } },
+    },
+  },
+};
+
 /** With a description and an action. A toast with an action stays until closed. */
 export const WithAction: Story = {
   render: () => (
