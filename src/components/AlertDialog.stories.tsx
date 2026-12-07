@@ -309,7 +309,15 @@ export const LowWindow: Story = {
       </AlertDialogContent>
     </AlertDialog>
   ),
-  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  parameters: {
+    visual: {
+      modes: {
+        'landscape-phone': { width: 844 },
+        // On an iPhone turned sideways: 24 px above the home bar, not the screen's edge.
+        'iphone-sideways': { width: 844, safeArea: { top: 0, right: 59, bottom: 21, left: 59 } },
+      },
+    },
+  },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     const confirm = await page.findByRole('alertdialog', { name: 'Leave Nimbus?' });

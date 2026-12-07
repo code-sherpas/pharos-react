@@ -33,9 +33,13 @@
  * those areas (`env(safe-area-inset-*)`, which an app that fills the screen
  * with `viewport-fit=cover` gets; elsewhere they are 0). The full-screen form
  * sets `--layer-safe-*`, and every padding and negative margin on an edge
- * adds that edge's area. The centered forms never touch an edge: 0. With the
- * on-screen keyboard open the panel ends above it, away from the home bar,
- * and DialogContent sets `--dialog-safe-bottom` to 0.
+ * adds that edge's area. The centered forms (Dialog from the breakpoint up,
+ * AlertDialog always) never touch an edge: their margin from each edge
+ * (`--dialog-margin-*`) is measured from the safe area instead, so a panel
+ * taller than the screen starts below the island and ends above the home bar,
+ * centred in what the system leaves. With the on-screen keyboard open the
+ * panel ends above it, away from the home bar, and DialogContent sets
+ * `--dialog-safe-bottom` to 0.
  */
 
 /* === Backdrop (Dialog.Backdrop) === */
@@ -62,8 +66,23 @@
    * it; with no keyboard it is the window, so on a desktop nothing moves.
    * AlertDialog shares this class but does not measure it: the fallbacks
    * centre it in the window, as before. */
-  top: calc(var(--dialog-viewport-top, 0px) + var(--dialog-viewport-height, 100%) / 2);
-  left: 50%;
+  /* Its margin from each edge of the screen, outside the system's areas. */
+  --dialog-margin-top: calc(var(--pharos-spacing-6) + env(safe-area-inset-top, 0px));
+  --dialog-margin-bottom: calc(
+    var(--pharos-spacing-6) + var(--dialog-safe-bottom, env(safe-area-inset-bottom, 0px))
+  );
+  --dialog-margin-left: calc(var(--pharos-spacing-4) + env(safe-area-inset-left, 0px));
+  --dialog-margin-right: calc(var(--pharos-spacing-4) + env(safe-area-inset-right, 0px));
+  /* The centre of what those margins leave: with no system areas, the centre
+   * of the visual viewport. */
+  top: calc(
+    var(--dialog-viewport-top, 0px) +
+      (
+        var(--dialog-viewport-height, 100%) + var(--dialog-margin-top) - var(--dialog-margin-bottom)
+      ) /
+      2
+  );
+  left: calc(50% + (var(--dialog-margin-left) - var(--dialog-margin-right)) / 2);
   /* Centering lives in the transform; the scale for the open/close motion is
    * composed on top of the same translate (see starting/ending styles). */
   transform: translate(-50%, -50%);
@@ -71,9 +90,11 @@
   z-index: var(--pharos-z-index-modal);
 
   box-sizing: border-box;
-  width: calc(100% - 2 * var(--pharos-spacing-4));
+  width: calc(100% - var(--dialog-margin-left) - var(--dialog-margin-right));
   max-width: 32rem;
-  max-height: calc(var(--dialog-viewport-height, 100dvh) - 2 * var(--pharos-spacing-6));
+  max-height: calc(
+    var(--dialog-viewport-height, 100dvh) - var(--dialog-margin-top) - var(--dialog-margin-bottom)
+  );
   overflow-y: auto;
   /* Sizes of the pinned header and footer, measured by the content part
    * (usePinnedEdges), plus room for a focus ring: the browser keeps a control

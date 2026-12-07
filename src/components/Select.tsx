@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { Select as BaseSelect } from '@base-ui/react/select';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import styles from './Select.module.css';
 
 /**
@@ -238,6 +239,7 @@ export function SelectContent({
   children,
   ...rest
 }: SelectContentProps) {
+  const collisionPadding = useSafeAreaCollisionPadding();
   return (
     <BaseSelect.Portal>
       <BaseSelect.Positioner
@@ -247,6 +249,7 @@ export function SelectContent({
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
+        collisionPadding={collisionPadding}
       >
         <BaseSelect.Popup
           data-pharos-slot="select-content"

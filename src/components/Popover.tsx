@@ -3,6 +3,7 @@
 import type { ComponentProps } from 'react';
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import { cn } from '../lib/cn';
+import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import styles from './Popover.module.css';
 
 /**
@@ -128,6 +129,7 @@ export function PopoverContent({
   children,
   ...rest
 }: PopoverContentProps) {
+  const collisionPadding = useSafeAreaCollisionPadding();
   return (
     <BasePopover.Portal>
       <BasePopover.Positioner
@@ -137,6 +139,7 @@ export function PopoverContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         collisionAvoidance={collisionAvoidanceFor(side)}
+        collisionPadding={collisionPadding}
       >
         <BasePopover.Popup
           data-pharos-slot="popover-content"

@@ -12,6 +12,7 @@ import {
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import styles from './Combobox.module.css';
 
 /**
@@ -362,6 +363,7 @@ export function ComboboxContent({
   // ComboboxAnchorContext); single-select leaves this undefined so Base UI
   // anchors to the `ComboboxControl` (InputGroup) as before.
   const anchor = anchorContext?.anchorElement ?? undefined;
+  const collisionPadding = useSafeAreaCollisionPadding();
   return (
     <BaseCombobox.Portal>
       <BaseCombobox.Positioner
@@ -371,6 +373,7 @@ export function ComboboxContent({
         align={align}
         sideOffset={sideOffset}
         alignOffset={alignOffset}
+        collisionPadding={collisionPadding}
       >
         <BaseCombobox.Popup
           data-pharos-slot="combobox-content"

@@ -3,6 +3,7 @@
 import type { ComponentProps } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { cn } from '../lib/cn';
+import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import styles from './DropdownMenu.module.css';
 
 /**
@@ -94,6 +95,7 @@ export function DropdownMenuContent({
   children,
   ...rest
 }: DropdownMenuContentProps) {
+  const collisionPadding = useSafeAreaCollisionPadding();
   return (
     <Menu.Portal>
       <Menu.Positioner
@@ -101,6 +103,7 @@ export function DropdownMenuContent({
         side={side}
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
       >
         <Menu.Popup
           data-pharos-slot="dropdown-menu-content"
