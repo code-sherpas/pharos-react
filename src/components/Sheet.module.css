@@ -120,7 +120,9 @@
   left: 0;
   right: 0;
   width: 100vw;
-  max-height: 100dvh;
+  /* However tall its content, it stops short of the home bar at the bottom
+   * edge, which it does not touch, as an iPhone's own sheets do. */
+  max-height: calc(100dvh - env(safe-area-inset-bottom, 0px));
   border-bottom: 1px solid var(--pharos-color-neutral-200);
   --layer-safe-top: env(safe-area-inset-top, 0px);
   --layer-safe-right: env(safe-area-inset-right, 0px);
@@ -136,7 +138,9 @@
   left: 0;
   right: 0;
   width: 100vw;
-  max-height: 100dvh;
+  /* However tall its content, it stops short of the island or notch at the
+   * top edge, which it does not touch, as an iPhone's own sheets do. */
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px));
   border-top: 1px solid var(--pharos-color-neutral-200);
   --layer-safe-right: env(safe-area-inset-right, 0px);
   --layer-safe-bottom: env(safe-area-inset-bottom, 0px);

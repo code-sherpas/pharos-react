@@ -1,5 +1,12 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import {
+  KEYBOARD,
+  KEYBOARD_TURNED,
+  closeKeyboard,
+  installOnScreenKeyboard,
+  openKeyboard,
+} from './on-screen-keyboard';
 
 // «New pillar» on the Taxonomy page, a form taller than a phone, with the
 // on-screen keyboard open. A phone keyboard covers the bottom of the window
@@ -15,74 +22,6 @@ import { signIn } from './helpers';
 const PHONE = { width: 375, height: 812 };
 const PHONE_TURNED = { width: 812, height: 375 };
 const DESKTOP = { width: 1280, height: 800 };
-/** About what an iPhone keyboard with its suggestion bar takes, in CSS px. */
-const KEYBOARD = 336;
-/** The same keyboard with the phone turned sideways. */
-const KEYBOARD_TURNED = 160;
-
-interface OnScreenKeyboard {
-  open(height: number, scrolledBy?: number): void;
-  close(): void;
-}
-
-declare global {
-  interface Window {
-    onScreenKeyboard: OnScreenKeyboard;
-  }
-}
-
-/** A visual viewport the window's keyboard shortens; the window itself keeps its size. */
-function installOnScreenKeyboard() {
-  const visualViewport = new EventTarget();
-  const keyboard = { height: 0, scrolledBy: 0 };
-  Object.defineProperties(visualViewport, {
-    width: { get: () => window.innerWidth },
-    height: { get: () => window.innerHeight - keyboard.height },
-    offsetLeft: { get: () => 0 },
-    offsetTop: { get: () => keyboard.scrolledBy },
-    pageLeft: { get: () => window.scrollX },
-    pageTop: { get: () => window.scrollY + keyboard.scrolledBy },
-    scale: { get: () => 1 },
-  });
-  Object.defineProperty(window, 'visualViewport', {
-    configurable: true,
-    get: () => visualViewport,
-  });
-  // A real visual viewport also changes when the window does.
-  window.addEventListener('resize', function windowResized() {
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
-  function change(height: number, scrolledBy: number) {
-    keyboard.height = height;
-    keyboard.scrolledBy = scrolledBy;
-    visualViewport.dispatchEvent(new Event('resize'));
-    visualViewport.dispatchEvent(new Event('scroll'));
-  }
-  window.onScreenKeyboard = {
-    open(height: number, scrolledBy = 0) {
-      change(height, scrolledBy);
-    },
-    close() {
-      change(0, 0);
-    },
-  };
-}
-
-function openKeyboard(page: Page, scrolledBy = 0, height = KEYBOARD) {
-  return page.evaluate(
-    function open([keyboardHeight, by]) {
-      window.onScreenKeyboard.open(keyboardHeight, by);
-    },
-    [height, scrolledBy] as const,
-  );
-}
-
-function closeKeyboard(page: Page) {
-  return page.evaluate(function close() {
-    window.onScreenKeyboard.close();
-  });
-}
-
 async function openNewPillar(page: Page, { simulateKeyboard = true } = {}) {
   if (simulateKeyboard) await page.addInitScript(installOnScreenKeyboard);
   await signIn(page);
