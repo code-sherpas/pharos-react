@@ -12,13 +12,10 @@ export const MIN_BODY = 48;
 /**
  * How far a focused control is kept from a pinned edge (the panel's
  * `scroll-padding`, `spacing.3`): the reach of the edge shadow cast under the
- * header or over the footer, so the control and its focus ring are never
- * under it (WCAG 2.4.11).
+ * header or over the footer (about 8px) plus the focus ring (4px), so the
+ * control and its ring are never under it (WCAG 2.4.11).
  */
 export const CLEAR_OF_THE_SHADOW = 12;
-
-/** The focus ring's reach outside the control: a 2px halo and a 2px ring. */
-const FOCUS_RING = 4;
 
 /** Waits for the layer's opening motion to end. */
 export async function settle(panel: Locator) {
@@ -57,7 +54,7 @@ export function overflowOf(panel: Locator): Promise<number> {
  */
 export function focusInView(page: Page): Promise<true | string> {
   return page.evaluate(
-    function checkFocus({ clearOfTheShadow, focusRing }) {
+    function checkFocus({ clearOfTheShadow }) {
       const node = document.activeElement as HTMLElement | null;
       if (node === null) return 'nothing has the focus';
       const panel = node.closest<HTMLElement>(
@@ -86,10 +83,12 @@ export function focusInView(page: Page): Promise<true | string> {
       if (fits && (box.top < top - 1 || box.bottom > bottom + 1)) {
         return `partly hidden: ${where}, ${body}`;
       }
-      // Where an edge shows its shadow, the control and its ring stay clear of it.
+      // Where an edge shows its shadow, the control lands the scroll padding
+      // away from it: its ring (4px) ends where the shadow's reach (about
+      // 8px) does, never under it.
       const clear = clearOfTheShadow;
       const fitsClear = box.height + 2 * clear <= bottom - top;
-      const ringClear = clear - focusRing - 1;
+      const ringClear = clear - 1;
       if (
         fitsClear &&
         panel.hasAttribute('data-pharos-overflow-top') &&
@@ -106,7 +105,7 @@ export function focusInView(page: Page): Promise<true | string> {
       }
       return seenAt((visibleTop + visibleBottom) / 2) ? true : `covered: ${where}, ${body}`;
     },
-    { clearOfTheShadow: CLEAR_OF_THE_SHADOW, focusRing: FOCUS_RING },
+    { clearOfTheShadow: CLEAR_OF_THE_SHADOW },
   );
 }
 
@@ -120,7 +119,8 @@ export function edgeShadowsOf(panel: Locator) {
       if (shadow === null) return null;
       const box = shadow.getBoundingClientRect();
       return {
-        shown: getComputedStyle(shadow).opacity === '1',
+        // Painted: fully opaque and laid out (a reset that hides it leaves no box).
+        shown: getComputedStyle(shadow).opacity === '1' && box.height > 0,
         // The top strip casts from its lower side, the bottom one from its upper side.
         at: edge === 'top' ? box.bottom : box.top,
       };

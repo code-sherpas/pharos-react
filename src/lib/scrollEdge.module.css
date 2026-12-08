@@ -48,9 +48,6 @@
  * padding (`spacing.6` plus the system's area on that side), so the shadow
  * spans the panel's full width, like the header and the footer. */
 .inLayer {
-  /* It carries `hidden` so the panel's rules for its first and last
-   * children skip it (they skip `[hidden]`): shown all the same. */
-  display: block;
   position: sticky;
   flex: none;
   margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right, 0px)));

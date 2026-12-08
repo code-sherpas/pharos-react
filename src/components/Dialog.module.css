@@ -163,7 +163,8 @@
 /* «First» and «last» below skip what renders nothing — a hidden input (a
  * CSRF token, a server action's id), a template, a script — so a <form>
  * that starts with one still has its header first. The panel's own edge
- * shadows are skipped as `[hidden]` too (lib/scrollEdge.module.css). */
+ * shadows (`[data-pharos-edge]`, lib/scrollEdge.module.css) are skipped
+ * too. */
 .content:has(.header) {
   padding-top: 0;
 }
@@ -177,24 +178,46 @@
  * padding it replaces, so that content stays where it was. */
 .content:has(.header):not(
     :has(
-      > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-      > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-        > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-      > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-        > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-        > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+      > .header:nth-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        ),
+      > :nth-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
+        > .header:nth-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        ),
+      > :nth-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
+        > :nth-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
+        > .header:nth-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
     )
   )::before,
 .content:has(.footer):not(
     :has(
-      > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
-      > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-        > .footer:nth-last-child(
-          1 of :not(input[type='hidden'], [hidden], script, style, template)
+      > .footer:nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
         ),
-      > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-        > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-        > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+      > :nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
+        > .footer:nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        ),
+      > :nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
+        > :nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
+        > .footer:nth-last-child(
+          1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+        )
     )
   )::after {
   content: '';
@@ -230,14 +253,27 @@
 /* A header that comes first — in the panel, or first in its first child, or
  * one level further (a <form> with a layout <div>) — carries the panel's top
  * padding. */
-.content > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
 .content
-  > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+  > .header:nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ),
 .content
-  > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-  > :nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
+  > :nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  )
+  > .header:nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ),
+.content
+  > :nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  )
+  > :nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  )
+  > .header:nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ) {
   padding-top: calc(var(--pharos-spacing-6) + var(--layer-safe-top));
 }
 
@@ -246,10 +282,20 @@
  * a negative margin gives that room back to the flow, so nothing moves.
  * Deeper, the room adds to whatever spacing the consumer's layout has. */
 .content
-  > .header:not(:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template))),
+  > .header:not(
+    :nth-child(
+      1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+    )
+  ),
 .content
-  > :not(:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)))
-  > .header:nth-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
+  > :not(
+    :nth-child(
+      1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+    )
+  )
+  > .header:nth-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ) {
   margin-top: calc(-1 * var(--pharos-spacing-4));
 }
 
@@ -266,25 +312,45 @@
 }
 
 .content
-  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+  > .footer:nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ),
 .content
-  > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)),
+  > :nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  )
+  > .footer:nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ),
 .content
-  > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-  > :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
-  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
+  > :nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  )
+  > :nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  )
+  > .footer:nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ) {
   padding-bottom: calc(var(--pharos-spacing-6) + var(--layer-safe-bottom));
 }
 
 /* The same for a footer before something else, at the bottom edge. */
 .content
   > .footer:not(
-    :nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template))
+    :nth-last-child(
+      1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+    )
   ),
 .content
-  > :not(:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)))
-  > .footer:nth-last-child(1 of :not(input[type='hidden'], [hidden], script, style, template)) {
+  > :not(
+    :nth-last-child(
+      1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+    )
+  )
+  > .footer:nth-last-child(
+    1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
+  ) {
   margin-bottom: calc(-1 * var(--pharos-spacing-4));
 }
 
