@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import {
@@ -218,5 +218,114 @@ describe('Combobox', () => {
     await user.click(input);
     await screen.findByRole('listbox');
     expect(document.querySelector('[data-pharos-slot="combobox-content"]')).toBeInTheDocument();
+  });
+});
+
+// Safari, as the results scroll under a mouse that stays still, sends a
+// made-up `mousemove` to whatever is now under it, at the same place as the
+// last one and with no movement. The result the arrow keys reached keeps the
+// highlight; only a real move of the mouse takes it (ARIA APG combobox). The
+// real scroll and Safari's event need a browser: examples/saas-demo's
+// e2e/low-window-listbox.spec.ts drives them in every profile.
+describe('Combobox with the mouse resting over the list', () => {
+  function renderResults(onMouseMove?: () => void) {
+    render(
+      <Combobox items={FRUITS}>
+        <ComboboxControl>
+          <ComboboxInput aria-label="Fruit" />
+        </ComboboxControl>
+        <ComboboxContent>
+          <ComboboxList>
+            {(item: string) => (
+              <ComboboxItem key={item} value={item} onMouseMove={onMouseMove}>
+                {item}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>,
+    );
+  }
+
+  function result(name: string) {
+    return screen.getByRole('option', { name });
+  }
+
+  async function openWithTheKeyboard(user: ReturnType<typeof userEvent.setup>) {
+    screen.getByRole('combobox', { name: 'Fruit' }).focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(result('Apple')).toHaveAttribute('data-highlighted'));
+  }
+
+  /** A `mousemove` at the place given, with the movement the browser reports. */
+  function moveTo(element: Element, clientX: number, clientY: number, movement = 0) {
+    const event = createEvent.mouseMove(element, { clientX, clientY });
+    Object.defineProperty(event, 'movementX', { value: movement });
+    Object.defineProperty(event, 'movementY', { value: movement });
+    fireEvent(element, event);
+  }
+
+  it('keeps the result the arrows reached when a move comes where the mouse already was', async () => {
+    const user = userEvent.setup();
+    renderResults();
+    await openWithTheKeyboard(user);
+
+    moveTo(result('Apricot'), 40, 60, 3);
+    await waitFor(() => expect(result('Apricot')).toHaveAttribute('data-highlighted'));
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(result('Cherry')).toHaveAttribute('data-highlighted'));
+
+    fireEvent.scroll(screen.getByRole('listbox'));
+    moveTo(result('Banana'), 40, 60);
+    expect(result('Cherry')).toHaveAttribute('data-highlighted');
+    expect(screen.getByRole('combobox', { name: 'Fruit' })).toHaveFocus();
+  });
+
+  it('moves the highlight to the result under the mouse when the mouse really moves', async () => {
+    const user = userEvent.setup();
+    renderResults();
+    await openWithTheKeyboard(user);
+
+    moveTo(result('Apricot'), 40, 60, 3);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(result('Cherry')).toHaveAttribute('data-highlighted'));
+
+    moveTo(result('Banana'), 40, 61, 1);
+    await waitFor(() => expect(result('Banana')).toHaveAttribute('data-highlighted'));
+  });
+
+  it('keeps the result when the list scrolled under a mouse it never saw move', async () => {
+    const user = userEvent.setup();
+    renderResults();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(result('Cherry')).toHaveAttribute('data-highlighted'));
+
+    fireEvent.scroll(screen.getByRole('listbox'));
+    moveTo(result('Apricot'), 40, 60);
+    expect(result('Cherry')).toHaveAttribute('data-highlighted');
+  });
+
+  it('takes a first move with movement as real, even after the page scrolled', async () => {
+    const user = userEvent.setup();
+    renderResults();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(result('Cherry')).toHaveAttribute('data-highlighted'));
+
+    fireEvent.scroll(document);
+    moveTo(result('Apricot'), 40, 60, 5);
+    await waitFor(() => expect(result('Apricot')).toHaveAttribute('data-highlighted'));
+  });
+
+  it('still hands every move to the result’s own onMouseMove', async () => {
+    const user = userEvent.setup();
+    const onMouseMove = vi.fn();
+    renderResults(onMouseMove);
+    await openWithTheKeyboard(user);
+
+    moveTo(result('Apricot'), 40, 60, 3);
+    moveTo(result('Banana'), 40, 60);
+    expect(onMouseMove).toHaveBeenCalledTimes(2);
   });
 });

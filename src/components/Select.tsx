@@ -5,6 +5,7 @@ import { Select as BaseSelect } from '@base-ui/react/select';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
+import { StationaryPointerLayer, useHighlightOnRealMovesOnly } from '../lib/useStationaryPointer';
 import styles from './Select.module.css';
 
 /**
@@ -256,7 +257,9 @@ export function SelectContent({
           className={cn(styles.content, className)}
           {...rest}
         >
-          <BaseSelect.List>{children}</BaseSelect.List>
+          <StationaryPointerLayer>
+            <BaseSelect.List>{children}</BaseSelect.List>
+          </StationaryPointerLayer>
         </BaseSelect.Popup>
       </BaseSelect.Positioner>
     </BaseSelect.Portal>
@@ -270,14 +273,22 @@ SelectContent.displayName = 'SelectContent';
  * as the value shown in the trigger) + `ItemIndicator` (the check shown when
  * the option is selected). The `value` prop is required by Base UI and is
  * what `onValueChange` reports.
+ *
+ * The mouse highlights an option only when it really moves: a mouse resting
+ * over the listbox while the arrow keys scroll it leaves the highlight on the
+ * option the keys reached, in Safari too (which sends a `mousemove` with no
+ * movement when the options scroll under the mouse). The option's own
+ * `onMouseMove` still gets every move.
  */
 export interface SelectItemProps extends ComponentProps<typeof BaseSelect.Item> {}
 
-export function SelectItem({ className, children, ...rest }: SelectItemProps) {
+export function SelectItem({ className, children, onMouseMove, ...rest }: SelectItemProps) {
+  const highlightOnRealMovesOnly = useHighlightOnRealMovesOnly(onMouseMove);
   return (
     <BaseSelect.Item
       data-pharos-slot="select-item"
       className={cn(styles.item, className)}
+      onMouseMove={highlightOnRealMovesOnly}
       {...rest}
     >
       <BaseSelect.ItemText className={styles.itemText}>{children}</BaseSelect.ItemText>

@@ -270,3 +270,28 @@ export async function goAroundAndCheckFocus(page: Page, key: 'Tab' | 'Shift+Tab'
   }
   expect(seen.size).toBeGreaterThan(1);
 }
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export async function middleOf(surface: Locator): Promise<Point> {
+  const box = (await surface.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * Safari sends its made-up `mousemove` a moment after the content stops moving
+ * under a still mouse: two frames, then 300ms, leave it time to arrive.
+ */
+export async function afterTheMadeUpMove(page: Page) {
+  await page.evaluate(function twoFrames() {
+    return new Promise(function waitTwoFrames(resolve) {
+      requestAnimationFrame(function firstFrame() {
+        requestAnimationFrame(resolve);
+      });
+    });
+  });
+  await page.waitForTimeout(300);
+}

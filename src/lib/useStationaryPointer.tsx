@@ -4,8 +4,8 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
  * Tells a real move of the mouse from the one Safari makes up when the content
  * moves under a mouse that stays still.
  *
- * When a list scrolls under a resting mouse — the arrow keys walk a long menu,
- * the page scrolls — WebKit sends a `mousemove` (and `pointermove`) to whatever
+ * When a list scrolls under a resting mouse — the arrow keys walk a long menu
+ * or listbox, the page scrolls — WebKit sends a `mousemove` (and `pointermove`) to whatever
  * now lies under it, at exactly the same place as the last one, with no
  * movement. Chromium and Firefox send none. Base UI's list navigation (up to
  * 1.6.0) takes it for a hover and moves the highlight, and the focus, to the
@@ -60,6 +60,29 @@ export function StationaryPointerLayer({ children }: { children: ReactNode }) {
 /** The guard of the layer this item is in; outside one, every move is real. */
 export function useStationaryPointerOfLayer(): StationaryPointer {
   return useContext(StationaryPointerContext);
+}
+
+/** The part of a Base UI item's `mousemove` event the guard needs. */
+interface BaseUIMouseMove {
+  readonly nativeEvent: Event;
+  preventBaseUIHandler(): void;
+}
+
+/**
+ * The `onMouseMove` an item of a layer (a menu, a listbox) hands to its Base
+ * UI part: it calls the item's own `onMouseMove` with every move, and stops
+ * Base UI's hover — which highlights the item, and in a menu or a select
+ * focuses it — for Safari's made-up move, so the item reached with the
+ * keyboard keeps the highlight.
+ */
+export function useHighlightOnRealMovesOnly<Move extends BaseUIMouseMove>(
+  onMouseMove: ((event: Move) => void) | undefined,
+): (event: Move) => void {
+  const stationaryPointer = useStationaryPointerOfLayer();
+  return function highlightOnRealMovesOnly(event: Move) {
+    onMouseMove?.(event);
+    if (stationaryPointer.isStationary(event.nativeEvent)) event.preventBaseUIHandler();
+  };
 }
 
 /**

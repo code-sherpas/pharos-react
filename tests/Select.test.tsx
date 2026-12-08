@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import {
@@ -280,5 +280,115 @@ describe('Select', () => {
     expect(separator).toHaveAttribute('aria-hidden', 'true');
     expect(separator).toHaveAttribute('role', 'none');
     expect(within(listbox).queryByRole('separator')).toBeNull();
+  });
+});
+
+// Safari, as the options scroll under a mouse that stays still, sends a
+// made-up `mousemove` to whatever is now under it, at the same place as the
+// last one and with no movement. The option the arrow keys reached keeps the
+// highlight and the focus; only a real move of the mouse takes them (ARIA APG
+// listbox). The real scroll and Safari's event need a browser:
+// examples/saas-demo's e2e/low-window-listbox.spec.ts drives them in every
+// profile.
+describe('Select with the mouse resting over the listbox', () => {
+  function renderOptions(onMouseMove?: () => void) {
+    render(
+      <Select>
+        <SelectTrigger aria-label="Visibility">
+          <SelectValue placeholder="Select visibility" />
+        </SelectTrigger>
+        <SelectContent>
+          {['Private', 'Organization', 'Team', 'Public'].map(function visibilityOption(name) {
+            return (
+              <SelectItem key={name} value={name} onMouseMove={onMouseMove}>
+                {name}
+              </SelectItem>
+            );
+          })}
+        </SelectContent>
+      </Select>,
+    );
+  }
+
+  function option(name: string) {
+    return screen.getByRole('option', { name });
+  }
+
+  async function openWithTheKeyboard(user: ReturnType<typeof userEvent.setup>) {
+    screen.getByRole('combobox', { name: 'Visibility' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(option('Private')).toHaveFocus());
+  }
+
+  /** A `mousemove` at the place given, with the movement the browser reports. */
+  function moveTo(element: Element, clientX: number, clientY: number, movement = 0) {
+    const event = createEvent.mouseMove(element, { clientX, clientY });
+    Object.defineProperty(event, 'movementX', { value: movement });
+    Object.defineProperty(event, 'movementY', { value: movement });
+    fireEvent(element, event);
+  }
+
+  it('keeps the option the arrows reached when a move comes where the mouse already was', async () => {
+    const user = userEvent.setup();
+    renderOptions();
+    await openWithTheKeyboard(user);
+
+    moveTo(option('Organization'), 40, 60, 3);
+    await waitFor(() => expect(option('Organization')).toHaveFocus());
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(option('Public')).toHaveFocus());
+
+    fireEvent.scroll(screen.getByRole('listbox'));
+    moveTo(option('Team'), 40, 60);
+    expect(option('Public')).toHaveFocus();
+    expect(option('Public')).toHaveAttribute('data-highlighted');
+  });
+
+  it('moves the highlight to the option under the mouse when the mouse really moves', async () => {
+    const user = userEvent.setup();
+    renderOptions();
+    await openWithTheKeyboard(user);
+
+    moveTo(option('Organization'), 40, 60, 3);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(option('Public')).toHaveFocus());
+
+    moveTo(option('Team'), 40, 61, 1);
+    await waitFor(() => expect(option('Team')).toHaveFocus());
+  });
+
+  it('keeps the option when the options scrolled under a mouse the listbox never saw move', async () => {
+    const user = userEvent.setup();
+    renderOptions();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(option('Public')).toHaveFocus());
+
+    fireEvent.scroll(screen.getByRole('listbox'));
+    moveTo(option('Organization'), 40, 60);
+    expect(option('Public')).toHaveFocus();
+  });
+
+  it('takes a first move with movement as real, even after the page scrolled', async () => {
+    const user = userEvent.setup();
+    renderOptions();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(option('Public')).toHaveFocus());
+
+    fireEvent.scroll(document);
+    moveTo(option('Organization'), 40, 60, 5);
+    await waitFor(() => expect(option('Organization')).toHaveFocus());
+  });
+
+  it('still hands every move to the option’s own onMouseMove', async () => {
+    const user = userEvent.setup();
+    const onMouseMove = vi.fn();
+    renderOptions(onMouseMove);
+    await openWithTheKeyboard(user);
+
+    moveTo(option('Organization'), 40, 60, 3);
+    moveTo(option('Team'), 40, 60);
+    expect(onMouseMove).toHaveBeenCalledTimes(2);
   });
 });
