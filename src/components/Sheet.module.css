@@ -184,10 +184,12 @@
  * nothing scrolls into view through it. */
 
 /* Sizes of the pinned header and footer, measured by usePinnedEdges, plus
- * the room that keeps a focused control's ring clear of the edge shadow cast
- * under (over) them (`spacing.4`, see `lib/scrollEdge.module.css`): the
- * browser keeps a control it reveals for the focus, ring included, clear of
- * them and of the shadow (WCAG 2.4.11). */
+ * the room a focused control keeps from them (`spacing.4`): the edge shadow
+ * cast under (over) them reaches about 10px into the body (see
+ * `lib/scrollEdge.module.css`), and the control's focus ring (4px: a 2px halo
+ * and a 2px ring, Button / Input / Checkbox) stays clear of it and of the
+ * edge (WCAG 2.4.11, 2.4.7). usePinnedEdges reveals a control that takes the
+ * focus exactly that far from them. */
 .pinnedEdges {
   scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-4))
     calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-4));

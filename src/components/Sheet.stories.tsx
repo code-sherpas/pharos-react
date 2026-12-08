@@ -10,6 +10,7 @@ import {
   SheetFooter,
   SheetClose,
 } from './Sheet';
+import { expectRevealedAboveFooter } from '../../stories/support/focusRoom';
 import { Button } from './Button';
 import { Badge } from './Badge';
 import { Checkbox } from './Checkbox';
@@ -259,7 +260,7 @@ async function playLowWindow({ canvasElement }: { canvasElement: HTMLElement }) 
   await waitFor(() => {
     const focused = agree.getBoundingClientRect();
     expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-    expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+    expectRevealedAboveFooter(agree, footer);
     expect(isSeen(agree)).toBe(true);
   });
 
@@ -530,7 +531,7 @@ export const LowWindowBeforeTheHeader: Story = {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(cornersSeen(agree)).toBe(true);
     });
 
@@ -630,7 +631,7 @@ function playPinnedInForm(room: number) {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(cornersSeen(agree)).toBe(true);
     });
 

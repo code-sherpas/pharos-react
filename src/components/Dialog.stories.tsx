@@ -11,6 +11,7 @@ import {
   DialogClose,
 } from './Dialog';
 import { Badge } from './Badge';
+import { expectRevealedAboveFooter } from '../../stories/support/focusRoom';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Input } from './Input';
@@ -277,7 +278,7 @@ export const LowWindow: Story = {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(isSeen(agree)).toBe(true);
     });
 
@@ -449,7 +450,7 @@ export const LowWindowBeforeTheHeader: Story = {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(cornersSeen(agree)).toBe(true);
     });
 
@@ -582,7 +583,7 @@ export const LowWindowWrappedInFormWithHiddenInputs: Story = {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(cornersSeen(agree)).toBe(true);
     });
 

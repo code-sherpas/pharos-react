@@ -13,6 +13,7 @@ import {
   AlertDialogCancel,
 } from './AlertDialog';
 import { Badge } from './Badge';
+import { afterTheFocusIsPlaced } from '../../stories/support/focusRoom';
 import { Button } from './Button';
 
 /**
@@ -331,6 +332,11 @@ export const LowWindow: Story = {
     const stay = page.getByRole('button', { name: 'Stay in Nimbus' });
     await waitFor(() => expect(stay).toHaveFocus());
     await expect(isSeen(stay)).toBe(true);
+    // Cancel is in the pinned footer, always in view: the list stays at its
+    // top. Some browsers scroll it for the focus; the panel puts it back in
+    // the next frame, so wait for that before scrolling it here.
+    await afterTheFocusIsPlaced();
+    await expect(confirm.scrollTop).toBe(0);
 
     // Halfway down the list, the question and the actions are still in view.
     confirm.scrollTop = (confirm.scrollHeight - confirm.clientHeight) / 2;
@@ -392,6 +398,11 @@ export const LowWindowBeforeTheHeader: Story = {
     const stay = page.getByRole('button', { name: 'Stay in Nimbus' });
     await waitFor(() => expect(stay).toHaveFocus());
     await waitFor(() => expect(cornersSeen(stay)).toBe(true));
+    // Cancel is in the pinned footer, always in view: the list stays at its
+    // top. Some browsers scroll it for the focus; the panel puts it back in
+    // the next frame, so wait for that before scrolling it here.
+    await afterTheFocusIsPlaced();
+    await expect(confirm.scrollTop).toBe(0);
 
     // Halfway down the list, the question starts at the panel's very top
     // edge and the actions end at its very bottom edge: nothing shows past them.
