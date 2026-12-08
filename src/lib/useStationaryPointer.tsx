@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 
 /**
  * Tells a real move of the mouse from the one Safari makes up when the content
@@ -16,8 +16,8 @@ import { createContext, useContext, useEffect, useMemo } from 'react';
  * WebKit reports 0 for real moves too), so the pointer's place does: a move is
  * real when the mouse is somewhere other than where the last mouse event put
  * it. Before any mouse event since the layer opened, its place is unknown; then
- * a move that comes after the content scrolled is the made-up one, and it gives
- * the place.
+ * a move onto an item whose container scrolled since is the made-up one, and it
+ * gives the place.
  */
 export interface StationaryPointer {
   /** Whether this `mousemove` came from content moving under a still mouse. */
@@ -37,7 +37,18 @@ const NEVER_STATIONARY: StationaryPointer = {
 
 const StationaryPointerContext = createContext<StationaryPointer>(NEVER_STATIONARY);
 
-export const StationaryPointerProvider = StationaryPointerContext.Provider;
+/**
+ * Follows the mouse for the items below it. Render it inside the layer's popup,
+ * which is mounted only while the layer is open.
+ */
+export function StationaryPointerLayer({ children }: { children: ReactNode }) {
+  const stationaryPointer = useStationaryPointer();
+  return (
+    <StationaryPointerContext.Provider value={stationaryPointer}>
+      {children}
+    </StationaryPointerContext.Provider>
+  );
+}
 
 /** The guard of the layer this item is in; outside one, every move is real. */
 export function useStationaryPointerOfLayer(): StationaryPointer {
@@ -45,9 +56,10 @@ export function useStationaryPointerOfLayer(): StationaryPointer {
 }
 
 /**
- * Follows the mouse while the layer is mounted, and judges each `mousemove`
- * before the layer's items see it (a capture listener on the document runs
- * before React's).
+ * Follows the mouse while the component that calls it is mounted — render it
+ * inside the layer's popup, so it follows only while the layer is open — and
+ * judges each `mousemove` before the layer's items see it (a capture listener
+ * on the document runs before React's).
  */
 export function useStationaryPointer(): StationaryPointer {
   const stationaryMoves = useMemo(function createStationaryMoves() {
@@ -57,25 +69,33 @@ export function useStationaryPointer(): StationaryPointer {
   useEffect(
     function followThePointer() {
       let place: PointerPlace | null = null;
-      let scrolledWhilePlaceUnknown = false;
+      // What scrolled while the mouse's place was still unknown.
+      const scrolledWhilePlaceUnknown = new Set<EventTarget>();
+
+      function scrolledUnder(target: EventTarget | null): boolean {
+        if (!(target instanceof Node)) return false;
+        for (const scrolled of scrolledWhilePlaceUnknown) {
+          if (scrolled instanceof Node && scrolled.contains(target)) return true;
+        }
+        return false;
+      }
 
       function judgeMove(event: MouseEvent) {
         const stationary =
           place === null
-            ? scrolledWhilePlaceUnknown
+            ? scrolledUnder(event.target)
             : place.x === event.clientX && place.y === event.clientY;
         if (stationary) stationaryMoves.add(event);
-        place = { x: event.clientX, y: event.clientY };
-        scrolledWhilePlaceUnknown = false;
+        notePlace(event);
       }
 
       function notePlace(event: MouseEvent) {
         place = { x: event.clientX, y: event.clientY };
-        scrolledWhilePlaceUnknown = false;
+        scrolledWhilePlaceUnknown.clear();
       }
 
-      function noteScroll() {
-        if (place === null) scrolledWhilePlaceUnknown = true;
+      function noteScroll(event: Event) {
+        if (place === null && event.target !== null) scrolledWhilePlaceUnknown.add(event.target);
       }
 
       document.addEventListener('mousemove', judgeMove, true);
