@@ -173,7 +173,9 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
  * `data-pharos-scrollable` while the content is taller than the zone,
  * `data-pharos-overflow-top` while some lies above what is shown and
  * `data-pharos-overflow-bottom` while some lies below. They are measured again
- * whenever the zone scrolls, or the zone or its content change size.
+ * whenever the zone scrolls, or the zone or its content change size — content
+ * arriving included (entries added, or one that grows). The zone never moves
+ * the person when content arrives: at the end, the bottom shadow appears.
  *
  * The zone's height is the consumer's (a `height` or `max-height` through
  * `className` or `style`, which go to the root); every other prop, `ref`

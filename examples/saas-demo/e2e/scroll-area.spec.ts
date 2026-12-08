@@ -129,4 +129,76 @@ test.describe('Recent activity, a zone that scrolls inside the Dashboard', () =>
     await page.keyboard.press('End');
     await expectShadows(zone, { top: true, bottom: false });
   });
+
+  test.describe('when activity arrives', () => {
+    /** Sends an invite from the Dashboard, the action that adds an entry at the end. */
+    async function sendInvite(page: Page, email: string) {
+      await page.getByRole('button', { name: 'Invite teammate' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Invite teammate' });
+      await dialog.getByLabel('Email').fill(email);
+      await dialog.getByRole('button', { name: 'Send invite' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+
+    function scrolledBy(zone: Locator): Promise<number> {
+      return zone.evaluate((element) => Math.round(element.scrollTop));
+    }
+
+    /** Whether the entry lies wholly below what the zone shows, or wholly within it. */
+    async function whereIs(zone: Locator, entry: Locator): Promise<'below' | 'shown' | 'partly'> {
+      const [zoneBox, entryBox] = await Promise.all([zone.boundingBox(), entry.boundingBox()]);
+      if (zoneBox === null || entryBox === null)
+        throw new Error('The zone or the entry is not laid out.');
+      const zoneBottom = zoneBox.y + zoneBox.height;
+      if (entryBox.y >= zoneBottom - 1) return 'below';
+      if (entryBox.y >= zoneBox.y - 1 && entryBox.y + entryBox.height <= zoneBottom + 1) {
+        return 'shown';
+      }
+      return 'partly';
+    }
+
+    test('shows the shadow below a person at the end, without moving them', async ({ page }) => {
+      const zone = activityZone(page);
+      await zone.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expectShadows(zone, { top: true, bottom: false });
+      const atTheEnd = await scrolledBy(zone);
+
+      await sendInvite(page, 'hedy@nimbus.io');
+
+      const entry = zone.getByRole('listitem').last();
+      await expect(entry).toHaveText('You invited hedy@nimbus.io as Editor');
+      await expectShadows(zone, { top: true, bottom: true });
+      expect(await scrolledBy(zone)).toBe(atTheEnd);
+      // The new entry waits below what the person was reading.
+      expect(await whereIs(zone, entry)).toBe('below');
+
+      // Scrolling on reaches it, and the shadow below goes.
+      await zone.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expectShadows(zone, { top: true, bottom: false });
+      await expect.poll(() => whereIs(zone, entry)).toBe('shown');
+    });
+
+    test('keeps the shadow and the place of a person reading further up', async ({ page }) => {
+      const zone = activityZone(page);
+      await zone.evaluate((element) => {
+        element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+      });
+      await expectShadows(zone, { top: true, bottom: true });
+      const furtherUp = await scrolledBy(zone);
+
+      await sendInvite(page, 'hedy@nimbus.io');
+      await sendInvite(page, 'barbara@nimbus.io');
+
+      await expect(zone.getByRole('listitem').last()).toHaveText(
+        'You invited barbara@nimbus.io as Editor',
+      );
+      await expectShadows(zone, { top: true, bottom: true });
+      expect(await scrolledBy(zone)).toBe(furtherUp);
+      await expect(zone).toHaveAttribute('tabindex', '0');
+    });
+  });
 });

@@ -20,14 +20,32 @@ import {
 
 const ROLES = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
 
+/** The role's name as the person read it in the list, or its value if it has none. */
+function roleName(role: string): string {
+  const names: Partial<Record<string, string>> = ROLES;
+  return names[role] ?? role;
+}
+
+/** An invite that was sent: to whom, and with which role. */
+export interface SentInvite {
+  email: string;
+  role: string;
+}
+
+interface InviteDialogProps {
+  /** Called once an invite is sent, so the page can record it (the Dashboard's recent activity). */
+  onInvite?: (invite: SentInvite) => void;
+}
+
 /**
  * A centered confirmation/short-form Dialog. Like NewProjectSheet, it embeds a
  * Select so the harness proves a listbox opened from INSIDE a centered modal
  * still stacks above the panel (the nested-overlay z-index case, in the Dialog
  * shape this time). "Copy invite link" raises a toast while the modal is open,
- * which must paint above it (D29: toast 1700 > modal 1400).
+ * which must paint above it (D29: toast 1700 > modal 1400). Sending it hands
+ * the invite to the page and empties the field for the next one.
  */
-export function InviteDialog() {
+export function InviteDialog({ onInvite }: InviteDialogProps) {
   const [role, setRole] = useState('editor');
   const [email, setEmail] = useState('');
   const [open, setOpen] = useState(false);
@@ -42,6 +60,8 @@ export function InviteDialog() {
       document.getElementById('invite-email')?.focus();
       return;
     }
+    onInvite?.({ email: email.trim(), role: roleName(role) });
+    setEmail('');
     setOpen(false);
   }
 

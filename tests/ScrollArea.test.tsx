@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ScrollArea } from '../src/components/ScrollArea';
 
 /**
@@ -24,7 +24,7 @@ function viewportOf(container: HTMLElement): HTMLElement {
   return viewport;
 }
 
-function setGeometry(viewport: HTMLElement, geometry: Geometry) {
+function setGeometry(viewport: HTMLElement, geometry: Partial<Geometry>) {
   for (const [key, value] of Object.entries(geometry)) {
     Object.defineProperty(viewport, key, { configurable: true, value });
   }
@@ -292,6 +292,117 @@ describe('ScrollArea', () => {
     });
     expect(viewport).not.toHaveAttribute('tabindex');
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  describe('when content arrives and the zone keeps its size', () => {
+    /** A zone of entries; the test adds more, as an application does when new ones arrive. */
+    function Entries({ count }: { count: number }) {
+      return (
+        <ScrollArea aria-label="Recent activity">
+          <ol>
+            {Array.from({ length: count }, (_, index) => (
+              <li key={index}>Entry {index + 1}</li>
+            ))}
+          </ol>
+        </ScrollArea>
+      );
+    }
+
+    /**
+     * Gives the zone a scroll position that records every write to it, so the
+     * test can tell whether the zone moved the person.
+     */
+    function trackScrollWrites(viewport: HTMLElement, scrollTop: number): number[] {
+      const writes: number[] = [];
+      let current = scrollTop;
+      Object.defineProperty(viewport, 'scrollTop', {
+        configurable: true,
+        get: function readScrollTop() {
+          return current;
+        },
+        set: function writeScrollTop(value: number) {
+          writes.push(value);
+          current = value;
+        },
+      });
+      return writes;
+    }
+
+    it('shows the bottom shadow when entries arrive below a person at the end, without moving them', async () => {
+      const { container, rerender } = render(<Entries count={10} />);
+      const viewport = viewportOf(container);
+      scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 400 });
+      expect(viewport).toHaveAttribute('data-pharos-overflow-top');
+      expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+      const writes = trackScrollWrites(viewport, 400);
+
+      // Two entries arrive below. The zone does not change size, so no resize
+      // is reported: only the content changed.
+      setGeometry(viewport, { scrollHeight: 680, clientHeight: 200 });
+      rerender(<Entries count={12} />);
+
+      await waitFor(() => expect(viewport).toHaveAttribute('data-pharos-overflow-bottom'));
+      expect(viewport).toHaveAttribute('data-pharos-overflow-top');
+      expect(viewport.scrollTop).toBe(400);
+      expect(writes).toEqual([]);
+    });
+
+    it('keeps the bottom shadow and the position of a person reading further up', async () => {
+      const { container, rerender } = render(<Entries count={10} />);
+      const viewport = viewportOf(container);
+      scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 150 });
+      expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+      const writes = trackScrollWrites(viewport, 150);
+
+      setGeometry(viewport, { scrollHeight: 680, clientHeight: 200 });
+      rerender(<Entries count={12} />);
+
+      // Measured again: the region and both shadows stay.
+      await waitFor(() => expect(viewport).toHaveAttribute('data-pharos-scrollable'));
+      expect(viewport).toHaveAttribute('data-pharos-overflow-top');
+      expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+      expect(screen.getByRole('region', { name: 'Recent activity' })).toBe(viewport);
+      expect(viewport.scrollTop).toBe(150);
+      expect(writes).toEqual([]);
+    });
+
+    it('becomes a named region the keyboard reaches once the arriving entries overflow it', async () => {
+      const { container, rerender } = render(<Entries count={2} />);
+      const viewport = viewportOf(container);
+      scrollTo(viewport, { scrollHeight: 80, clientHeight: 80, scrollTop: 0 });
+      expect(viewport).not.toHaveAttribute('tabindex');
+      expect(screen.queryByRole('region')).toBeNull();
+
+      setGeometry(viewport, { scrollHeight: 280, clientHeight: 200, scrollTop: 0 });
+      rerender(<Entries count={7} />);
+
+      await waitFor(() =>
+        expect(screen.getByRole('region', { name: 'Recent activity' })).toBe(viewport),
+      );
+      expect(viewport).toHaveAttribute('tabindex', '0');
+      expect(viewport).toHaveAttribute('data-pharos-scrollable');
+      expect(viewport).not.toHaveAttribute('data-pharos-overflow-top');
+      expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+    });
+
+    it('measures again when an entry already there grows, like a reply still being written', async () => {
+      function Reply({ text }: { text: string }) {
+        return (
+          <ScrollArea aria-label="Conversation">
+            <p>{text}</p>
+          </ScrollArea>
+        );
+      }
+      const { container, rerender } = render(<Reply text="Hello" />);
+      const viewport = viewportOf(container);
+      scrollTo(viewport, { scrollHeight: 80, clientHeight: 200, scrollTop: 0 });
+      expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+
+      setGeometry(viewport, { scrollHeight: 400, clientHeight: 200, scrollTop: 0 });
+      rerender(<Reply text="Hello, and a much longer answer that keeps arriving" />);
+
+      await waitFor(() => expect(viewport).toHaveAttribute('data-pharos-overflow-bottom'));
+    });
   });
 
   it('refuses, at compile time, a zone without a name', () => {
