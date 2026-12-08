@@ -163,7 +163,7 @@
     "test:storybook": "bash scripts/story-tests.sh",
     "test:visual": "bash scripts/visual-tests.sh",
     "test:visual:update": "bash scripts/visual-tests.sh --update",
-    "test:e2e": "pnpm --filter @examples/saas-demo test:e2e",
+    "test:e2e": "bash scripts/consumer-e2e.sh",
     "dev:demo": "bash scripts/check-node-version.sh && pnpm --filter @examples/saas-demo dev",
     "typecheck": "tsc --noEmit",
     "verify:dist-types": "tsc --noEmit -p tsconfig.dist-smoke.json && tsc --noEmit -p tsconfig.css-entry-types.json",

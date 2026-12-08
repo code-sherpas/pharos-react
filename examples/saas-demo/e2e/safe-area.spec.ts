@@ -44,7 +44,15 @@ const SIDE_LABELS: Record<Side, string> = {
   left: 'Left',
 };
 
+/**
+ * Only Chromium lets a test reserve the system's areas (through CDP, which
+ * WebKit and Firefox do not speak), so a flow that needs them runs in the
+ * Chromium profiles and is skipped, not failed, in the others. Flows here
+ * that reserve nothing run in every profile.
+ */
 async function reserveSystemAreas(page: Page, insets: Insets) {
+  const engine = page.context().browser()!.browserType().name();
+  test.skip(engine !== 'chromium', 'safe areas can only be emulated in Chromium (CDP)');
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
 }

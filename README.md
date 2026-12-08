@@ -119,8 +119,8 @@ A story says how it is captured with its `visual` parameter:
 5. `pnpm build` — verify the Vite library bundle compiles cleanly.
 6. `pnpm build-storybook` — verify stories render.
 7. `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format:check`.
-   `pnpm test:storybook` and `pnpm test:visual` (Docker) — and `pnpm test:visual:update` when the change
-   is meant to look different.
+   `pnpm test:storybook`, `pnpm test:visual` and `pnpm test:e2e` (Docker) — and
+   `pnpm test:visual:update` when the change is meant to look different.
 8. `pnpm changeset` — declare the type of change (patch / minor / major).
 9. Open a PR.
 
