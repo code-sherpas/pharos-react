@@ -286,8 +286,9 @@ describe('DropdownMenu', () => {
       const addListener = vi.spyOn(document, 'addEventListener');
       const removeListener = vi.spyOn(document, 'removeEventListener');
       function mouseMoveListeners(spy: typeof addListener) {
-        return spy.mock.calls.filter(function isMouseMove([type]) {
-          return type === 'mousemove';
+        // Pharos's guard listens in the capture phase, ahead of React's own.
+        return spy.mock.calls.filter(function isCaptureMouseMove([type, , options]) {
+          return type === 'mousemove' && options === true;
         }).length;
       }
       try {
