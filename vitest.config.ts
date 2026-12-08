@@ -9,6 +9,9 @@ import { DEFAULT_THRESHOLD } from './tests/visual/parameters';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 
+// The browser engines every story's interaction and axe run in.
+const STORY_ENGINES = ['chromium', 'webkit', 'firefox'] as const;
+
 // How different a capture may be from its reference. References are taken in
 // one pinned container, where the same story renders the same pixels on every
 // run, so the comparison can be strict:
@@ -51,11 +54,22 @@ export default defineConfig({
         plugins: [storybookTest({ configDir: join(rootDir, '.storybook') })],
         test: {
           name: 'storybook',
+          // Every story's `play` and axe run in the three browser engines
+          // people use: Chromium (Chrome, Edge, Chrome on Android), WebKit
+          // (Safari, and every browser on iOS) and Gecko (Firefox). Each
+          // engine is its own project — `storybook (chromium)`,
+          // `storybook (webkit)`, `storybook (firefox)` — and its own CI
+          // check, so a change that breaks one engine fails only that one.
+          // They run in the pinned Playwright container, which carries the
+          // three engines of the version pnpm-lock.yaml installs
+          // (scripts/story-tests.sh, `pnpm test:storybook`).
           browser: {
             enabled: true,
             provider: playwright({}),
             headless: true,
-            instances: [{ browser: 'chromium' }],
+            instances: STORY_ENGINES.map(function storyEngine(browser) {
+              return { browser };
+            }),
           },
           // No setupFiles: since Storybook 10.3 addon-vitest applies the
           // preview.ts annotations (token CSS, font loaders, a11y config)

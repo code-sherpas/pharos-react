@@ -63,6 +63,10 @@ The live component reference runs on Storybook 10 + `@storybook/react-vite`.
   request's Render deployment.
 - `pnpm storybook` — dev server on port 6006.
 - `pnpm build-storybook` — static build to `storybook-static/`.
+- `pnpm test:storybook` — every story's `play` and accessibility check (axe)
+  in Chromium, WebKit and Firefox, in the official Playwright Docker image of
+  the version in `pnpm-lock.yaml` (needs Docker). `--browser <engine>` runs
+  one engine.
 
 ## Visual tests
 
@@ -115,7 +119,7 @@ A story says how it is captured with its `visual` parameter:
 5. `pnpm build` — verify the Vite library bundle compiles cleanly.
 6. `pnpm build-storybook` — verify stories render.
 7. `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format:check`.
-   `pnpm test:visual` (Docker) — and `pnpm test:visual:update` when the change
+   `pnpm test:storybook` and `pnpm test:visual` (Docker) — and `pnpm test:visual:update` when the change
    is meant to look different.
 8. `pnpm changeset` — declare the type of change (patch / minor / major).
 9. Open a PR.
