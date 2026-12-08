@@ -65,9 +65,11 @@ function leavesTooLittleRoom(
  * - A control the keyboard reaches while it sits under the header or the
  *   footer is still inside the scrolling panel, so the browser would not
  *   scroll it into view and it would stay hidden (WCAG 2.4.11). Their sizes
- *   become the panel's `scroll-padding`, which the browser honours when it
- *   reveals the focus, and a control that takes the focus is scrolled wholly
- *   into the body when it fits there.
+ *   become the panel's `scroll-padding`, and a control that takes the focus
+ *   is scrolled wholly into the body when it fits there, as little as it
+ *   takes from where the body was, the same in every browser: see
+ *   `revealFocusedControl`. When the header or the footer later changes
+ *   size, the focused control is revealed again against their new size.
  * - While the content is taller than the panel it carries
  *   `data-pharos-scrollable`; with room to spare the panel looks as it always
  *   did. While some content lies above what it shows it carries
@@ -101,6 +103,15 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       let header: HTMLElement | null = null;
       let footer: HTMLElement | null = null;
 
+      // The sizes last given to the scroll padding (-1: not measured yet).
+      let headerSize = -1;
+      let footerSize = -1;
+      // Where the body rested before the focus moved: the last position a
+      // scroll event reported. The browser's own scroll for the focus has not
+      // reported yet when `focusin` arrives.
+      let restingScrollTop = panel.scrollTop;
+      let pendingReveal = 0;
+
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
         const overflow = measureOverflow(panel);
@@ -111,11 +122,99 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       }
 
       function measure() {
-        panel.style.setProperty(HEADER_SIZE, `${header?.offsetHeight ?? 0}px`);
-        panel.style.setProperty(FOOTER_SIZE, `${footer?.offsetHeight ?? 0}px`);
-        // Scrollable first: it decides the edges' look, and so their size.
+        // Scrollable first: it decides the edges' look, and so their size,
+        // read below with that look applied.
         const scrollable = markOverflow();
+        const nextHeaderSize = header?.offsetHeight ?? 0;
+        const nextFooterSize = footer?.offsetHeight ?? 0;
+        panel.style.setProperty(HEADER_SIZE, `${nextHeaderSize}px`);
+        panel.style.setProperty(FOOTER_SIZE, `${nextFooterSize}px`);
         panel.toggleAttribute(UNPINNED, scrollable && leavesTooLittleRoom(panel, header, footer));
+        const edgesResized =
+          headerSize !== -1 && (nextHeaderSize !== headerSize || nextFooterSize !== footerSize);
+        headerSize = nextHeaderSize;
+        footerSize = nextFooterSize;
+        // A control revealed against edges that have since grown (they take
+        // their scrolling look once the body is found to scroll, which can
+        // come after the focus) could now sit under them: reveal it again.
+        if (edgesResized) revealAgain();
+      }
+
+      /** Whether `control` lies in the header or the footer. */
+      function isInPinnedEdge(control: HTMLElement): boolean {
+        return (header?.contains(control) ?? false) || (footer?.contains(control) ?? false);
+      }
+
+      /** The control inside the panel that has the focus, if any. */
+      function focusedControl(): HTMLElement | null {
+        const active = panel.ownerDocument.activeElement;
+        return active instanceof HTMLElement && active !== panel && panel.contains(active)
+          ? active
+          : null;
+      }
+
+      /**
+       * After the edges changed size: reveal the focused control again, but
+       * only if it is still in sight in the panel. One the person scrolled
+       * away from stays where they left it.
+       */
+      function revealAgain() {
+        const control = focusedControl();
+        if (control === null) return;
+        const view = panel.getBoundingClientRect();
+        const box = control.getBoundingClientRect();
+        const inSight = box.bottom > view.top && box.top < view.bottom;
+        if (inSight) revealInBody(control, panel.scrollTop);
+      }
+
+      /**
+       * Scrolls the body, from `from`, as little as it takes to bring the
+       * whole of `control` between the pinned edges, with their room (the
+       * scroll-padding beyond the edges' size) around it. A control that fits
+       * between the edges but not with all that room gets as much of it as
+       * there is, shared above and below; one taller than the body shows its
+       * top. The body's position is computed here and rounded to a whole
+       * pixel, rather than left to `scrollIntoView`, which each browser
+       * rounds and places its own way. A control in the
+       * pinned header or footer is already in view and scrolls nothing
+       * (WebKit used to scroll the content for it).
+       */
+      function revealInBody(control: HTMLElement, from: number) {
+        panel.scrollTop = from;
+        const pinned = !panel.hasAttribute(UNPINNED);
+        if (pinned && isInPinnedEdge(control)) return;
+        // First for anything around the panel, or inside it around the
+        // control, that must scroll too; then the body is put back and
+        // placed here.
+        if (typeof control.scrollIntoView === 'function') {
+          control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          panel.scrollTop = from;
+        }
+        const style = getComputedStyle(panel);
+        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const headerEdge = pinned ? Math.max(0, headerSize) : 0;
+        const footerEdge = pinned ? Math.max(0, footerSize) : 0;
+        const edgeTop = top + headerEdge;
+        const edgeBottom = top + panel.clientHeight - footerEdge;
+        let roomTop = Math.max(0, (parseFloat(style.scrollPaddingTop) || 0) - headerEdge);
+        let roomBottom = Math.max(0, (parseFloat(style.scrollPaddingBottom) || 0) - footerEdge);
+        const box = control.getBoundingClientRect();
+        const spare = edgeBottom - edgeTop - box.height;
+        if (spare >= 0 && roomTop + roomBottom > spare) {
+          const share = spare / (roomTop + roomBottom);
+          roomTop *= share;
+          roomBottom *= share;
+        }
+        const viewTop = edgeTop + roomTop;
+        const viewBottom = edgeBottom - roomBottom;
+        let distance = 0;
+        if (spare < 0 || box.top < viewTop) distance = box.top - viewTop;
+        else if (box.bottom > viewBottom) distance = box.bottom - viewBottom;
+        panel.scrollTop = Math.round(from + distance);
+      }
+
+      function rememberRestingScroll() {
+        restingScrollTop = panel.scrollTop;
       }
 
       const sizes = new ResizeObserver(measure);
@@ -132,52 +231,53 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       }
 
       /**
-       * The browser reveals a control that takes the focus only as far as it
-       * sees fit: for a textarea, only its caret, which can leave the rest of
-       * the field under the pinned footer. Bring the whole control into the
-       * body, clear of the edges and of their shadows (the scroll-padding),
-       * when it fits there.
+       * Browsers reveal a control that takes the focus each their own way:
+       * Chromium and Firefox centre it before `focusin` and stop at the end
+       * of the body; WebKit scrolls after `focusin`, for a Tab and for a
+       * script's `focus()` on a control in a pinned edge, and not at all for
+       * a script's `focus()` elsewhere; for a textarea only its caret is
+       * revealed, which can leave the rest of the field under the pinned
+       * footer. So the panel places it itself in the next frame, after the
+       * browser's scroll and before the paint: from where the body rested
+       * before the focus moved, as little as it takes to bring the whole
+       * control into the body, clear of the edges and of their shadows (see
+       * `revealInBody`). The
+       * same focus then lands in the same place in every browser. A script
+       * that wants the body elsewhere sets it after that frame: a scroll it
+       * makes in the same frame as the focus is replaced.
        */
       function revealFocusedControl(event: FocusEvent) {
         const target = event.target;
-        if (
-          !(target instanceof HTMLElement) ||
-          target === panel ||
-          typeof target.scrollIntoView !== 'function'
-        ) {
-          return;
-        }
-        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        shareTheRoomLeft(target);
+        if (!(target instanceof HTMLElement) || target === panel) return;
+        revealAfterTheBrowser(target, restingScrollTop);
       }
 
-      /**
-       * A control that fits between the pinned edges, but not with the room
-       * the scroll-padding asks for on both sides, is aligned by the browser
-       * to the top of that room, which can leave its end under the footer.
-       * Keep it wholly between the edges, with what room there is shared
-       * above and below. A control in the header or the footer, or taller
-       * than the body, is left where the browser put it.
-       */
-      function shareTheRoomLeft(control: HTMLElement) {
-        if (panel.hasAttribute(UNPINNED)) return;
-        if (header?.contains(control) || footer?.contains(control)) return;
-        const box = control.getBoundingClientRect();
-        const shown = panel.getBoundingClientRect();
-        const top = header?.getBoundingClientRect().bottom ?? shown.top + panel.clientTop;
-        const bottom =
-          footer?.getBoundingClientRect().top ?? shown.top + panel.clientTop + panel.clientHeight;
-        const room = bottom - top - box.height;
-        if (room < 0 || (box.top >= top - 1 && box.bottom <= bottom + 1)) return;
-        panel.scrollTop += box.top - (top + room / 2);
+      function revealAfterTheBrowser(control: HTMLElement, from: number) {
+        if (typeof requestAnimationFrame !== 'function') {
+          revealInBody(control, from);
+          return;
+        }
+        cancelAnimationFrame(pendingReveal);
+        pendingReveal = requestAnimationFrame(function revealFromRest() {
+          if (focusedControl() !== control) return;
+          revealInBody(control, from);
+        });
       }
 
       const content = new MutationObserver(observeLayout);
       content.observe(panel, { childList: true, subtree: true });
+      panel.addEventListener('scroll', rememberRestingScroll, { passive: true });
       panel.addEventListener('focusin', revealFocusedControl);
       panel.addEventListener('scroll', markOverflow, { passive: true });
       observeLayout();
+      // The focus can move in before this runs (a dialog's initial focus):
+      // its `focusin` was missed, and the browser may have scrolled the
+      // content for it. A panel opens at its top: place it from there.
+      const focusedOnOpen = focusedControl();
+      if (focusedOnOpen !== null) revealAfterTheBrowser(focusedOnOpen, 0);
       return function stopPinning() {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pendingReveal);
+        panel.removeEventListener('scroll', rememberRestingScroll);
         panel.removeEventListener('focusin', revealFocusedControl);
         panel.removeEventListener('scroll', markOverflow);
         content.disconnect();

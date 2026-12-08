@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import { usePinnedEdges } from '../src/lib/usePinnedEdges';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -99,6 +101,7 @@ const restore: Array<() => void> = [];
 function stubGetter(
   name: 'offsetHeight' | 'scrollHeight' | 'clientHeight' | 'scrollTop',
   read: (element: HTMLElement) => number,
+  write: (element: HTMLElement, value: number) => void = function ignoreWrite() {},
 ) {
   const original =
     Object.getOwnPropertyDescriptor(HTMLElement.prototype, name) ??
@@ -108,8 +111,9 @@ function stubGetter(
     get(this: HTMLElement) {
       return read(this);
     },
-    // Base UI's scroll lock writes the page's scrollTop: the layout decides it.
-    set() {},
+    set(this: HTMLElement, value: number) {
+      write(this, value);
+    },
   });
   restore.push(function restoreGetter() {
     if (original) Object.defineProperty(HTMLElement.prototype, name, original);
@@ -130,9 +134,17 @@ beforeEach(() => {
   stubGetter('clientHeight', function shownHeight(element) {
     return isPanel(element) ? layout.panel : 0;
   });
-  stubGetter('scrollTop', function scrolledBy(element) {
-    return isPanel(element) ? (layout.scrolled ?? 0) : 0;
-  });
+  // The panel scrolls where it is told (the hook, or a test as the browser);
+  // Base UI's scroll lock writes the page's scrollTop: the layout decides it.
+  stubGetter(
+    'scrollTop',
+    function scrolledBy(element) {
+      return isPanel(element) ? (layout.scrolled ?? 0) : 0;
+    },
+    function scrollTo(element, value) {
+      if (isPanel(element)) layout = { ...layout, scrolled: value };
+    },
+  );
 });
 
 /** The person scrolls the panel to `scrolled`. */
@@ -251,6 +263,39 @@ async function openInlineSidePanel() {
   return aside.querySelector<HTMLElement>('[data-pharos-slot="side-panel-body"]')!;
 }
 
+/**
+ * Lays out what jsdom cannot: the panel at the top of the window, its
+ * scroll-padding as the CSS gives it (each pinned edge plus 8px of room), and
+ * `control` `offsetTop` px down its content, `height` tall, moving as the body
+ * scrolls.
+ */
+function placeControl(panel: HTMLElement, control: HTMLElement, offsetTop: number, height: number) {
+  panel.style.scrollPaddingTop = `${layout.header + 8}px`;
+  panel.style.scrollPaddingBottom = `${layout.footer + 8}px`;
+  panel.getBoundingClientRect = function panelBox() {
+    return {
+      top: 0,
+      bottom: layout.panel,
+      left: 0,
+      right: 300,
+      width: 300,
+      height: layout.panel,
+    } as DOMRect;
+  };
+  control.getBoundingClientRect = function controlBox() {
+    const top = offsetTop - panel.scrollTop;
+    return { top, bottom: top + height, left: 0, right: 100, width: 100, height } as DOMRect;
+  };
+}
+
+/** The pinned edges change size, as their scrolling look does, and the panel measures them. */
+function growEdges(panel: HTMLElement, header: number, footer: number) {
+  layout = { ...layout, header, footer };
+  panel.style.scrollPaddingTop = `${header + 8}px`;
+  panel.style.scrollPaddingBottom = `${footer + 8}px`;
+  panel.appendChild(document.createElement('span'));
+}
+
 describe.each([
   ['Dialog', openDialog],
   ['AlertDialog', openAlertDialog],
@@ -337,17 +382,159 @@ describe.each([
     }
   });
 
-  it('a control that takes the focus is brought wholly into the body', async () => {
+  it('a control that takes the focus lands wholly between the edges, its room above the footer', async () => {
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
     // The focus starts elsewhere (the field itself, or Cancel): move it away first.
     screen.getByRole('button').focus();
     const control = panel.querySelector('input')!;
-    const scrollIntoView = vi.fn();
-    control.scrollIntoView = scrollIntoView;
+    placeControl(panel, control, 600, 20);
     control.focus();
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    // 620 − (342 − 80 − 8): its bottom 8px above the footer.
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+  });
+
+  it('leaves a control already in view where it is, from where the body rested, whatever the browser scrolled', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    // The person left the body 400px down, with the field in view; the
+    // browser then scrolls it its own way for the focus (Chromium and
+    // Firefox centre the control, before `focusin`).
+    panel.scrollTop = 400;
+    panel.dispatchEvent(new Event('scroll'));
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    function browserScrollsForTheFocus() {
+      panel.scrollTop = 500;
+    }
+    document.addEventListener('focusin', browserScrollsForTheFocus, { capture: true });
+    control.focus();
+    document.removeEventListener('focusin', browserScrollsForTheFocus, { capture: true });
+    await waitFor(() => expect(panel.scrollTop).toBe(400));
+  });
+
+  it('gives a control that fits between the edges, but not with all its room, what room there is', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    // 168px in a 172px body: 2px of room above and below.
+    placeControl(panel, control, 600, 168);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(768 - (342 - 80 - 2)));
+  });
+
+  it('shows the top of a control taller than the body', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 200);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(600 - (90 + 8)));
+  });
+
+  it('leaves the content where it was when a control in the pinned footer takes the focus', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    panel.querySelector('input')!.focus();
+    panel.scrollTop = 120;
+    panel.dispatchEvent(new Event('scroll'));
+    // The browser scrolls the content for the footer's button (WebKit did).
+    function browserScrollsForTheFocus() {
+      panel.scrollTop = 400;
+    }
+    document.addEventListener('focusin', browserScrollsForTheFocus, { capture: true });
+    screen.getByRole('button').focus();
+    document.removeEventListener('focusin', browserScrollsForTheFocus, { capture: true });
+    await waitFor(() => expect(panel.scrollTop).toBe(120));
+  });
+
+  it('places the focused control again when the pinned edges grow after it took the focus', async () => {
+    layout = { header: 74, footer: 64, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - 8)));
+    // The edges take their scrolling look: a rule and more room.
+    growEdges(panel, 91, 81);
+    await waitFor(() => expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('81px'));
+    expect(panel.scrollTop).toBe(620 - (342 - 81 - 8));
+  });
+
+  it('does not pull the body back to a focused control the person scrolled away from', async () => {
+    layout = { header: 74, footer: 64, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - 8)));
+    panel.scrollTop = 0;
+    growEdges(panel, 91, 81);
+    await waitFor(() => expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('81px'));
+    expect(panel.scrollTop).toBe(0);
+  });
+
+  it('leaves the scroll alone when the edges grow and nothing inside has the focus', async () => {
+    layout = { header: 74, footer: 64, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    panel.scrollTop = 30;
+    growEdges(panel, 91, 81);
+    await waitFor(() => expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('81px'));
+    expect(panel.scrollTop).toBe(30);
+    outside.remove();
+  });
+});
+
+/** A panel whose pinned edges start being managed only once `managed` is set. */
+function LatePanel({ managed }: { managed: boolean }) {
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  usePinnedEdges(managed ? panel : null, {
+    header: '[data-pharos-slot="dialog-header"]',
+    footer: '[data-pharos-slot="dialog-footer"]',
+  });
+  return (
+    <div ref={setPanel} data-pharos-slot="dialog-content">
+      <div data-pharos-slot="dialog-header">Leave Nimbus?</div>
+      <label>
+        Also delete my drafts
+        <input type="checkbox" />
+      </label>
+      <div data-pharos-slot="dialog-footer">
+        <button type="button">Stay</button>
+      </div>
+    </div>
+  );
+}
+
+describe('A panel the focus moved into before its edges were pinned', () => {
+  it('reveals the focused control from the top, where the panel opens', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const { rerender } = render(<LatePanel managed={false} />);
+    const panel = document.querySelector<HTMLElement>('[data-pharos-slot="dialog-content"]')!;
+    // A dialog's initial focus landed first, and the browser scrolled the
+    // content for it.
+    screen.getByRole('button', { name: 'Stay' }).focus();
+    panel.scrollTop = 300;
+    rerender(<LatePanel managed />);
+    await waitFor(() => expect(panel.scrollTop).toBe(0));
   });
 });
 

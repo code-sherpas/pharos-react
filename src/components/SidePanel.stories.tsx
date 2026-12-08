@@ -10,6 +10,7 @@ import {
   SidePanelFooter,
   SidePanelClose,
 } from './SidePanel';
+import { expectRevealedAboveFooter } from '../../stories/support/focusRoom';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Input } from './Input';
@@ -231,7 +232,7 @@ export const LowWindow: Story = {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(isSeen(agree)).toBe(true);
     });
 
@@ -275,7 +276,7 @@ export const LowWindowInline: Story = {
     await waitFor(() => {
       const focused = agree.getBoundingClientRect();
       expect(focused.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-      expect(focused.bottom).toBeLessThanOrEqual(footer.getBoundingClientRect().top + 1);
+      expectRevealedAboveFooter(agree, footer);
       expect(isSeen(agree)).toBe(true);
     });
 
