@@ -406,13 +406,28 @@ engine has its own references, never compared with another engine's.
   in `mcr.microsoft.com/playwright:v<playwright version>-noble`, the version
   `pnpm-lock.yaml` installs for the library. `pnpm test:visual` /
   `pnpm test:visual:update` run it through Docker (`scripts/visual-tests.sh`);
-  CI reads the image from the lockfile (the script's `--print-image`) and
-  runs the `visual tests` job in it. A Playwright bump —
-  Dependabot's included — moves the image with it; then the references are
-  regenerated. `--browser <engine>` (`chromium`, `webkit` or `firefox`) runs
-  one engine; with none, the three run. Firefox runs one stories file at a
-  time: its pages share one window, so a file running beside another can
-  lose the focus or keep a stale hover mid-capture.
+  CI reads the image from the lockfile (the script's `--print-image`, in the
+  `pinned container image` job) and runs the story, visual and harness checks
+  in it. Each script refuses a container that does not carry the Chromium,
+  WebKit and Firefox builds the installed `playwright` expects.
+  `--browser <engine>` (`chromium`, `webkit` or `firefox`) runs one engine;
+  with none, the three run. Firefox runs one stories file at a time: its pages
+  share one window, so a file running beside another can lose the focus or
+  keep a stale hover mid-capture.
+- **A Playwright bump moves the three engines at once.** Bumping `playwright`
+  in the lockfile — by hand or by Dependabot — moves the image of every one
+  of those checks, and with it the three engines; nothing else names the
+  version. Dependabot proposes `playwright`, `playwright-core` and
+  `@playwright/test` together in a pull request of their own (the `playwright`
+  group in `.github/dependabot.yml`, majors included), because the harness
+  refuses an image whose version differs from its `@playwright/test`. When a
+  story renders differently in the new engines, its engine's visual check
+  fails until the references are regenerated: whoever has write access looks
+  at the captures and adds the `update-visual-references` label, which
+  regenerates the three engines' in the new image (or
+  `pnpm test:visual:update` on the branch). Its commit stops Dependabot from
+  rebasing the pull request on its own; if it is rebased
+  (`@dependabot rebase`), the commit is gone: add the label again.
 - **One check per engine.** CI's `visual-tests` job runs once per engine with
   `fail-fast: false`: `visual tests` (Chromium, the name main's ruleset
   requires), `visual tests on webkit` and `visual tests on firefox` (not
