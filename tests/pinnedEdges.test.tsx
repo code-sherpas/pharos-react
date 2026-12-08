@@ -569,11 +569,29 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(366));
-    // WebKit's own reveal for a Tab, a frame late: 8px further.
+    // The panel places it in the next frame.
+    await new Promise(requestAnimationFrame);
+    expect(panel.scrollTop).toBe(366);
+    // WebKit's own reveal for a Tab, right after: 8px further.
     panel.scrollTop = 374;
     panel.dispatchEvent(new Event('scroll'));
     expect(panel.scrollTop).toBe(366);
+  });
+
+  it('leaves a small scroll made well after the placement where it is', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    for (let frame = 0; frame < 8; frame += 1) await new Promise(requestAnimationFrame);
+    // A script scrolls the body to its very end, a few pixels further.
+    panel.scrollTop = 372;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(372);
   });
 
   it('leaves a larger scroll after the placement where it is', async () => {
@@ -604,6 +622,21 @@ describe.each([
     panel.scrollTop = 374;
     panel.dispatchEvent(new Event('scroll'));
     expect(panel.scrollTop).toBe(374);
+  });
+
+  it('unpinned, brings a control in the footer into view, as the whole panel scrolls', async () => {
+    layout = { header: 145, footer: 129, content: 290, panel: 208 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-unpinned'));
+    const control = screen.getByRole('button');
+    placeControl(panel, control, 250, 20);
+    // Unpinned, the CSS gives no scroll padding.
+    panel.style.scrollPaddingTop = '0px';
+    panel.style.scrollPaddingBottom = '0px';
+    panel.querySelector('input')!.focus();
+    control.focus();
+    // Its bottom at the panel's bottom: 270 − 208.
+    await waitFor(() => expect(panel.scrollTop).toBe(62));
   });
 
   it('leaves the scroll alone when the edges grow and nothing inside has the focus', async () => {
