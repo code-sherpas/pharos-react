@@ -181,3 +181,26 @@ export function initials(value: string): string {
     .join('')
     .toUpperCase();
 }
+
+/** One entry of the Dashboard's recent activity: who did what. */
+export interface ActivityEntry {
+  id: string;
+  memberId: Member['id'];
+  action: string;
+}
+
+/** The team's recent activity, newest first — long on purpose, so its zone scrolls. */
+export const RECENT_ACTIVITY: ActivityEntry[] = [
+  { id: 'a1', memberId: '2', action: 'moved Platform migration to review' },
+  { id: 'a2', memberId: '1', action: 'approved the Q3 roadmap' },
+  { id: 'a3', memberId: '4', action: 'added three milestones to Mission planning dashboard' },
+  { id: 'a4', memberId: '3', action: 'commented on Design review' },
+  { id: 'a5', memberId: '5', action: 'uploaded the radiation safety checklist' },
+  { id: 'a6', memberId: '2', action: 'closed four tasks in Platform migration' },
+  { id: 'a7', memberId: '1', action: 'invited a new editor to the workspace' },
+  { id: 'a8', memberId: '4', action: 'renamed a milestone in Mission planning dashboard' },
+  { id: 'a9', memberId: '3', action: 'shared the Q3 roadmap with the design guild' },
+  { id: 'a10', memberId: '5', action: 'started the guidelines for the research laboratories' },
+  { id: 'a11', memberId: '2', action: 'opened Platform migration' },
+  { id: 'a12', memberId: '1', action: 'created the workspace' },
+];

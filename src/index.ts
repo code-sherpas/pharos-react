@@ -17,6 +17,8 @@ export type { TextareaProps } from './components/Textarea';
 export { Spinner, spinnerVariants } from './components/Spinner';
 export type { SpinnerProps } from './components/Spinner';
 export { Separator } from './components/Separator';
+export { ScrollArea } from './components/ScrollArea';
+export type { ScrollAreaProps } from './components/ScrollArea';
 export type { SeparatorProps } from './components/Separator';
 export {
   Card,

@@ -1,0 +1,234 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { ScrollArea } from '../src/components/ScrollArea';
+
+/**
+ * jsdom lays nothing out, so the zone's geometry is set by hand: how tall its
+ * content is, how tall the zone is, and how far it is scrolled.
+ */
+interface Geometry {
+  scrollHeight: number;
+  clientHeight: number;
+  scrollTop: number;
+}
+
+function viewportOf(container: HTMLElement): HTMLElement {
+  const viewport = container.querySelector<HTMLElement>(
+    '[data-pharos-slot="scroll-area-viewport"]',
+  );
+  if (viewport === null) throw new Error('The ScrollArea rendered no viewport.');
+  return viewport;
+}
+
+function setGeometry(viewport: HTMLElement, geometry: Geometry) {
+  for (const [key, value] of Object.entries(geometry)) {
+    Object.defineProperty(viewport, key, { configurable: true, value });
+  }
+}
+
+/** Sets the geometry, then lets the zone see it the way the browser tells it: a scroll event. */
+function scrollTo(viewport: HTMLElement, geometry: Geometry) {
+  setGeometry(viewport, geometry);
+  fireEvent.scroll(viewport);
+}
+
+const resizeCallbacks: ResizeObserverCallback[] = [];
+
+/** jsdom has no ResizeObserver: one that only lets the test say "it resized". */
+class ResizeObserverThatTheTestTriggers {
+  constructor(callback: ResizeObserverCallback) {
+    resizeCallbacks.push(callback);
+  }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+function resizeHappens() {
+  act(function notifyResize() {
+    for (const callback of resizeCallbacks) callback([], {} as ResizeObserver);
+  });
+}
+
+beforeEach(() => {
+  resizeCallbacks.length = 0;
+  vi.stubGlobal('ResizeObserver', ResizeObserverThatTheTestTriggers);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('ScrollArea', () => {
+  it('is a plain zone, neither reachable nor a region, while its content fits', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <p>Short</p>
+      </ScrollArea>,
+    );
+    const viewport = viewportOf(container);
+    expect(viewport).not.toHaveAttribute('role');
+    expect(viewport).not.toHaveAttribute('tabindex');
+    expect(viewport).not.toHaveAttribute('aria-label');
+    expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-top');
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('becomes a named region the keyboard reaches once its content is taller than it', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <p>Long</p>
+      </ScrollArea>,
+    );
+    scrollTo(viewportOf(container), { scrollHeight: 600, clientHeight: 200, scrollTop: 0 });
+
+    const region = screen.getByRole('region', { name: 'Recent activity' });
+    expect(region).toBe(viewportOf(container));
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toHaveAttribute('data-pharos-scrollable');
+  });
+
+  it('takes its name from aria-labelledby too', () => {
+    const { container } = render(
+      <>
+        <h2 id="activity-title">Recent activity</h2>
+        <ScrollArea aria-labelledby="activity-title">
+          <p>Long</p>
+        </ScrollArea>
+      </>,
+    );
+    scrollTo(viewportOf(container), { scrollHeight: 600, clientHeight: 200, scrollTop: 0 });
+    expect(screen.getByRole('region', { name: 'Recent activity' })).toBeInTheDocument();
+  });
+
+  it('marks only the bottom edge at the start, both in the middle, only the top at the end', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <p>Long</p>
+      </ScrollArea>,
+    );
+    const viewport = viewportOf(container);
+
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 0 });
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-top');
+    expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 200 });
+    expect(viewport).toHaveAttribute('data-pharos-overflow-top');
+    expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 400 });
+    expect(viewport).toHaveAttribute('data-pharos-overflow-top');
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+  });
+
+  it('does not count the fraction of a pixel zoom leaves short of an edge as content', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <p>Long</p>
+      </ScrollArea>,
+    );
+    const viewport = viewportOf(container);
+
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 399.5 });
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 0.5 });
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-top');
+
+    scrollTo(viewport, { scrollHeight: 200.5, clientHeight: 200, scrollTop: 0 });
+    expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+    expect(viewport).not.toHaveAttribute('tabindex');
+  });
+
+  it('measures again when the zone changes size, and stops being a region when it fits', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <p>Long</p>
+      </ScrollArea>,
+    );
+    const viewport = viewportOf(container);
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 0 });
+    expect(viewport).toHaveAttribute('data-pharos-scrollable');
+
+    // The window grows taller: the zone now shows everything.
+    setGeometry(viewport, { scrollHeight: 600, clientHeight: 600, scrollTop: 0 });
+    resizeHappens();
+    expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+    expect(viewport).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('region')).toBeNull();
+
+    // And shorter again, at 400 % zoom.
+    setGeometry(viewport, { scrollHeight: 600, clientHeight: 100, scrollTop: 0 });
+    resizeHappens();
+    expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+    expect(screen.getByRole('region', { name: 'Recent activity' })).toBeInTheDocument();
+  });
+
+  it('keeps the shadows out of what a screen reader reads', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <p>Long</p>
+      </ScrollArea>,
+    );
+    const root = container.querySelector('[data-pharos-slot="scroll-area"]');
+    const decorations = Array.from(root?.children ?? []).filter(function isNotTheViewport(child) {
+      return child !== viewportOf(container);
+    });
+    expect(decorations).toHaveLength(2);
+    for (const decoration of decorations) {
+      expect(decoration).toHaveAttribute('aria-hidden', 'true');
+      expect(decoration).toBeEmptyDOMElement();
+    }
+  });
+
+  it('scrolls a control the keyboard focuses clear of the edges', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Recent activity">
+        <a href="#entry">Entry</a>
+      </ScrollArea>,
+    );
+    const link = screen.getByRole('link', { name: 'Entry' });
+    const scrollIntoView = vi.fn();
+    link.scrollIntoView = scrollIntoView;
+
+    fireEvent.focus(link);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+
+    // Focusing the zone itself does not move it.
+    const viewport = viewportOf(container);
+    const zoneScrollIntoView = vi.fn();
+    viewport.scrollIntoView = zoneScrollIntoView;
+    fireEvent.focus(viewport);
+    expect(zoneScrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('gives the consumer the root for its size, and keeps its other props', () => {
+    const { container } = render(
+      <ScrollArea
+        aria-label="Recent activity"
+        className="activity"
+        style={{ maxHeight: 240 }}
+        data-testid="zone"
+      >
+        <p>Long</p>
+      </ScrollArea>,
+    );
+    const root = screen.getByTestId('zone');
+    expect(root).toHaveAttribute('data-pharos-slot', 'scroll-area');
+    expect(root).toHaveClass('activity');
+    expect(root).toHaveStyle({ maxHeight: '240px' });
+    expect(root).toContainElement(viewportOf(container));
+  });
+
+  it('refuses, at compile time, a zone without a name', () => {
+    // @ts-expect-error -- a region with no name cannot be told apart.
+    render(<ScrollArea>content</ScrollArea>);
+    const twoNames = { 'aria-label': 'A', 'aria-labelledby': 'b' };
+    // @ts-expect-error -- one name, not two that could disagree.
+    render(<ScrollArea {...twoNames}>content</ScrollArea>);
+  });
+});
