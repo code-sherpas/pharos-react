@@ -47,51 +47,68 @@ jobs:
       - name: Test
         run: pnpm test
 
-  storybook-a11y:
-    name: story accessibility (axe)
+  # Every story's interaction (`play`) and accessibility check (axe), in each
+  # of the three browser engines people use — Chromium, WebKit and Firefox —
+  # one check per engine, so a change that breaks one engine fails only that
+  # engine's check (`fail-fast: false`: one engine failing never cancels the
+  # others). They run in the pinned container (job `pinned container image`),
+  # which carries the three engines of the Playwright version pnpm-lock.yaml
+  # installs, through the same scripts/story-tests.sh as `pnpm
+  # test:storybook`. Separate from `pnpm test` (unit/jsdom) so the release
+  # workflow stays browser-free.
+  #
+  # Chromium's check keeps the name main's ruleset requires, `story
+  # accessibility (axe)`. WebKit's and Firefox's run on every change without
+  # blocking the merge; the ruleset starts requiring them once they give the
+  # same result in three complete runs in a row.
+  #
+  # A required check that is skipped counts as passed, so this job must never
+  # be skipped: it runs even when the image job failed (`!cancelled()`) and
+  # then fails, as `visual tests` does.
+  story-tests:
+    name: ${{ matrix.check }}
+    needs: pinned-image
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            check: story accessibility (axe)
+          - engine: webkit
+            check: story accessibility (axe) on webkit
+          - engine: firefox
+            check: story accessibility (axe) on firefox
+    container:
+      image: ${{ needs.pinned-image.outputs.image }}
+      options: --ipc=host
     steps:
+      - name: Check the pinned container image
+        env:
+          IMAGE_JOB: ${{ needs.pinned-image.result }}
+          IMAGE: ${{ needs.pinned-image.outputs.image }}
+        run: |
+          if [ "$IMAGE_JOB" != success ] || [ -z "$IMAGE" ]; then
+            echo "::error::The pinned container image could not be read from pnpm-lock.yaml (job 'pinned container image': $IMAGE_JOB). No story ran; fix that job and run the check again."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
 
-      - name: Install pnpm
-        # Without `version`, it installs the pnpm in `packageManager`.
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Cache Playwright's browser binaries (~120 MB) keyed on the lockfile,
-      # so a Chromium download only happens when the pinned Playwright
-      # version actually moves. Keeps this job cheap on every other run.
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
-
-      # Renders every *.stories.tsx in a real Chromium and runs axe against
-      # it. Fails the check on any violation, honoring `a11y.test: 'error'`
-      # in .storybook/preview.ts. Separate from `pnpm test` (unit/jsdom) so
-      # the release workflow stays browser-free.
-      - name: Story accessibility tests
-        run: pnpm test:storybook
+      # Renders every *.stories.tsx in this engine, runs its `play` and axe
+      # against it. Fails on any violation, honoring `a11y.test: 'error'` in
+      # .storybook/preview.ts.
+      - name: Story interaction and accessibility tests (${{ matrix.engine }})
+        run: bash scripts/story-tests.sh --in-container --browser ${{ matrix.engine }}
 
   # The pinned container's image, read from pnpm-lock.yaml (the official
-  # Playwright image of the version the lockfile installs), so a Playwright
-  # bump — Dependabot's included — runs `visual tests` in its new image with
+  # Playwright image of the version the lockfile installs, which carries
+  # Chromium, WebKit and Firefox), so a Playwright bump — Dependabot's
+  # included — runs `visual tests` and the story tests in its new image with
   # nothing to edit by hand.
-  visual-tests-image:
-    name: visual tests image
+  pinned-image:
+    name: pinned container image
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.image.outputs.image }}
@@ -119,30 +136,30 @@ jobs:
   # (tests/visual/reporter.ts). A change it reports is accepted by committing
   # the new references: the `update-visual-references` label
   # (update-visual-references.yml) or `pnpm test:visual:update`, which the
-  # pull request's diff then shows. Separate from `story accessibility
-  # (axe)`, whose check name main's ruleset requires and which runs on the
-  # host's Chromium.
+  # pull request's diff then shows. Separate from the story tests
+  # (`story accessibility (axe)` and its WebKit and Firefox checks), which
+  # run each story's `play` and axe in the same container.
   #
   # A required check that is skipped counts as passed, so this job must never
-  # be skipped: it runs even when `visual tests image` failed (`!cancelled()`)
+  # be skipped: it runs even when `pinned container image` failed (`!cancelled()`)
   # and then fails: with no image the job either cannot start its container
   # (a failed job) or runs on the runner itself, where its first step fails.
   visual-tests:
     name: visual tests
-    needs: visual-tests-image
+    needs: pinned-image
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     container:
-      image: ${{ needs.visual-tests-image.outputs.image }}
+      image: ${{ needs.pinned-image.outputs.image }}
       options: --ipc=host
     steps:
       - name: Check the pinned container image
         env:
-          IMAGE_JOB: ${{ needs.visual-tests-image.result }}
-          IMAGE: ${{ needs.visual-tests-image.outputs.image }}
+          IMAGE_JOB: ${{ needs.pinned-image.result }}
+          IMAGE: ${{ needs.pinned-image.outputs.image }}
         run: |
           if [ "$IMAGE_JOB" != success ] || [ -z "$IMAGE" ]; then
-            echo "::error::The pinned container image could not be read from pnpm-lock.yaml (job 'visual tests image': $IMAGE_JOB). Nothing was compared; fix that job and run the check again."
+            echo "::error::The pinned container image could not be read from pnpm-lock.yaml (job 'pinned container image': $IMAGE_JOB). Nothing was compared; fix that job and run the check again."
             exit 1
           fi
 

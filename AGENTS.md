@@ -125,6 +125,9 @@ Edit it there, never here._
 - Vitest (jsdom) + Testing Library
 - Storybook 10, hosted on Render (https://pharos-react-storybook.onrender.com),
   with a preview per pull request
+- Story tests: every story's `play` and axe run with Vitest browser mode in
+  Chromium, WebKit and Firefox, in the pinned Playwright container, one CI
+  check per engine (see _Story tests_)
 - Visual tests: every story captured after its `play` with Vitest browser mode
   (`toMatchScreenshot`) in the pinned Playwright container, compared with the
   reference PNGs committed under `tests/visual/references/` (see _Visual tests_)
@@ -306,6 +309,34 @@ PR-gating, but deliberately **not** part of `pnpm test` nor `release.yml`
 story runner). **Rule #8: every component must be wired into this harness with
 a flow.**
 
+## Story tests
+
+Every story is also an interaction and accessibility test: the `storybook`
+Vitest project (`vitest.config.ts`) renders it, runs its `play` and runs axe
+against it (`a11y.test: 'error'` in `.storybook/preview.ts`) in each of the
+three browser engines people use — Chromium (Chrome, Edge, Chrome on Android),
+WebKit (Safari, and every browser on iOS) and Gecko (Firefox). Each engine is
+its own project: `storybook (chromium)`, `storybook (webkit)`,
+`storybook (firefox)`.
+
+- **Only in the pinned container**, the same image as the visual tests (it
+  carries the three engines of the Playwright version `pnpm-lock.yaml`
+  installs). `pnpm test:storybook` runs the three through Docker
+  (`scripts/story-tests.sh`); `pnpm test:storybook --browser firefox
+src/components/Dialog.stories.tsx` runs one engine and one file.
+- **One check per engine.** CI runs the `story-tests` job once per engine,
+  without cancelling the others when one fails, so a change that breaks one
+  engine fails only that engine's check: `story accessibility (axe)`
+  (Chromium, the name main's ruleset requires), `story accessibility (axe) on
+webkit` and `story accessibility (axe) on firefox`. The WebKit and Firefox
+  checks run on every change without blocking the merge until they give the
+  same result in three complete runs in a row; then the ruleset requires them.
+- **What differs between engines is the engine's, not the test's.** A `play`
+  asserts what a person sees and can do, in a way that holds in every engine:
+  for instance, a point probed with `elementFromPoint` lies inside the
+  element's rounded corners, since Firefox's hit testing follows the curve and
+  Chromium's does not.
+
 ## Visual tests
 
 Every story is a visual test; Chromatic is no longer used. The `visual` Vitest
@@ -465,7 +496,9 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 
 - `pnpm build` — compile the library to `dist/` and run `verify:dist-types`.
 - `pnpm test` — Vitest (jsdom) unit suite.
-- `pnpm test:storybook` — story a11y (axe) in a real Chromium (needs Playwright).
+- `pnpm test:storybook` — every story's `play` and axe in Chromium, WebKit and
+  Firefox, in the pinned Playwright container (needs Docker);
+  `--browser <engine>` runs one engine.
 - `pnpm test:visual` — every story compared with its reference capture, in the
   pinned Playwright container (needs Docker). `pnpm test:visual:update`
   rewrites the references after an intended change and deletes the orphans;
