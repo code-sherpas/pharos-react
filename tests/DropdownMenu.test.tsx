@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   DropdownMenu,
@@ -184,5 +184,104 @@ describe('DropdownMenu', () => {
 
     await user.keyboard('{ArrowUp}');
     await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Project 40' })).toHaveFocus());
+  });
+
+  // Safari, as the content scrolls under a mouse that stays still, sends a
+  // made-up `mousemove` to whatever is now under it, at the same place as the
+  // last one. The option the arrow keys reached keeps the highlight; only a
+  // real move of the mouse takes it (ARIA APG menu). The real scroll and
+  // Safari's event need a browser: examples/saas-demo's e2e/low-window.spec.ts
+  // drives them in every profile.
+  describe('with the mouse resting over the menu', () => {
+    function renderLongMenu(onMouseMove?: () => void) {
+      render(
+        <DropdownMenu>
+          <DropdownMenuTrigger>Workspace</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {['Alpha', 'Beta', 'Gamma', 'Delta'].map(function workspaceItem(name) {
+              return (
+                <DropdownMenuItem key={name} onMouseMove={onMouseMove}>
+                  {name}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>,
+      );
+    }
+
+    async function openWithTheKeyboard(user: ReturnType<typeof userEvent.setup>) {
+      screen.getByRole('button', { name: 'Workspace' }).focus();
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(item('Alpha')).toHaveFocus());
+    }
+
+    function item(name: string) {
+      return screen.getByRole('menuitem', { name });
+    }
+
+    it('keeps the option the arrows reached when a move comes where the mouse already was', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      await waitFor(() => expect(item('Beta')).toHaveFocus());
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      fireEvent.scroll(screen.getByRole('menu'));
+      fireEvent.mouseMove(item('Gamma'), { clientX: 40, clientY: 60 });
+      expect(item('Delta')).toHaveFocus();
+    });
+
+    it('moves the highlight to the option under the mouse when the mouse really moves', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      fireEvent.mouseMove(item('Gamma'), { clientX: 40, clientY: 61 });
+      await waitFor(() => expect(item('Gamma')).toHaveFocus());
+    });
+
+    it('keeps the option when the content scrolled under a mouse the menu never saw move', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      fireEvent.scroll(screen.getByRole('menu'));
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      expect(item('Delta')).toHaveFocus();
+
+      // That move gave the mouse's place: the next one, somewhere else, is real.
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 64 });
+      await waitFor(() => expect(item('Beta')).toHaveFocus());
+    });
+
+    it('highlights the option under the mouse on its first move when nothing scrolled', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+
+      fireEvent.mouseMove(item('Gamma'), { clientX: 40, clientY: 60 });
+      await waitFor(() => expect(item('Gamma')).toHaveFocus());
+    });
+
+    it('still hands every move to the item’s own onMouseMove', async () => {
+      const user = userEvent.setup();
+      const onMouseMove = vi.fn();
+      renderLongMenu(onMouseMove);
+      await openWithTheKeyboard(user);
+
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      fireEvent.mouseMove(item('Gamma'), { clientX: 40, clientY: 60 });
+      expect(onMouseMove).toHaveBeenCalledTimes(2);
+    });
   });
 });

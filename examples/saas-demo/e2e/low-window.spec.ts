@@ -96,6 +96,65 @@ for (const window of LOW_WINDOWS) {
       await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     });
 
+    // A mouse that rests over the menu while the arrow keys scroll it does not
+    // take the option they reached: only a real move of the mouse does. Safari
+    // sends a made-up `mousemove` to whatever the scroll brings under a still
+    // mouse, a moment after the scroll.
+    test('with the mouse resting over the account menu, the arrow keys keep the option they reached', async ({
+      page,
+    }) => {
+      await page.getByRole('button', { name: 'Account menu' }).focus();
+      await page.keyboard.press('Enter');
+      const menu = page.getByRole('menu');
+      await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+      expect(await scrollsItsContent(menu), 'the menu has more than fits').toBe(true);
+
+      const middle = await middleOf(menu);
+      await page.mouse.move(middle.x, middle.y);
+      await page.keyboard.press('Home');
+      const signOut = page.getByRole('menuitem', { name: 'Sign out' });
+      await pressDownUntilFocused(page, signOut);
+      await afterTheMadeUpMove(page);
+      await expect(signOut).toBeFocused();
+
+      // A real move still takes the highlight to the option under the mouse.
+      const moved = { x: middle.x, y: middle.y + 4 };
+      await page.mouse.move(moved.x, moved.y);
+      await expect.poll(() => page.evaluate(focusIsUnderTheMouse, moved)).toBe(true);
+      await expect(signOut).not.toBeFocused();
+      await page.keyboard.press('End');
+      await expect(signOut).toBeFocused();
+      await afterTheMadeUpMove(page);
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    });
+
+    // The same when the mouse came to rest there before the menu opened, so
+    // the menu never saw where it is.
+    test('with the mouse resting where the account menu opens, the arrow keys keep the option they reached', async ({
+      page,
+    }) => {
+      const trigger = page.getByRole('button', { name: 'Account menu' });
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      const menu = page.getByRole('menu');
+      await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+      const middle = await middleOf(menu);
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+
+      await page.mouse.move(middle.x, middle.y);
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeFocused();
+      const signOut = page.getByRole('menuitem', { name: 'Sign out' });
+      await pressDownUntilFocused(page, signOut);
+      await afterTheMadeUpMove(page);
+      await expect(signOut).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    });
+
     test('the mouse wheel reaches the account menu’s last option', async ({ page }) => {
       test.skip(!hasMouseWheel(page), NO_WHEEL);
       await page.getByRole('button', { name: 'Account menu' }).click();
@@ -188,6 +247,37 @@ test.describe('In a window with room to spare (1280×900)', () => {
     expect((await boxOf(popover)).top).toBeGreaterThanOrEqual((await boxOf(bell)).bottom);
   });
 });
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+async function middleOf(surface: Locator): Promise<Point> {
+  const box = await boxOf(surface);
+  return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+}
+
+/**
+ * Safari sends its made-up `mousemove` a moment after the content stops moving
+ * under a still mouse: two frames, then 300ms, leave it time to arrive.
+ */
+async function afterTheMadeUpMove(page: Page) {
+  await page.evaluate(function twoFrames() {
+    return new Promise(function waitTwoFrames(resolve) {
+      requestAnimationFrame(function firstFrame() {
+        requestAnimationFrame(resolve);
+      });
+    });
+  });
+  await page.waitForTimeout(300);
+}
+
+/** Whether the focused option is the one under the mouse at the point given. */
+function focusIsUnderTheMouse(point: Point): boolean {
+  const under = document.elementFromPoint(point.x, point.y)?.closest('[role="menuitem"]');
+  return under != null && under === document.activeElement;
+}
 
 function atTheStart(element: Element): boolean {
   return element.scrollTop === 0;

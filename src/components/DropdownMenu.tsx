@@ -4,6 +4,11 @@ import type { ComponentProps } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
+import {
+  StationaryPointerProvider,
+  useStationaryPointer,
+  useStationaryPointerOfLayer,
+} from '../lib/useStationaryPointer';
 import styles from './DropdownMenu.module.css';
 
 /**
@@ -96,6 +101,7 @@ export function DropdownMenuContent({
   ...rest
 }: DropdownMenuContentProps) {
   const collisionPadding = useSafeAreaCollisionPadding();
+  const stationaryPointer = useStationaryPointer();
   return (
     <Menu.Portal>
       <Menu.Positioner
@@ -110,7 +116,9 @@ export function DropdownMenuContent({
           className={cn(styles.content, className)}
           {...rest}
         >
-          {children}
+          <StationaryPointerProvider value={stationaryPointer}>
+            {children}
+          </StationaryPointerProvider>
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>
@@ -125,6 +133,12 @@ DropdownMenuContent.displayName = 'DropdownMenuContent';
  * destructive Button uses, and the equivalent of shadcn's destructive
  * item variant. By default a click closes the menu (`closeOnClick`);
  * pass `closeOnClick={false}` for rows that should keep it open.
+ *
+ * The mouse highlights a row only when it really moves: a mouse resting over
+ * the menu while the arrow keys scroll it leaves the highlight on the row the
+ * keys reached, in Safari too (which sends a `mousemove` with no movement when
+ * the rows scroll under the mouse). The row's own `onMouseMove` still gets
+ * every move.
  */
 export interface DropdownMenuItemProps extends ComponentProps<typeof Menu.Item> {
   /**
@@ -137,12 +151,22 @@ export interface DropdownMenuItemProps extends ComponentProps<typeof Menu.Item> 
 export function DropdownMenuItem({
   variant = 'default',
   className,
+  onMouseMove,
   ...rest
 }: DropdownMenuItemProps) {
+  const stationaryPointer = useStationaryPointerOfLayer();
+  const highlightOnRealMovesOnly: DropdownMenuItemProps['onMouseMove'] =
+    function highlightOnRealMovesOnly(event) {
+      onMouseMove?.(event);
+      // Safari's made-up move, as the content scrolls under a still mouse,
+      // must not take the highlight from the item reached with the keyboard.
+      if (stationaryPointer.isStationary(event.nativeEvent)) event.preventBaseUIHandler();
+    };
   return (
     <Menu.Item
       data-pharos-variant={variant}
       className={cn(styles.item, variant === 'destructive' && styles.itemDestructive, className)}
+      onMouseMove={highlightOnRealMovesOnly}
       {...rest}
     />
   );
