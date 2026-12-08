@@ -97,11 +97,12 @@
   );
   overflow-y: auto;
   /* Sizes of the pinned header and footer, measured by the content part
-   * (usePinnedEdges), plus the reach of the edge shadow cast under (over)
-   * them (`spacing.3`): the browser keeps a control it reveals for the
-   * focus, ring included, clear of them and of the shadow (WCAG 2.4.11). */
-  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-3))
-    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-3));
+   * (usePinnedEdges), plus the room that keeps a focused control's ring clear
+   * of the edge shadow cast under (over) them (`spacing.4`, see
+   * `lib/scrollEdge.module.css`): the browser keeps a control it reveals for
+   * the focus, ring included, clear of them and of the shadow (WCAG 2.4.11). */
+  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-4))
+    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-4));
 
   display: flex;
   flex-direction: column;

@@ -4,10 +4,11 @@
  * the layers (Dialog, AlertDialog, Sheet, SidePanel) so the same side gets the
  * same signal everywhere (D8 of the scrollable-zone task). Its value is
  * pharos-tokens' `shadow.scroll-edge-top` / `shadow.scroll-edge-bottom`
- * (1.4.0, D44).
+ * (1.4.1, D44: `0 ±6px 8px -4px rgb(0 0 0 / 0.16)`).
  *
- * A transparent strip casts it: the tokens' -4px spread erases the shadow of
- * anything shorter than 9px, and the strip itself paints nothing (an outer
+ * A transparent strip casts it: the tokens' -4px spread leaves too little
+ * shadow to see under a strip of 10px or less (the tokens ask for more than
+ * 10px), and the strip itself paints nothing (an outer
  * shadow is never painted under its own box), so only the shadow that falls
  * past the strip's far side shows. The top strip sits just above the edge it
  * marks and casts downwards; the bottom one just below and casts upwards.
@@ -17,9 +18,12 @@
 
 .shadow {
   z-index: 1;
-  /* At least 9px for the shadow to show. The shadow reaches about 8px past
-   * the strip: what the users' `scroll-padding` keeps a focused control
-   * clear of (WCAG 2.4.11). */
+  /* More than 10px for the shadow to show (`spacing.3`, 12px). Measured in
+   * Chromium, it then darkens white for 10px past the strip (255 → 241 at
+   * the strip, 254 at 9px, nothing at 10px). A focused control's ring takes
+   * 4px around it, so the users' `scroll-padding` keeps the control
+   * `spacing.4` (16px) from the edge: its ring ends 2px clear of the shadow
+   * (WCAG 2.4.11). */
   height: var(--pharos-spacing-3);
   pointer-events: none;
   opacity: 0;

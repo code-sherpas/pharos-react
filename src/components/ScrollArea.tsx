@@ -124,8 +124,8 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
  *   (the window grows), it stays reachable until the focus leaves it, so the
  *   focus never falls to the page.
  * - **A control focused near an edge is never left under the shadow**
- *   (WCAG 2.4.11): the zone's `scroll-padding` is the shadow's size, and the
- *   control is scrolled clear of it.
+ *   (WCAG 2.4.11): the zone's `scroll-padding` is the shadow's reach plus a
+ *   focus ring, and the control is scrolled clear of it.
  *
  * Its state is exposed on the scrolling element with stable attributes, the
  * same ones Dialog, AlertDialog, Sheet and SidePanel use:

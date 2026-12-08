@@ -10,12 +10,21 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export const MIN_BODY = 48;
 
 /**
- * How far a focused control is kept from a pinned edge (the panel's
- * `scroll-padding`, `spacing.3`): the reach of the edge shadow cast under the
- * header or over the footer (about 8px) plus the focus ring (4px), so the
- * control and its ring are never under it (WCAG 2.4.11).
+ * How far past its edge the edge shadow darkens what lies under it, with
+ * pharos-tokens 1.4.1 (`0 ±6px 8px -4px rgb(0 0 0 / 0.16)`) cast by the 12px
+ * strip: measured in Chromium, 10px.
  */
-export const CLEAR_OF_THE_SHADOW = 12;
+export const SHADOW_REACH = 10;
+
+/** How far a focus ring reaches around its control (2px halo + 2px ring). */
+export const FOCUS_RING = 4;
+
+/**
+ * How far a focused control is kept from a pinned edge (the panel's
+ * `scroll-padding`, `spacing.4`): at least the shadow's reach plus the focus
+ * ring, so the control and its ring are never under it (WCAG 2.4.11).
+ */
+export const CLEAR_OF_THE_SHADOW = 16;
 
 /** Waits for the layer's opening motion to end. */
 export async function settle(panel: Locator) {
@@ -84,8 +93,8 @@ export function focusInView(page: Page): Promise<true | string> {
         return `partly hidden: ${where}, ${body}`;
       }
       // Where an edge shows its shadow, the control lands the scroll padding
-      // away from it: its ring (4px) ends where the shadow's reach (about
-      // 8px) does, never under it.
+      // away from it: its ring (4px) ends past the shadow's reach (10px),
+      // never under it.
       const clear = clearOfTheShadow;
       const fitsClear = box.height + 2 * clear <= bottom - top;
       const ringClear = clear - 1;

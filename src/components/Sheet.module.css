@@ -184,12 +184,13 @@
  * nothing scrolls into view through it. */
 
 /* Sizes of the pinned header and footer, measured by usePinnedEdges, plus
- * the reach of the edge shadow cast under (over) them (`spacing.3`): the
+ * the room that keeps a focused control's ring clear of the edge shadow cast
+ * under (over) them (`spacing.4`, see `lib/scrollEdge.module.css`): the
  * browser keeps a control it reveals for the focus, ring included, clear of
  * them and of the shadow (WCAG 2.4.11). */
 .pinnedEdges {
-  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-3))
-    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-3));
+  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-4))
+    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-4));
 }
 
 /* «First» and «last» below skip what renders nothing — a hidden input (a
