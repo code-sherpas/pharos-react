@@ -74,7 +74,13 @@ export function Shell({ user, onSignOut }: { user: string; onSignOut: () => void
         <TaxonomyPage />
       ) : (
         <main className="shell-main">
-          {page === 'dashboard' && <DashboardPage user={user} />}
+          {page === 'dashboard' && (
+            <DashboardPage
+              user={user}
+              canOpenMember={canOpenMember}
+              onNavigate={navigateInsideTeam}
+            />
+          )}
           {page === 'team' && teamView.kind === 'member' && viewedMember && (
             <MemberPage member={viewedMember} onNavigate={navigateInsideTeam} />
           )}

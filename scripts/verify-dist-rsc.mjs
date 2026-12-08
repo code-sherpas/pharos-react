@@ -37,6 +37,7 @@ const CLIENT = [
   'DropdownMenu',
   'Popover',
   'RadioGroup',
+  'ScrollArea',
   'Select',
   'Sheet',
   'SidePanel',

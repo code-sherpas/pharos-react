@@ -34,6 +34,7 @@ import {
   Spinner,
   spinnerVariants,
   Separator,
+  ScrollArea,
   LanguagesIcon,
   Card,
   CardHeader,
@@ -116,6 +117,7 @@ import {
   type TextareaProps,
   type SpinnerProps,
   type SeparatorProps,
+  type ScrollAreaProps,
   type LanguagesIconProps,
   type CardProps,
   type AvatarProps,
@@ -169,6 +171,7 @@ import { Input as InputDeep } from '../dist/components/Input.js';
 import { Textarea as TextareaDeep } from '../dist/components/Textarea.js';
 import { Spinner as SpinnerDeep } from '../dist/components/Spinner.js';
 import { Separator as SeparatorDeep } from '../dist/components/Separator.js';
+import { ScrollArea as ScrollAreaDeep } from '../dist/components/ScrollArea.js';
 import { LanguagesIcon as LanguagesIconDeep } from '../dist/icons/LanguagesIcon.js';
 import { Card as CardDeep } from '../dist/components/Card.js';
 import { Avatar as AvatarDeep } from '../dist/components/Avatar.js';
@@ -227,6 +230,8 @@ const _alertTitleProps: AlertTitleProps = { render: createElement('h3') };
 // The navigation region must be named; `render` hands a level to a router link.
 const _breadcrumbProps: BreadcrumbProps = { 'aria-label': 'Breadcrumb' };
 const _breadcrumbLinkProps: BreadcrumbLinkProps = { render: createElement('a', { href: '/' }) };
+// While it overflows the zone is a region: its name is required.
+const _scrollAreaProps: ScrollAreaProps = { 'aria-label': 'Brief summary' };
 const _alertDialogActionProps: AlertDialogActionProps = { intent: 'destructive' };
 const _buttonPropsDeep: ButtonPropsDeep = { intent: 'secondary' };
 
@@ -280,6 +285,7 @@ export const _smoke = [
   Spinner,
   spinnerVariants,
   Separator,
+  ScrollArea,
   LanguagesIcon,
   Card,
   CardHeader,
@@ -341,6 +347,8 @@ export const _smoke = [
   TextareaDeep,
   SpinnerDeep,
   SeparatorDeep,
+  ScrollAreaDeep,
+  _scrollAreaProps,
   LanguagesIconDeep,
   CardDeep,
   AvatarDeep,

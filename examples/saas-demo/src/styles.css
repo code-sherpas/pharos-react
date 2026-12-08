@@ -125,6 +125,37 @@ body {
   margin: var(--pharos-spacing-6, 1.5rem) 0;
 }
 
+.activity {
+  margin-block-end: var(--pharos-spacing-6, 1.5rem);
+}
+
+/* No footer: the content carries the card's bottom padding. */
+.activity-content {
+  padding-block-end: var(--pharos-spacing-6, 1.5rem);
+}
+
+.activity-title {
+  margin: 0;
+  font: inherit;
+}
+
+/* The zone's height is the application's: about six entries. */
+.activity-zone {
+  max-height: 15rem;
+}
+
+.activity-list {
+  margin: 0;
+  /* Room for the zone's focus ring, drawn just inside its edge. */
+  padding: 0 var(--pharos-spacing-2, 0.5rem);
+  list-style: none;
+}
+
+.activity-list li {
+  padding-block: var(--pharos-spacing-2, 0.5rem);
+  border-block-end: 1px solid var(--pharos-color-neutral-200);
+}
+
 .stat {
   font-size: 1.75rem;
   font-weight: 700;

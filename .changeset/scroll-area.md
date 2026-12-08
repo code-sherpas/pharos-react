@@ -1,0 +1,15 @@
+---
+'@code-sherpas/pharos-react': major
+'@examples/saas-demo': patch
+---
+
+Requires `@code-sherpas/pharos-tokens` `^1.4.0` (was `^1.3.0`): `ScrollArea` reads the scroll-edge shadows that pharos-tokens 1.4.0 publishes (`shadow.scroll-edge-top` and `shadow.scroll-edge-bottom`, decision D44). This peer bump is the only breaking change: no component, prop or variant changes. Install pharos-tokens 1.4.0 alongside this release: `pnpm add @code-sherpas/pharos-react@^6 @code-sherpas/pharos-tokens@^1.4`.
+
+Add `ScrollArea`: a zone of limited height whose content scrolls inside it, which shows without the person having to try that there is more content, and on which side. Deep import `@code-sherpas/pharos-react/ScrollArea`.
+
+- The system's scrollbar is never hidden nor replaced: it shows whenever the person's system shows it.
+- A shadow marks each edge past which content remains, only while some does; it fades in by its opacity, nothing moves, and it lets clicks through.
+- While its content overflows, the zone is a `role="region"` named by the consumer — `aria-label` or `aria-labelledby`, required by the type — that Tab reaches (`tabindex="0"`) with a visible focus ring, and that the arrows, Page Up, Page Down, Home and End scroll. While its content fits it is a plain `div`.
+- A control focused near an edge is scrolled clear of the shadow (`scroll-padding`, WCAG 2.4.11).
+- `data-pharos-scrollable`, `data-pharos-overflow-top` and `data-pharos-overflow-bottom` on the scrolling element (`data-pharos-slot="scroll-area-viewport"`) say where content remains; measured again when it scrolls or when it or its content change size.
+- Its height is the consumer's (`height` or `max-height` through `className` or `style`).

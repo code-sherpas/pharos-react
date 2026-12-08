@@ -1,0 +1,86 @@
+/* ScrollArea.module.css
+ *
+ * Per-component CSS Modules definition (Decision D9). A zone whose content
+ * scrolls inside it: the system's scrollbar is never hidden nor restyled, and
+ * a shadow marks each edge past which content remains
+ * (`shadow.scroll-edge-top` / `shadow.scroll-edge-bottom`, pharos-tokens
+ * 1.4.0, D44).
+ *
+ * The shadows are cast by two transparent strips just outside the zone, one
+ * above it and one below it, painted over the content: the tokens' -4px
+ * spread erases the shadow of anything shorter than 9px, and the strip itself
+ * paints nothing, so only the shadow that falls into the zone shows. The root
+ * clips what lies outside it (`overflow: clip`, which is not a scroll
+ * container, so focusing a control never scrolls it), so the strips neither
+ * paint nor stretch the page.
+ */
+
+.root {
+  /* The strips' size: at least 9px for the shadow to show, and how far the
+   * shadow reaches into the zone at most, which `scroll-padding` keeps the
+   * focused control clear of (WCAG 2.4.11). */
+  --scroll-edge-size: var(--pharos-spacing-3);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The consumer's `height` or `max-height` bounds the viewport. */
+  min-height: 0;
+  overflow: clip;
+  /* The strips and the viewport stack among themselves, never with the page. */
+  isolation: isolate;
+}
+
+.viewport {
+  position: relative;
+  z-index: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Both axes: content wider than the zone stays reachable (WCAG 1.4.10).
+   * The system's own scrollbar, always — no `scrollbar-width`, no
+   * `::-webkit-scrollbar` (D2 of the task). */
+  overflow: auto;
+  scroll-padding-block: var(--scroll-edge-size);
+}
+
+/* Only while it overflows is the viewport focusable (the component sets
+ * `tabindex` then). The ring is drawn inside, where the root's clip leaves it
+ * whole, and an outline paints over the content. */
+.viewport:focus-visible {
+  outline: 2px solid var(--pharos-color-primary-600);
+  outline-offset: -2px;
+}
+
+.edge {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  height: var(--scroll-edge-size);
+  pointer-events: none;
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: var(--pharos-duration-normal);
+  transition-timing-function: var(--pharos-easing-out);
+}
+
+.edgeTop {
+  bottom: 100%;
+  box-shadow: var(--pharos-shadow-scroll-edge-top);
+}
+
+.edgeBottom {
+  top: 100%;
+  box-shadow: var(--pharos-shadow-scroll-edge-bottom);
+}
+
+.viewport[data-pharos-overflow-top] ~ .edgeTop,
+.viewport[data-pharos-overflow-bottom] ~ .edgeBottom {
+  opacity: 1;
+}
+
+/* The shadow only fades, it never moves; with reduced motion it does not
+ * even fade. */
+@media (prefers-reduced-motion: reduce) {
+  .edge {
+    transition: none;
+  }
+}
