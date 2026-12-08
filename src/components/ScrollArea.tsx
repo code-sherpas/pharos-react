@@ -9,6 +9,8 @@ import {
   type Ref,
 } from 'react';
 import { cn } from '../lib/cn';
+import { FITS, measureOverflow, sameOverflow, type Overflow } from '../lib/overflow';
+import { ScrollEdgeShadow } from '../lib/ScrollEdgeShadow';
 import styles from './ScrollArea.module.css';
 
 /**
@@ -31,49 +33,6 @@ export type ScrollAreaProps = Omit<
   'aria-label' | 'aria-labelledby' | 'role' | 'tabIndex'
 > &
   ScrollAreaRequiredName;
-
-/** Where the zone's content lies past what it shows. */
-interface Overflow {
-  /** The content is taller or wider than the zone: there is something to scroll. */
-  readonly reachable: boolean;
-  /** The content is taller than the zone. */
-  readonly scrollable: boolean;
-  /** Some content lies above what is shown. */
-  readonly top: boolean;
-  /** Some content lies below what is shown. */
-  readonly bottom: boolean;
-}
-
-const FITS: Overflow = { reachable: false, scrollable: false, top: false, bottom: false };
-
-/**
- * How far, in CSS pixels, the content must run past an edge to count. Zoom
- * and fractional layouts leave the scroll position a fraction short of the
- * end; that is not content left to read.
- */
-const TOLERANCE = 1;
-
-/** Where the content of the scrolling element lies past what it shows. */
-function measureOverflow(viewport: HTMLElement): Overflow {
-  const hidden = viewport.scrollHeight - viewport.clientHeight;
-  const wider = viewport.scrollWidth - viewport.clientWidth > TOLERANCE;
-  if (hidden <= TOLERANCE) return wider ? { ...FITS, reachable: true } : FITS;
-  return {
-    reachable: true,
-    scrollable: true,
-    top: viewport.scrollTop > TOLERANCE,
-    bottom: hidden - viewport.scrollTop > TOLERANCE,
-  };
-}
-
-function sameOverflow(a: Overflow, b: Overflow): boolean {
-  return (
-    a.reachable === b.reachable &&
-    a.scrollable === b.scrollable &&
-    a.top === b.top &&
-    a.bottom === b.bottom
-  );
-}
 
 /** Gives the element to the consumer's ref too, whichever kind it is. */
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
@@ -246,18 +205,8 @@ export function ScrollArea({
       >
         {children}
       </div>
-      <div
-        aria-hidden="true"
-        data-pharos-slot="scroll-area-shadow"
-        data-pharos-edge="top"
-        className={cn(styles.edge, styles.edgeTop)}
-      />
-      <div
-        aria-hidden="true"
-        data-pharos-slot="scroll-area-shadow"
-        data-pharos-edge="bottom"
-        className={cn(styles.edge, styles.edgeBottom)}
-      />
+      <ScrollEdgeShadow edge="top" slot="scroll-area-shadow" className={styles.edgeTop} />
+      <ScrollEdgeShadow edge="bottom" slot="scroll-area-shadow" className={styles.edgeBottom} />
     </div>
   );
 }

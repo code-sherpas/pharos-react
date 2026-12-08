@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 import {
   MIN_BODY,
+  expectEdgeShadows,
   focusInView,
   goAroundAndCheckFocus,
   isOnTop,
@@ -19,7 +20,10 @@ import {
 // keyboard reaches is never covered by the pinned header or footer (WCAG
 // 2.4.11). When they would leave the body less than 3rem (320×200 here),
 // nothing is pinned and the whole panel scrolls, so every part of it stays
-// reachable. With room to spare the panel looks as it always did.
+// reachable. While it scrolls, a shadow marks each side past which content
+// remains, under the header or over the footer (or on the panel's own edge
+// when nothing is pinned), and only that side. With room to spare the panel
+// looks as it always did.
 const LOW_WINDOWS = [
   { width: 844, height: 390 },
   { width: 1038, height: 485 },
@@ -104,6 +108,9 @@ async function scrollToTheEndKeepingEdges(page: Page, layer: Layer) {
   const footerBefore = (await footer.boundingBox())!;
   const overflow = await overflowOf(panel);
   expect(overflow).toBeGreaterThan(0);
+  // From the start, more lies below: the shadow over the footer only.
+  await scrollPanelBy(panel, -10_000);
+  await expectEdgeShadows(panel, { top: false, bottom: true });
   await panel.hover();
   await page.mouse.wheel(0, overflow + 100);
   await expect
@@ -112,6 +119,8 @@ async function scrollToTheEndKeepingEdges(page: Page, layer: Layer) {
 
   expect(await header.boundingBox()).toEqual(headerBefore);
   expect(await footer.boundingBox()).toEqual(footerBefore);
+  // At the end, only what was read lies above: the shadow under the header only.
+  await expectEdgeShadows(panel, { top: true, bottom: false });
   expect(await isOnTop(title)).toBe(true);
   expect(await isOnTop(action)).toBe(true);
   const lastBottom = await footer.evaluate(function bottomOfWhatPrecedes(node) {
@@ -216,6 +225,13 @@ test.describe('In a 320×200 window', () => {
       const layer = await openExport(page, side);
       await expect(layer.panel).toHaveAttribute('data-pharos-scrollable', '');
       expect(await bodyRoom(layer)).toBeLessThan(MIN_BODY);
+      // Nothing pinned: the shadow marks the panel's own edges, by side.
+      await scrollPanelBy(layer.panel, -10_000);
+      await expectEdgeShadows(layer.panel, { top: false, bottom: true });
+      await scrollPanelBy(layer.panel, 40);
+      await expectEdgeShadows(layer.panel, { top: true, bottom: true });
+      await scrollPanelBy(layer.panel, 10_000);
+      await expectEdgeShadows(layer.panel, { top: true, bottom: false });
       await everyPartReachable(layer, [
         layer.title,
         layer.panel.getByText('Every project, with its tasks and milestones'),
@@ -231,13 +247,14 @@ test.describe('In a 320×200 window', () => {
 test.describe('In a tall window', () => {
   test.use({ viewport: TALL });
 
-  // Nothing scrolls, so the Sheet looks as it always did: no rule between the
-  // pinned edges and the list, and starting the export works.
+  // Nothing scrolls, so the Sheet looks as it always did: no shadow between
+  // the pinned edges and the list, and starting the export works.
   for (const side of SIDES) {
     test(`a Sheet from the ${side} that fits looks as before`, async ({ page }) => {
       const { panel, header, footer, action } = await openExport(page, side);
       await expect(panel).not.toHaveAttribute('data-pharos-scrollable');
       expect(await overflowOf(panel)).toBeLessThanOrEqual(1);
+      await expectEdgeShadows(panel, { top: false, bottom: false });
       await expect(header).toHaveCSS('border-bottom-width', '0px');
       await expect(footer).toHaveCSS('border-top-width', '0px');
       await action.click();
@@ -247,7 +264,8 @@ test.describe('In a tall window', () => {
   }
 
   // The New project Sheet, short, in a tall window: the header took over the
-  // panel's top padding, so it starts where the panel does, and there is no rule.
+  // panel's top padding, so it starts where the panel does, and there is no
+  // shadow.
   test('the New project Sheet, which fits, looks as before', async ({ page }) => {
     await signIn(page);
     await page.getByRole('button', { name: 'New project' }).click();
@@ -257,6 +275,7 @@ test.describe('In a tall window', () => {
     await expect(panel).not.toHaveAttribute('data-pharos-scrollable');
     const header = panel.locator('[data-pharos-slot="sheet-header"]');
     expect((await header.boundingBox())!.y).toBeCloseTo((await panel.boundingBox())!.y, 0);
+    await expectEdgeShadows(panel, { top: false, bottom: false });
     await expect(header).toHaveCSS('border-bottom-width', '0px');
   });
 });

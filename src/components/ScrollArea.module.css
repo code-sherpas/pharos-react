@@ -7,18 +7,18 @@
  * 1.4.0, D44).
  *
  * The shadows are cast by two transparent strips just outside the zone, one
- * above it and one below it, painted over the content: the tokens' -4px
- * spread erases the shadow of anything shorter than 9px, and the strip itself
- * paints nothing, so only the shadow that falls into the zone shows. The root
+ * above it and one below it, painted over the content — the strip Dialog,
+ * AlertDialog, Sheet and SidePanel use too (`lib/scrollEdge.module.css`),
+ * so only the shadow that falls into the zone shows. The root
  * clips what lies outside it (`overflow: clip`, which is not a scroll
  * container, so focusing a control never scrolls it), so the strips neither
  * paint nor stretch the page.
  */
 
 .root {
-  /* The strips' size: at least 9px for the shadow to show, and how far the
-   * shadow reaches into the zone at most, which `scroll-padding` keeps the
-   * focused control clear of (WCAG 2.4.11). */
+  /* The strips' size (`lib/scrollEdge.module.css`): at least 9px for the
+   * shadow to show, and how far the shadow reaches into the zone at most,
+   * which `scroll-padding` keeps the focused control clear of (WCAG 2.4.11). */
   --scroll-edge-size: var(--pharos-spacing-3);
   position: relative;
   display: flex;
@@ -50,37 +50,23 @@
   outline-offset: -2px;
 }
 
-.edge {
+/* The edge shadows (the shared strip, `lib/scrollEdge.module.css`) sit just
+ * outside the zone, one above it and one below it. */
+.edgeTop,
+.edgeBottom {
   position: absolute;
-  z-index: 1;
   inset-inline: 0;
-  height: var(--scroll-edge-size);
-  pointer-events: none;
-  opacity: 0;
-  transition-property: opacity;
-  transition-duration: var(--pharos-duration-normal);
-  transition-timing-function: var(--pharos-easing-out);
 }
 
 .edgeTop {
   bottom: 100%;
-  box-shadow: var(--pharos-shadow-scroll-edge-top);
 }
 
 .edgeBottom {
   top: 100%;
-  box-shadow: var(--pharos-shadow-scroll-edge-bottom);
 }
 
-.viewport[data-pharos-overflow-top] ~ .edgeTop,
-.viewport[data-pharos-overflow-bottom] ~ .edgeBottom {
+.viewport[data-pharos-overflow-top] ~ [data-pharos-edge='top'],
+.viewport[data-pharos-overflow-bottom] ~ [data-pharos-edge='bottom'] {
   opacity: 1;
-}
-
-/* The shadow only fades, it never moves; with reduced motion it does not
- * even fade. */
-@media (prefers-reduced-motion: reduce) {
-  .edge {
-    transition: none;
-  }
 }

@@ -1,6 +1,13 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { MIN_BODY, focusInView, isOnTop, overflowOf, settle } from './low-window';
+import {
+  MIN_BODY,
+  expectEdgeShadows,
+  focusInView,
+  isOnTop,
+  overflowOf,
+  settle,
+} from './low-window';
 
 // A SidePanel beside the content (inline, from its 64rem breakpoint up) in a
 // low window — a small laptop window, 1038×485 — keeps its header at the top
@@ -11,8 +18,10 @@ import { MIN_BODY, focusInView, isOnTop, overflowOf, settle } from './low-window
 // 2.4.11). Crossing the breakpoint while it is open turns it into the modal
 // Sheet, which keeps all this, and back. Lower still, when the header and the
 // footer would leave the form less than 3rem, nothing is pinned and the whole
-// body scrolls, so every part of it stays reachable. With room to spare it
-// looks as it always did.
+// body scrolls, so every part of it stays reachable. While it scrolls, a
+// shadow marks each side past which content remains, under the header or
+// over the footer, and only that side. With room to spare it looks as it
+// always did.
 const LOW = { width: 1038, height: 485 };
 const PHONE_SIDEWAYS = { width: 844, height: 390 };
 const TOO_LOW = { width: 1100, height: 240 };
@@ -111,11 +120,16 @@ test.describe(`In a ${LOW.width}×${LOW.height} window`, () => {
     const footerBefore = (await panel.footer.boundingBox())!;
     const overflow = await overflowOf(panel.body);
     expect(overflow).toBeGreaterThan(0);
+    // From the start, more lies below: the shadow over the footer only.
+    await expect.poll(() => scrollTopOf(panel.body)).toBe(0);
+    await expectEdgeShadows(panel.body, { top: false, bottom: true });
     await panel.body.hover();
     await page.mouse.wheel(0, overflow + 100);
     await expect.poll(() => scrollTopOf(panel.body)).toBeGreaterThanOrEqual(overflow - 1);
     expect(await panel.header.boundingBox()).toEqual(headerBefore);
     expect(await panel.footer.boundingBox()).toEqual(footerBefore);
+    // At the end, only what was read lies above: the shadow under the header only.
+    await expectEdgeShadows(panel.body, { top: true, bottom: false });
     expect(await isOnTop(panel.title)).toBe(true);
     expect(await isOnTop(panel.action)).toBe(true);
     expect(await isOnTop(panel.aside.getByLabel('Notes'))).toBe(true);
@@ -225,12 +239,13 @@ test.describe(`In a ${TOO_LOW.width}×${TOO_LOW.height} window`, () => {
 test.describe('In a tall window', () => {
   test.use({ viewport: TALL });
 
-  // Nothing scrolls, so the panel looks as it always did: no rule between
+  // Nothing scrolls, so the panel looks as it always did: no shadow between
   // the edges and the form, and the header starts where the body does.
   test('the inline SidePanel that fits looks as before', async ({ page }) => {
     const panel = await openNewAction(page);
     await expect(panel.body).not.toHaveAttribute('data-pharos-scrollable');
     expect(await overflowOf(panel.body)).toBeLessThanOrEqual(1);
+    await expectEdgeShadows(panel.body, { top: false, bottom: false });
     await expect(panel.header).toHaveCSS('border-bottom-width', '0px');
     await expect(panel.footer).toHaveCSS('border-top-width', '0px');
     expect((await panel.header.boundingBox())!.y).toBeCloseTo(

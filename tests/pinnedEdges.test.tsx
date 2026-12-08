@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -49,6 +49,8 @@ interface Layout {
   content: number;
   /** Height the panel shows. */
   panel: number;
+  /** How far the panel is scrolled: 0 unless a test scrolls it. */
+  scrolled?: number;
 }
 
 let layout: Layout = { header: 0, footer: 0, content: 0, panel: 0 };
@@ -95,7 +97,7 @@ class SilentResizeObserver {
 const restore: Array<() => void> = [];
 
 function stubGetter(
-  name: 'offsetHeight' | 'scrollHeight' | 'clientHeight',
+  name: 'offsetHeight' | 'scrollHeight' | 'clientHeight' | 'scrollTop',
   read: (element: HTMLElement) => number,
 ) {
   const original =
@@ -106,6 +108,8 @@ function stubGetter(
     get(this: HTMLElement) {
       return read(this);
     },
+    // Base UI's scroll lock writes the page's scrollTop: the layout decides it.
+    set() {},
   });
   restore.push(function restoreGetter() {
     if (original) Object.defineProperty(HTMLElement.prototype, name, original);
@@ -126,7 +130,24 @@ beforeEach(() => {
   stubGetter('clientHeight', function shownHeight(element) {
     return isPanel(element) ? layout.panel : 0;
   });
+  stubGetter('scrollTop', function scrolledBy(element) {
+    return isPanel(element) ? (layout.scrolled ?? 0) : 0;
+  });
 });
+
+/** The person scrolls the panel to `scrolled`. */
+function scrollPanel(panel: HTMLElement, scrolled: number) {
+  layout = { ...layout, scrolled };
+  act(function dispatchScroll() {
+    panel.dispatchEvent(new Event('scroll'));
+  });
+}
+
+function shadowsOf(panel: HTMLElement) {
+  return Array.from(panel.children).filter(function isEdgeShadow(child) {
+    return child.getAttribute('data-pharos-slot') === 'scroll-edge-shadow';
+  });
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -269,6 +290,50 @@ describe.each([
     layout = { header: 145, footer: 129, content: 290, panel: 208 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-unpinned'));
+  });
+
+  it('with room to spare, no side has content past what it shows', async () => {
+    layout = { header: 90, footer: 80, content: 300, panel: 300 };
+    const panel = await open();
+    await waitFor(() => expect(panel.style.getPropertyValue('--pinned-header-size')).toBe('90px'));
+    expect(panel).not.toHaveAttribute('data-pharos-overflow-top');
+    expect(panel).not.toHaveAttribute('data-pharos-overflow-bottom');
+  });
+
+  it('says on which side content remains, as the person scrolls', async () => {
+    // 860 − 342 = 518px hidden.
+    layout = { header: 90, footer: 80, content: 860, panel: 342, scrolled: 0 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-overflow-bottom'));
+    expect(panel).not.toHaveAttribute('data-pharos-overflow-top');
+
+    scrollPanel(panel, 200);
+    expect(panel).toHaveAttribute('data-pharos-overflow-top');
+    expect(panel).toHaveAttribute('data-pharos-overflow-bottom');
+
+    // A fraction of a pixel short of the end (zoom) is the end.
+    scrollPanel(panel, 517.5);
+    expect(panel).toHaveAttribute('data-pharos-overflow-top');
+    expect(panel).not.toHaveAttribute('data-pharos-overflow-bottom');
+    // The meaning of data-pharos-scrollable does not change (D11).
+    expect(panel).toHaveAttribute('data-pharos-scrollable');
+  });
+
+  it('casts its edge shadows from the first and last of its children, hidden from assistive technology', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    const shadows = shadowsOf(panel);
+    expect(shadows.map((shadow) => shadow.getAttribute('data-pharos-edge'))).toEqual([
+      'top',
+      'bottom',
+    ]);
+    expect(panel.firstElementChild).toBe(shadows[0]);
+    expect(panel.lastElementChild).toBe(shadows[1]);
+    for (const shadow of shadows) {
+      expect(shadow).toHaveAttribute('aria-hidden', 'true');
+      // Skipped by the panel's «first» and «last» rules, which skip `[hidden]`.
+      expect(shadow).toHaveAttribute('hidden');
+    }
   });
 
   it('a control that takes the focus is brought wholly into the body', async () => {

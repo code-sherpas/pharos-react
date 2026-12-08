@@ -14,6 +14,7 @@ import { AlertDialog as BaseAlertDialog } from '@base-ui/react/alert-dialog';
 import { Button, type ButtonProps } from './Button';
 import { Spinner } from './Spinner';
 import { cn } from '../lib/cn';
+import { LayerScrollEdgeShadow } from '../lib/ScrollEdgeShadow';
 import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
 import { usePopupRef } from '../lib/usePopupRef';
 // Same look as Dialog (decision 9 of the AlertDialog task: no new tokens, the
@@ -137,6 +138,12 @@ const ALERT_DIALOG_EDGES: PinnedEdgeSlots = {
  * starts on `AlertDialogCancel`; `initialFocus` overrides it. The header and
  * the footer are pinned, like Dialog's: in a low window only what lies between
  * them scrolls, so the question and the actions stay in view.
+ *
+ * While it scrolls, a shadow marks each side past which content remains —
+ * under the header, over the footer, or on the panel's edge where nothing is
+ * pinned there — the same shadow as ScrollArea's, and only on that side:
+ * `data-pharos-overflow-top` / `data-pharos-overflow-bottom` on the panel say
+ * which, next to `data-pharos-scrollable`.
  */
 export interface AlertDialogContentProps extends ComponentProps<typeof BaseAlertDialog.Popup> {}
 
@@ -168,7 +175,9 @@ export function AlertDialogContent({
         {...rest}
         ref={setPopupRef}
       >
+        <LayerScrollEdgeShadow edge="top" />
         <CancelRefContext.Provider value={cancelRef}>{children}</CancelRefContext.Provider>
+        <LayerScrollEdgeShadow edge="bottom" />
       </BaseAlertDialog.Popup>
     </BaseAlertDialog.Portal>
   );

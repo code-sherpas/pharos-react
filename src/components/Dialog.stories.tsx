@@ -291,6 +291,51 @@ export const LowWindow: Story = {
   },
 };
 
+/**
+ * The same low window, scrolled halfway through the terms: content remains
+ * above and below, so a shadow marks both sides — under the pinned header and
+ * over the pinned footer — the same shadow as ScrollArea's. At the start only
+ * the bottom shows it, and at the end (LowWindow) only the top.
+ */
+export const LowWindowHalfway: Story = {
+  render: LowWindow.render,
+  parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: 'Join the pilot programme' });
+    await waitFor(() => expect(dialog).toHaveAttribute('data-pharos-scrollable'));
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    // The focus first goes to the checkbox at the end; then the person scrolls back up.
+    const agree = page.getByRole('checkbox', { name: 'I have read the terms of the pilot' });
+    await waitFor(() => expect(agree).toHaveFocus());
+
+    dialog.scrollTop = 0;
+    await waitFor(() => expect(dialog).toHaveAttribute('data-pharos-overflow-bottom'));
+    await expect(dialog).not.toHaveAttribute('data-pharos-overflow-top');
+
+    dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) / 2;
+    await waitFor(() => expect(dialog).toHaveAttribute('data-pharos-overflow-top'));
+    await expect(dialog).toHaveAttribute('data-pharos-overflow-bottom');
+
+    // Each shadow is cast from the pinned edge, over the body.
+    const header = dialog.querySelector('[data-pharos-slot="dialog-header"]')!;
+    const footer = dialog.querySelector('[data-pharos-slot="dialog-footer"]')!;
+    const [top, bottom] = Array.from(
+      dialog.querySelectorAll(':scope > [data-pharos-slot="scroll-edge-shadow"]'),
+    );
+    await expect(top!.getBoundingClientRect().bottom).toBeCloseTo(
+      header.getBoundingClientRect().bottom,
+      0,
+    );
+    await expect(bottom!.getBoundingClientRect().top).toBeCloseTo(
+      footer.getBoundingClientRect().top,
+      0,
+    );
+    await waitFor(() => expect(getComputedStyle(top!).opacity).toBe('1'));
+    await waitFor(() => expect(getComputedStyle(bottom!).opacity).toBe('1'));
+  },
+};
+
 /** A pharos-tokens length in CSS pixels, as the browser resolves it. */
 function tokenPixels(token: string): string {
   const probe = document.createElement('div');

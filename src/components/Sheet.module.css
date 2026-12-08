@@ -184,16 +184,18 @@
  * nothing scrolls into view through it. */
 
 /* Sizes of the pinned header and footer, measured by usePinnedEdges, plus
- * room for a focus ring: the browser keeps a control it reveals for the
- * focus, ring included, clear of them (WCAG 2.4.11). */
+ * the reach of the edge shadow cast under (over) them (`spacing.3`): the
+ * browser keeps a control it reveals for the focus, ring included, clear of
+ * them and of the shadow (WCAG 2.4.11). */
 .pinnedEdges {
-  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-1))
-    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-1));
+  scroll-padding-block: calc(var(--pinned-header-size, 0px) + var(--pharos-spacing-3))
+    calc(var(--pinned-footer-size, 0px) + var(--pharos-spacing-3));
 }
 
 /* «First» and «last» below skip what renders nothing — a hidden input (a
  * CSRF token, a server action's id), a template, a script — so a <form>
- * that starts with one still has its header first. */
+ * that starts with one still has its header first. The panel's own edge
+ * shadows are skipped as `[hidden]` too (lib/scrollEdge.module.css). */
 .pinnedEdges:has(.header) {
   padding-top: 0;
 }
@@ -320,17 +322,41 @@
 }
 
 /* While the body scrolls (`data-pharos-scrollable`, set by usePinnedEdges
- * when the content is taller than the panel), a rule and some room set the
- * pinned header and footer apart from it, so the scrolling region reads as
- * one and nothing seems cut off. */
+ * when the content is taller than the panel), some room sets the pinned
+ * header and footer apart from it. */
 .pinnedEdges[data-pharos-scrollable] .header {
   padding-bottom: var(--pharos-spacing-4);
-  border-bottom: 1px solid var(--pharos-color-border-subtle);
 }
 
 .pinnedEdges[data-pharos-scrollable] .footer {
   padding-top: var(--pharos-spacing-4);
-  border-top: 1px solid var(--pharos-color-border-subtle);
+}
+
+/* Where the edge shadows sit (lib/scrollEdge.module.css, the same as
+ * ScrollArea's): on each side past which content remains
+ * (`data-pharos-overflow-top` / `-bottom`, set by usePinnedEdges), and only
+ * there. Under the pinned header and over the pinned footer; on the panel's
+ * own edge (inside its padding's system area) where there is none, or where
+ * nothing is pinned. Offsets are from the panel's content box. */
+.pinnedEdges {
+  --layer-edge-top: calc(-1 * var(--pharos-spacing-6));
+  --layer-edge-bottom: calc(-1 * var(--pharos-spacing-6));
+}
+
+.pinnedEdges:has(.header) {
+  --layer-edge-top: var(--pinned-header-size, 0px);
+}
+
+.pinnedEdges:has(.footer) {
+  --layer-edge-bottom: var(--pinned-footer-size, 0px);
+}
+
+.pinnedEdges[data-pharos-unpinned]:has(.header) {
+  --layer-edge-top: 0px;
+}
+
+.pinnedEdges[data-pharos-unpinned]:has(.footer) {
+  --layer-edge-bottom: 0px;
 }
 
 /* Too low to pin them: when the header and the footer would leave the body

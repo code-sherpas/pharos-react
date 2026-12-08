@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 import {
+  expectEdgeShadows,
   focusInView,
   goAroundAndCheckFocus,
   isOnTop,
@@ -16,7 +17,10 @@ import {
 // centered. A control the keyboard reaches is never covered by the pinned
 // header or footer (WCAG 2.4.11). When they would leave the body less than
 // 3rem, nothing is pinned and the whole panel scrolls, so every part of it
-// stays reachable. With room to spare the panel looks as it always did.
+// stays reachable. While it scrolls, a shadow marks each side past which
+// content remains, under the header or over the footer (or on the panel's own
+// edge when nothing is pinned), and only that side; the focused control is
+// kept clear of it too. With room to spare the panel looks as it always did.
 const LOW_WINDOWS = [
   { width: 844, height: 390 },
   { width: 1038, height: 485 },
@@ -84,12 +88,17 @@ for (const size of LOW_WINDOWS) {
       const footerBefore = (await footer.boundingBox())!;
       const overflow = await overflowOf(panel);
       expect(overflow).toBeGreaterThan(0);
+      // From the start, more lies below: the shadow over the footer, none under the header.
+      await scrollPanelBy(panel, -10_000);
+      await expectEdgeShadows(panel, { top: false, bottom: true });
       // Scroll with the wheel, as a person does, to the very end.
       await panel.hover();
       await page.mouse.wheel(0, overflow + 100);
       await expect
         .poll(() => panel.evaluate((node) => node.scrollTop))
         .toBeGreaterThanOrEqual(overflow - 1);
+      // At the end, only what was read lies above.
+      await expectEdgeShadows(panel, { top: true, bottom: false });
 
       expect(await header.boundingBox()).toEqual(headerBefore);
       expect(await footer.boundingBox()).toEqual(footerBefore);
@@ -138,12 +147,18 @@ for (const size of LOW_WINDOWS.slice(0, 2)) {
 
       const headerBefore = (await header.boundingBox())!;
       const overflow = await overflowOf(panel);
+      await scrollPanelBy(panel, -10_000);
+      await expectEdgeShadows(panel, { top: false, bottom: true });
+      // Halfway, content remains on both sides.
+      await scrollPanelBy(panel, Math.round(overflow / 2));
+      await expectEdgeShadows(panel, { top: true, bottom: true });
       await panel.hover();
       await page.mouse.wheel(0, overflow + 100);
       await expect
         .poll(() => panel.evaluate((node) => node.scrollTop))
         .toBeGreaterThanOrEqual(overflow - 1);
       expect(await header.boundingBox()).toEqual(headerBefore);
+      await expectEdgeShadows(panel, { top: true, bottom: false });
       expect(await isOnTop(title)).toBe(true);
       expect(await isOnTop(action)).toBe(true);
       expect(await isOnTop(panel.getByText('Billing and plan details, if you are an admin'))).toBe(
@@ -179,6 +194,14 @@ test.describe('In a 320×256 window (400 % zoom)', () => {
     await expect(panel).toHaveAttribute('data-pharos-unpinned', '');
     await expect(header).toHaveCSS('position', 'static');
     await expect(footer).toHaveCSS('position', 'static');
+    // Nothing pinned: the shadow marks the panel's own edges.
+    await scrollPanelBy(panel, -10_000);
+    await expectEdgeShadows(panel, { top: false, bottom: true });
+    await scrollPanelBy(panel, 40);
+    await expectEdgeShadows(panel, { top: true, bottom: true });
+    await scrollPanelBy(panel, 10_000);
+    await expectEdgeShadows(panel, { top: true, bottom: false });
+    await scrollPanelBy(panel, -10_000);
     for (const part of [
       title,
       panel.getByText('You stop reaching everything below straight away.'),
@@ -230,12 +253,13 @@ test.describe('In a 320×256 window (400 % zoom)', () => {
 test.describe('In a tall window', () => {
   test.use({ viewport: TALL });
 
-  // Nothing scrolls, so the confirmation looks as it always did: no rule
+  // Nothing scrolls, so the confirmation looks as it always did: no shadow
   // between the pinned edges and the list.
   test('an AlertDialog that fits looks as before', async ({ page }) => {
     const { panel, header, footer } = await openLeave(page);
     await expect(panel).not.toHaveAttribute('data-pharos-scrollable');
     expect(await overflowOf(panel)).toBeLessThanOrEqual(1);
+    await expectEdgeShadows(panel, { top: false, bottom: false });
     await expect(header).toHaveCSS('border-bottom-width', '0px');
     await expect(footer).toHaveCSS('border-top-width', '0px');
     const box = (await panel.boundingBox())!;

@@ -21,6 +21,7 @@ import { mergeProps } from '@base-ui/react/merge-props';
 import { tokens } from '@code-sherpas/pharos-tokens';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { LayerScrollEdgeShadow } from '../lib/ScrollEdgeShadow';
 import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
 import { Sheet, SheetContent } from './Sheet';
 import sheetStyles from './Sheet.module.css';
@@ -49,7 +50,10 @@ import styles from './SidePanel.module.css';
  * as tall as the viewport below where it starts and sticky to its top while
  * the page beside it scrolls; it carries `data-pharos-scrollable` while it
  * scrolls and `data-pharos-unpinned` when the header and footer would leave
- * less than 3rem (then the whole body scrolls), like the modal form's panel.
+ * less than 3rem (then the whole body scrolls), like the modal form's panel,
+ * and `data-pharos-overflow-top` / `data-pharos-overflow-bottom` while some
+ * content lies above / below what it shows: a shadow marks that side, under
+ * the header or over the footer, the same as ScrollArea's.
  *
  * @example
  * <div style={{ display: 'flex' }}>
@@ -654,7 +658,9 @@ function InlineSurface({
         data-pharos-slot="side-panel-body"
         className={cn(styles.inlineBody, sheetStyles.pinnedEdges)}
       >
+        <LayerScrollEdgeShadow edge="top" />
         {children}
+        <LayerScrollEdgeShadow edge="bottom" />
       </div>
     </aside>
   );

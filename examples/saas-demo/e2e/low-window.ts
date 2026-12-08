@@ -9,6 +9,17 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /** The least room the pinned header and footer leave the body: 3rem (`spacing.12`). */
 export const MIN_BODY = 48;
 
+/**
+ * How far a focused control is kept from a pinned edge (the panel's
+ * `scroll-padding`, `spacing.3`): the reach of the edge shadow cast under the
+ * header or over the footer, so the control and its focus ring are never
+ * under it (WCAG 2.4.11).
+ */
+export const CLEAR_OF_THE_SHADOW = 12;
+
+/** The focus ring's reach outside the control: a 2px halo and a 2px ring. */
+const FOCUS_RING = 4;
+
 /** Waits for the layer's opening motion to end. */
 export async function settle(panel: Locator) {
   await panel.evaluate(function waitForMotion(node) {
@@ -45,37 +56,118 @@ export function overflowOf(panel: Locator): Promise<number> {
  * Returns `true`, or what is wrong.
  */
 export function focusInView(page: Page): Promise<true | string> {
-  return page.evaluate(function checkFocus() {
-    const node = document.activeElement as HTMLElement | null;
-    if (node === null) return 'nothing has the focus';
-    const panel = node.closest<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [data-pharos-slot="side-panel-body"]',
-    );
-    if (panel === null) return `${node.tagName} is outside the panel`;
-    const header = panel.querySelector('[data-pharos-slot$="-header"]')!;
-    const footer = panel.querySelector('[data-pharos-slot$="-footer"]')!;
-    const box = node.getBoundingClientRect();
-    const where = `${node.tagName} «${node.getAttribute('aria-label') ?? node.textContent}» at ${box.top}–${box.bottom}`;
-    function seenAt(y: number) {
-      const seen = document.elementFromPoint(box.x + box.width / 2, y);
-      return seen !== null && (node === seen || node!.contains(seen));
+  return page.evaluate(
+    function checkFocus({ clearOfTheShadow, focusRing }) {
+      const node = document.activeElement as HTMLElement | null;
+      if (node === null) return 'nothing has the focus';
+      const panel = node.closest<HTMLElement>(
+        '[role="dialog"], [role="alertdialog"], [data-pharos-slot="side-panel-body"]',
+      );
+      if (panel === null) return `${node.tagName} is outside the panel`;
+      const header = panel.querySelector('[data-pharos-slot$="-header"]')!;
+      const footer = panel.querySelector('[data-pharos-slot$="-footer"]')!;
+      const box = node.getBoundingClientRect();
+      const where = `${node.tagName} «${node.getAttribute('aria-label') ?? node.textContent}» at ${box.top}–${box.bottom}`;
+      function seenAt(y: number) {
+        const seen = document.elementFromPoint(box.x + box.width / 2, y);
+        return seen !== null && (node === seen || node!.contains(seen));
+      }
+      const inEdges = header.contains(node) || footer.contains(node);
+      if (inEdges || panel.hasAttribute('data-pharos-unpinned')) {
+        return seenAt(box.top + box.height / 2) ? true : `covered: ${where}`;
+      }
+      const top = header.getBoundingClientRect().bottom;
+      const bottom = footer.getBoundingClientRect().top;
+      const visibleTop = Math.max(box.top, top);
+      const visibleBottom = Math.min(box.bottom, bottom);
+      const body = `body ${top}–${bottom}`;
+      if (visibleBottom - visibleTop < 1) return `hidden: ${where}, ${body}`;
+      const fits = box.height <= bottom - top;
+      if (fits && (box.top < top - 1 || box.bottom > bottom + 1)) {
+        return `partly hidden: ${where}, ${body}`;
+      }
+      // Where an edge shows its shadow, the control and its ring stay clear of it.
+      const clear = clearOfTheShadow;
+      const fitsClear = box.height + 2 * clear <= bottom - top;
+      const ringClear = clear - focusRing - 1;
+      if (
+        fitsClear &&
+        panel.hasAttribute('data-pharos-overflow-top') &&
+        box.top - top < ringClear
+      ) {
+        return `under the header's shadow: ${where}, ${body}`;
+      }
+      if (
+        fitsClear &&
+        panel.hasAttribute('data-pharos-overflow-bottom') &&
+        bottom - box.bottom < ringClear
+      ) {
+        return `under the footer's shadow: ${where}, ${body}`;
+      }
+      return seenAt((visibleTop + visibleBottom) / 2) ? true : `covered: ${where}, ${body}`;
+    },
+    { clearOfTheShadow: CLEAR_OF_THE_SHADOW, focusRing: FOCUS_RING },
+  );
+}
+
+/** The panel's edge shadows: whether each shows, and where its shadow starts. */
+export function edgeShadowsOf(panel: Locator) {
+  return panel.evaluate(function readEdgeShadows(node) {
+    function read(edge: 'top' | 'bottom') {
+      const shadow = node.querySelector<HTMLElement>(
+        `:scope > [data-pharos-slot="scroll-edge-shadow"][data-pharos-edge="${edge}"]`,
+      );
+      if (shadow === null) return null;
+      const box = shadow.getBoundingClientRect();
+      return {
+        shown: getComputedStyle(shadow).opacity === '1',
+        // The top strip casts from its lower side, the bottom one from its upper side.
+        at: edge === 'top' ? box.bottom : box.top,
+      };
     }
-    const inEdges = header.contains(node) || footer.contains(node);
-    if (inEdges || panel.hasAttribute('data-pharos-unpinned')) {
-      return seenAt(box.top + box.height / 2) ? true : `covered: ${where}`;
-    }
-    const top = header.getBoundingClientRect().bottom;
-    const bottom = footer.getBoundingClientRect().top;
-    const visibleTop = Math.max(box.top, top);
-    const visibleBottom = Math.min(box.bottom, bottom);
-    const body = `body ${top}–${bottom}`;
-    if (visibleBottom - visibleTop < 1) return `hidden: ${where}, ${body}`;
-    const fits = box.height <= bottom - top;
-    if (fits && (box.top < top - 1 || box.bottom > bottom + 1)) {
-      return `partly hidden: ${where}, ${body}`;
-    }
-    return seenAt((visibleTop + visibleBottom) / 2) ? true : `covered: ${where}, ${body}`;
+    return { top: read('top'), bottom: read('bottom') };
   });
+}
+
+/**
+ * Checks which sides of the panel show the edge shadow — the side past which
+ * content remains, and only that one — and that each one shown sits on the
+ * pinned edge, or on the panel's own edge where nothing is pinned.
+ */
+export async function expectEdgeShadows(
+  panel: Locator,
+  expected: { top: boolean; bottom: boolean },
+) {
+  if (expected.top) await expect(panel).toHaveAttribute('data-pharos-overflow-top', '');
+  else await expect(panel).not.toHaveAttribute('data-pharos-overflow-top');
+  if (expected.bottom) await expect(panel).toHaveAttribute('data-pharos-overflow-bottom', '');
+  else await expect(panel).not.toHaveAttribute('data-pharos-overflow-bottom');
+  await expect
+    .poll(async function shownSides() {
+      const shadows = await edgeShadowsOf(panel);
+      return { top: shadows.top?.shown, bottom: shadows.bottom?.shown };
+    })
+    .toEqual(expected);
+  const edges = await panel.evaluate(function readEdges(node) {
+    const unpinned = node.hasAttribute('data-pharos-unpinned');
+    const header = node.querySelector('[data-pharos-slot$="-header"]');
+    const footer = node.querySelector('[data-pharos-slot$="-footer"]');
+    const box = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return {
+      top:
+        header !== null && !unpinned
+          ? header.getBoundingClientRect().bottom
+          : box.top + parseFloat(style.borderTopWidth),
+      bottom:
+        footer !== null && !unpinned
+          ? footer.getBoundingClientRect().top
+          : box.bottom - parseFloat(style.borderBottomWidth),
+    };
+  });
+  const shadows = await edgeShadowsOf(panel);
+  if (expected.top) expect(shadows.top!.at).toBeCloseTo(edges.top, 0);
+  if (expected.bottom) expect(shadows.bottom!.at).toBeCloseTo(edges.bottom, 0);
 }
 
 /** Presses `key` around the panel and checks every control that takes the focus is in view. */

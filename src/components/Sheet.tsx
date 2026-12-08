@@ -4,6 +4,7 @@ import type { ComponentProps, ComponentPropsWithoutRef } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
+import { LayerScrollEdgeShadow } from '../lib/ScrollEdgeShadow';
 import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
 import { usePopupRef } from '../lib/usePopupRef';
 import styles from './Sheet.module.css';
@@ -100,6 +101,12 @@ const SHEET_EDGES: PinnedEdgeSlots = {
  * scrolls, so the title and the actions stay in view, and a control that takes
  * the focus is kept clear of them (WCAG 2.4.11). A Sheet without a header or a
  * footer looks as it always did.
+ *
+ * While it scrolls, a shadow marks each side past which content remains —
+ * under the header, over the footer, or on the panel's edge where nothing is
+ * pinned there — the same shadow as ScrollArea's, and only on that side:
+ * `data-pharos-overflow-top` / `data-pharos-overflow-bottom` on the panel say
+ * which, next to `data-pharos-scrollable`.
  */
 export interface SheetContentProps extends ComponentProps<typeof Dialog.Popup>, SheetVariantProps {}
 
@@ -122,7 +129,9 @@ export function SheetContent({
         {...rest}
         ref={setPopupRef}
       >
+        <LayerScrollEdgeShadow edge="top" />
         {children}
+        <LayerScrollEdgeShadow edge="bottom" />
       </Dialog.Popup>
     </Dialog.Portal>
   );
