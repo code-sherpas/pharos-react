@@ -138,6 +138,8 @@ test.describe('Recent activity, a zone that scrolls inside the Dashboard', () =>
       await dialog.getByLabel('Email').fill(email);
       await dialog.getByRole('button', { name: 'Send invite' }).click();
       await expect(dialog).toHaveCount(0);
+      // Said where the person is looking: the entry may land out of view.
+      await expect(page.getByText(`Invite sent to ${email}.`)).toBeVisible();
     }
 
     function scrolledBy(zone: Locator): Promise<number> {
@@ -180,6 +182,13 @@ test.describe('Recent activity, a zone that scrolls inside the Dashboard', () =>
       });
       await expectShadows(zone, { top: true, bottom: false });
       await expect.poll(() => whereIs(zone, entry)).toBe('shown');
+
+      // What the person did is still there when they come back.
+      await page.getByRole('button', { name: 'Team', exact: true }).click();
+      await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+      await expect(activityZone(page).getByRole('listitem').last()).toHaveText(
+        'You invited hedy@nimbus.io as Editor',
+      );
     });
 
     test('keeps the shadow and the place of a person reading further up', async ({ page }) => {

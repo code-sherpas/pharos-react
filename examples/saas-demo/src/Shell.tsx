@@ -6,7 +6,8 @@ import { SettingsPage } from './pages/Settings';
 import { ReportPage } from './pages/Report';
 import { TaxonomyPage } from './pages/Taxonomy';
 import { MemberPage, MemberProjectsPage } from './pages/Member';
-import { MEMBERS, canOpenMemberPages } from './data';
+import { MEMBERS, RECENT_ACTIVITY, canOpenMemberPages, type ActivityEntry } from './data';
+import type { SentInvite } from './components/InviteDialog';
 import type { TeamView } from './components/TeamLink';
 
 export type Page = 'dashboard' | 'team' | 'report' | 'taxonomy' | 'settings';
@@ -28,6 +29,9 @@ export function Shell({ user, onSignOut }: { user: string; onSignOut: () => void
   // Set when the person goes up to the list from an inner screen, so focus
   // lands on its heading; the top bar keeps focus where it is, as before.
   const [focusTeamHeading, setFocusTeamHeading] = useState(false);
+  // The team's recent activity, kept here so what the person did — an invite
+  // sent from the Dashboard — is still there when they come back to it.
+  const [activity, setActivity] = useState(RECENT_ACTIVITY);
   const signedInMember = MEMBERS.find((member) => member.email === user);
   // Someone signed in outside the team fixture is treated as an admin.
   const canOpenMember = canOpenMemberPages(signedInMember?.role ?? 'Admin');
@@ -36,6 +40,17 @@ export function Shell({ user, onSignOut }: { user: string; onSignOut: () => void
     setPage(next);
     setTeamView({ kind: 'list' });
     setFocusTeamHeading(false);
+  }
+
+  function recordInvite(invite: SentInvite) {
+    setActivity(function withInvite(current) {
+      const entry: ActivityEntry = {
+        id: `a${current.length + 1}`,
+        author: { kind: 'you' },
+        action: `invited ${invite.email} as ${invite.role}`,
+      };
+      return [...current, entry];
+    });
   }
 
   function navigateInsideTeam(view: TeamView) {
@@ -79,6 +94,8 @@ export function Shell({ user, onSignOut }: { user: string; onSignOut: () => void
               user={user}
               canOpenMember={canOpenMember}
               onNavigate={navigateInsideTeam}
+              activity={activity}
+              onInvite={recordInvite}
             />
           )}
           {page === 'team' && teamView.kind === 'member' && viewedMember && (

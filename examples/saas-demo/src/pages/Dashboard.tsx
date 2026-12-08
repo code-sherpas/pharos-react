@@ -11,8 +11,7 @@ import {
   ScrollArea,
   Separator,
 } from '@code-sherpas/pharos-react';
-import { useState } from 'react';
-import { MEMBERS, PROJECT_TOPICS, RECENT_ACTIVITY, initials, type ActivityEntry } from '../data';
+import { MEMBERS, PROJECT_TOPICS, initials, type ActivityEntry } from '../data';
 import { InviteDialog, type SentInvite } from '../components/InviteDialog';
 import { TeamLink, type TeamView } from '../components/TeamLink';
 
@@ -21,6 +20,10 @@ interface DashboardPageProps {
   /** Whether the signed-in person may open a member's page: each name is then a link to it. */
   canOpenMember: boolean;
   onNavigate: (view: TeamView) => void;
+  /** The team's recent activity, oldest first; the Shell keeps it across pages. */
+  activity: ActivityEntry[];
+  /** Records an invite the person sent, at the end of the activity. */
+  onInvite: (invite: SentInvite) => void;
 }
 
 function memberName(memberId: string): string {
@@ -72,25 +75,18 @@ function ActivityEntryItem({ entry, canOpenMember, onNavigate }: ActivityEntryPr
  * move, and its bottom shadow says there is more. Keeps the user email visible
  * (the auth smoke test asserts it).
  */
-export function DashboardPage({ user, canOpenMember, onNavigate }: DashboardPageProps) {
-  const [activity, setActivity] = useState(RECENT_ACTIVITY);
-
-  function recordInvite(invite: SentInvite) {
-    setActivity(function withInvite(current) {
-      const entry: ActivityEntry = {
-        id: `a${current.length + 1}`,
-        author: { kind: 'you' },
-        action: `invited ${invite.email} as ${invite.role}`,
-      };
-      return [...current, entry];
-    });
-  }
-
+export function DashboardPage({
+  user,
+  canOpenMember,
+  onNavigate,
+  activity,
+  onInvite,
+}: DashboardPageProps) {
   return (
     <section className="dashboard">
       <div className="page-head">
         <h1>Dashboard</h1>
-        <InviteDialog onInvite={recordInvite} />
+        <InviteDialog onInvite={onInvite} />
       </div>
       <p>
         Welcome back, <strong>{user}</strong>.
