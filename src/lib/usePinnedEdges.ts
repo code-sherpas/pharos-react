@@ -37,10 +37,14 @@ const MIN_BODY_HEIGHT = tokens.spacing['12'];
 
 /**
  * For how long after the panel placed a focused control a small scroll is
- * still taken for the browser's own late reveal, in milliseconds: time, not
- * frames, so it is the same on a 60Hz and a 120Hz screen.
+ * still taken for the browser's own late reveal: until both this many
+ * milliseconds and {@link LATE_REVEAL_FRAMES} frames have passed. Time, so a
+ * 120Hz screen gets as long as a 60Hz one; frames, so a page that stops
+ * painting for a while (a busy main thread) does not run out of it before
+ * the browser has revealed anything.
  */
 const LATE_REVEAL_MS = 100;
+const LATE_REVEAL_FRAMES = 6;
 
 /** The browser's default root font size (`medium`), when it cannot be read. */
 const DEFAULT_ROOT_FONT_SIZE = 16;
@@ -121,8 +125,14 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       // The last control the panel placed, where, and the room it kept, for
       // a moment or until the person moves the body or the focus: see
       // `undoLateReveal`.
-      let placed: { control: HTMLElement; scrollTop: number; room: number; at: number } | null =
-        null;
+      let placed: {
+        control: HTMLElement;
+        scrollTop: number;
+        room: number;
+        at: number;
+        frames: number;
+      } | null = null;
+      let frameCounter = 0;
 
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
@@ -246,7 +256,19 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
           scrollTop: panel.scrollTop,
           room: Math.max(roomTop, roomBottom),
           at: performance.now(),
+          frames: 0,
         };
+        countFrames(placed);
+      }
+
+      /** Counts the frames painted since `entry` was placed, up to the window's. */
+      function countFrames(entry: NonNullable<typeof placed>) {
+        if (typeof requestAnimationFrame !== 'function') return;
+        cancelAnimationFrame(frameCounter);
+        frameCounter = requestAnimationFrame(function countFrame() {
+          entry.frames += 1;
+          if (entry.frames < LATE_REVEAL_FRAMES) frameCounter = requestAnimationFrame(countFrame);
+        });
       }
 
       /**
@@ -255,15 +277,16 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
        * moves the body by up to the room again (it keeps the scroll-padding
        * and a margin of its own). A scroll that moves the body that little
        * from where the panel placed the focused control, within
-       * {@link LATE_REVEAL_MS} of it, before the person has moved the body or the
+       * the window ({@link LATE_REVEAL_MS}), before the person has moved the body or the
        * focus, is that reveal: the body goes back. A larger scroll, a later
        * one, or any after the person's wheel, pointer, touch or key, is left
        * alone.
        */
       function undoLateReveal(): boolean {
         if (placed === null) return false;
-        const { control, scrollTop, room, at } = placed;
-        if (focusedControl() !== control || performance.now() - at > LATE_REVEAL_MS) {
+        const { control, scrollTop, room, at, frames } = placed;
+        const windowOver = performance.now() - at > LATE_REVEAL_MS && frames >= LATE_REVEAL_FRAMES;
+        if (focusedControl() !== control || windowOver) {
           placed = null;
           return false;
         }
@@ -348,7 +371,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       const focusedOnOpen = focusedControl();
       if (focusedOnOpen !== null) revealAfterTheBrowser(focusedOnOpen, 0);
       return function stopPinning() {
-        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pendingReveal);
+        if (typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(pendingReveal);
+          cancelAnimationFrame(frameCounter);
+        }
         panel.removeEventListener('scroll', rememberRestingScroll);
         panel.removeEventListener('focusin', revealFocusedControl);
         panel.removeEventListener('scroll', markOverflow);
