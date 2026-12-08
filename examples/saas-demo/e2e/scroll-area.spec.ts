@@ -102,15 +102,30 @@ test.describe('Recent activity, a zone that scrolls inside the Dashboard', () =>
     const clearOfTheShadow = await zone.evaluate((element) =>
       parseFloat(getComputedStyle(element).scrollPaddingBottom),
     );
-    // The reach was measured with these shadows: another value needs measuring again.
-    const shadows = await page.evaluate(function readEdgeShadowTokens() {
-      const root = getComputedStyle(document.documentElement);
-      return [
-        root.getPropertyValue('--pharos-shadow-scroll-edge-top').trim(),
-        root.getPropertyValue('--pharos-shadow-scroll-edge-bottom').trim(),
-      ];
-    });
-    expect(shadows).toEqual([MEASURED_SHADOW_TOP, MEASURED_SHADOW_BOTTOM]);
+    // The reach was measured with these shadows: another value needs measuring
+    // again. Compared as the browser resolves them, since a build may minify
+    // how the token is written (`rgb(0 0 0 / 0.16)` → `#00000029`).
+    const shadows = await page.evaluate(
+      function resolveEdgeShadows(measured) {
+        function resolve(shadow: string) {
+          const probe = document.createElement('div');
+          probe.style.boxShadow = shadow;
+          document.body.append(probe);
+          const resolved = getComputedStyle(probe).boxShadow;
+          probe.remove();
+          return resolved;
+        }
+        return {
+          tokens: [
+            resolve('var(--pharos-shadow-scroll-edge-top)'),
+            resolve('var(--pharos-shadow-scroll-edge-bottom)'),
+          ],
+          measured: measured.map(resolve),
+        };
+      },
+      [MEASURED_SHADOW_TOP, MEASURED_SHADOW_BOTTOM],
+    );
+    expect(shadows.tokens).toEqual(shadows.measured);
     // The scroll padding keeps a focused entry and its ring past the shadow's reach.
     expect(clearOfTheShadow).toBeGreaterThanOrEqual(SHADOW_REACH + FOCUS_RING);
 
