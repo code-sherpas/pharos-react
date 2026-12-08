@@ -4,7 +4,7 @@
  * scrolls inside it: the system's scrollbar is never hidden nor restyled, and
  * a shadow marks each edge past which content remains
  * (`shadow.scroll-edge-top` / `shadow.scroll-edge-bottom`, pharos-tokens
- * 1.4.0, D44).
+ * 1.4.1, D44).
  *
  * The shadows are cast by two transparent strips just outside the zone, one
  * above it and one below it, painted over the content — the strip Dialog,
@@ -16,10 +16,6 @@
  */
 
 .root {
-  /* The strips' size (`lib/scrollEdge.module.css`): at least 9px for the
-   * shadow to show, and how far the shadow reaches into the zone at most,
-   * which `scroll-padding` keeps the focused control clear of (WCAG 2.4.11). */
-  --scroll-edge-size: var(--pharos-spacing-3);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -39,7 +35,10 @@
    * The system's own scrollbar, always — no `scrollbar-width`, no
    * `::-webkit-scrollbar` (D2 of the task). */
   overflow: auto;
-  scroll-padding-block: var(--scroll-edge-size);
+  /* The shadow's reach into the zone plus a focus ring (`spacing.4`, see
+   * `lib/scrollEdge.module.css`): a control the focus reveals lands with its
+   * ring clear of the shadow (WCAG 2.4.11). */
+  scroll-padding-block: var(--pharos-spacing-4);
 }
 
 /* Only while it overflows is the viewport focusable (the component sets

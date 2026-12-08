@@ -203,7 +203,8 @@ export const FocusNearAnEdge: Story = {
     const links = Array.from(viewport.querySelectorAll('a'));
     // The first link that does not wholly fit above the bottom shadow.
     const shadow = parseFloat(getComputedStyle(viewport).scrollPaddingBottom);
-    await expect(shadow).toBeGreaterThanOrEqual(9);
+    // The shadow's reach (10px) plus a focus ring (4px).
+    await expect(shadow).toBeGreaterThanOrEqual(14);
     const hidden = links.find(function reachesTheShadow(link) {
       return link.getBoundingClientRect().bottom > zone.bottom - shadow;
     });
