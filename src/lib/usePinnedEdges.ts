@@ -164,7 +164,9 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         const view = panel.getBoundingClientRect();
         const box = control.getBoundingClientRect();
         const inSight = box.bottom > view.top && box.top < view.bottom;
-        if (inSight) revealInBody(control, panel.scrollTop);
+        // Only the body moves: anything around it (the page, beside an
+        // inline SidePanel) stays where the person left it.
+        if (inSight) revealInBody(control, panel.scrollTop, false);
       }
 
       /**
@@ -175,31 +177,43 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
        * there is, shared above and below; one taller than the body shows its
        * top. The body's position is computed here and rounded to a whole
        * pixel, rather than left to `scrollIntoView`, which each browser
-       * rounds and places its own way. A control in the
-       * pinned header or footer is already in view and scrolls nothing
-       * (WebKit used to scroll the content for it).
+       * rounds and places its own way; it is computed in the panel's own
+       * pixels, so a panel still scaled by its opening animation lands the
+       * control where an unscaled one would. A control in the pinned header
+       * or footer is already in view and scrolls nothing (WebKit used to
+       * scroll the content for it). `aroundToo` lets `scrollIntoView` first
+       * scroll what lies around the panel, for a control that just took the
+       * focus.
        */
-      function revealInBody(control: HTMLElement, from: number) {
+      function revealInBody(control: HTMLElement, from: number, aroundToo = true) {
         panel.scrollTop = from;
         const pinned = !panel.hasAttribute(UNPINNED);
-        if (pinned && isInPinnedEdge(control)) return;
+        if (pinned && isInPinnedEdge(control)) {
+          restingScrollTop = panel.scrollTop;
+          return;
+        }
         // First for anything around the panel, or inside it around the
         // control, that must scroll too; then the body is put back and
         // placed here.
-        if (typeof control.scrollIntoView === 'function') {
+        if (aroundToo && typeof control.scrollIntoView === 'function') {
           control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           panel.scrollTop = from;
         }
         const style = getComputedStyle(panel);
-        const top = panel.getBoundingClientRect().top + panel.clientTop;
+        const view = panel.getBoundingClientRect();
+        const scale =
+          panel.offsetHeight > 0 && view.height > 0 ? view.height / panel.offsetHeight : 1;
         const headerEdge = pinned ? Math.max(0, headerSize) : 0;
         const footerEdge = pinned ? Math.max(0, footerSize) : 0;
-        const edgeTop = top + headerEdge;
-        const edgeBottom = top + panel.clientHeight - footerEdge;
+        // In the panel's own pixels, from the top of what it shows.
+        const edgeTop = headerEdge;
+        const edgeBottom = panel.clientHeight - footerEdge;
         let roomTop = Math.max(0, (parseFloat(style.scrollPaddingTop) || 0) - headerEdge);
         let roomBottom = Math.max(0, (parseFloat(style.scrollPaddingBottom) || 0) - footerEdge);
         const box = control.getBoundingClientRect();
-        const spare = edgeBottom - edgeTop - box.height;
+        const boxTop = (box.top - view.top) / scale - panel.clientTop;
+        const boxHeight = box.height / scale;
+        const spare = edgeBottom - edgeTop - boxHeight;
         if (spare >= 0 && roomTop + roomBottom > spare) {
           const share = spare / (roomTop + roomBottom);
           roomTop *= share;
@@ -208,9 +222,12 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         const viewTop = edgeTop + roomTop;
         const viewBottom = edgeBottom - roomBottom;
         let distance = 0;
-        if (spare < 0 || box.top < viewTop) distance = box.top - viewTop;
-        else if (box.bottom > viewBottom) distance = box.bottom - viewBottom;
+        if (spare < 0 || boxTop < viewTop) distance = boxTop - viewTop;
+        else if (boxTop + boxHeight > viewBottom) distance = boxTop + boxHeight - viewBottom;
         panel.scrollTop = Math.round(from + distance);
+        // Where the body rests now: the scroll event that reports it comes a
+        // frame later, and a focus moving again before then starts from here.
+        restingScrollTop = panel.scrollTop;
       }
 
       function rememberRestingScroll() {
