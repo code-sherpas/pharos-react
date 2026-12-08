@@ -417,17 +417,18 @@ engine has its own references, never compared with another engine's.
 - **A Playwright bump moves the three engines at once.** Bumping `playwright`
   in the lockfile — by hand or by Dependabot — moves the image of every one
   of those checks, and with it the three engines; nothing else names the
-  version. Dependabot proposes `playwright`, `playwright-core` and
-  `@playwright/test` together in a pull request of their own (the `playwright`
+  version. Dependabot proposes `playwright` and `@playwright/test`
+  together in a pull request of their own (the `playwright`
   group in `.github/dependabot.yml`, majors included), because the harness
   refuses an image whose version differs from its `@playwright/test`. When a
   story renders differently in the new engines, its engine's visual check
   fails until the references are regenerated: whoever has write access looks
   at the captures and adds the `update-visual-references` label, which
   regenerates the three engines' in the new image (or
-  `pnpm test:visual:update` on the branch). Its commit stops Dependabot from
-  rebasing the pull request on its own; if it is rebased
-  (`@dependabot rebase`), the commit is gone: add the label again.
+  `pnpm test:visual:update` on the branch). Once that commit is there,
+  Dependabot no longer rebases the pull request: bring it up to date with
+  «Update branch», or recreate it (`@dependabot recreate`, which drops the
+  commit) and add the label again.
 - **One check per engine.** CI's `visual-tests` job runs once per engine with
   `fail-fast: false`: `visual tests` (Chromium, the name main's ruleset
   requires), `visual tests on webkit` and `visual tests on firefox` (not

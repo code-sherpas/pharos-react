@@ -71,15 +71,13 @@ check_pinned_versions() {
 
 run_in_container() {
   cd "$repo_root"
-  export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 HUSKY=0 npm_config_update_notifier=false
+  export HUSKY=0 npm_config_update_notifier=false
   # As CI: the built demo served with `vite preview`, one retry, no `.only`.
   export CI=${CI:-true}
-  # Playwright starts the demo's server with `pnpm preview`, so pnpm must be
-  # on PATH, not only behind corepack.
-  local bin
-  bin=$(mktemp -d)
-  corepack enable --install-directory "$bin" pnpm
-  export PATH="$bin:$PATH"
+  # On PATH, because Playwright starts the demo's server with `pnpm preview`.
+  # shellcheck source=scripts/container-pnpm.sh
+  source "$repo_root/scripts/container-pnpm.sh"
+  put_pinned_pnpm_on_path "$repo_root"
   # The library and the demo: the other examples/ apps play no part here.
   pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react --filter @examples/saas-demo
   check_pinned_versions

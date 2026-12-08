@@ -87,16 +87,19 @@ check_pinned_versions() {
 
 run_in_container() {
   cd "$repo_root"
-  export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 HUSKY=0 npm_config_update_notifier=false
+  export HUSKY=0 npm_config_update_notifier=false
+  # shellcheck source=scripts/container-pnpm.sh
+  source "$repo_root/scripts/container-pnpm.sh"
+  put_pinned_pnpm_on_path "$repo_root"
   # Only the library's own dependencies: the examples/ apps play no part here.
-  corepack pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react
+  pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react
   check_pinned_versions
   local vitest_args=(run "${vitest_extra[@]}")
   local engine
   for engine in "${engines[@]}"; do
     vitest_args+=(--project "storybook ($engine)")
   done
-  corepack pnpm exec vitest "${vitest_args[@]}"
+  pnpm exec vitest "${vitest_args[@]}"
 }
 
 run_through_docker() {
