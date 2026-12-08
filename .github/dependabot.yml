@@ -43,7 +43,6 @@ updates:
       playwright:
         patterns:
           - 'playwright'
-          - 'playwright-core'
           - '@playwright/test'
       # Collapse the dev-tooling churn (Storybook addons, Vite, Vitest,
       # ESLint, @types/*, etc.) into ONE weekly PR instead of one PR per
