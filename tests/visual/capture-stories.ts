@@ -5,7 +5,9 @@
 // each of its modes — and, in each mode, for each interaction state the story
 // asks for — it renders the story again from scratch on a screen of that
 // width (with reduced motion, or right to left, when the mode says so), puts
-// it in that state, freezes animations, waits for fonts and images, crops to
+// it in that state, rests the pointer where it hovers nothing the story put
+// there (or over the state's target), freezes animations, waits for fonts
+// and images, crops to
 // the story's content plus whatever overlays it opened, and compares the
 // result with the reference PNG in tests/visual/references/.
 //
@@ -36,6 +38,7 @@ declare module 'vitest/browser' {
     /** tests/visual/commands.ts, registered in vitest.config.ts. */
     emulateReducedMotion: (reduce: boolean) => Promise<void>;
     emulateSafeArea: (safeArea: SafeArea | null) => Promise<void>;
+    parkPointer: () => Promise<void>;
   }
 }
 
@@ -200,12 +203,71 @@ async function settleAssets(): Promise<void> {
   await Promise.allSettled(Array.from(document.images, (image) => image.decode()));
 }
 
-async function resetPointer(): Promise<void> {
-  // addon-vitest registers this command; it moves the mouse off the page so a
-  // hover left by the previous render does not leak into the next one.
-  if ('resetMousePosition' in commands && typeof commands.resetMousePosition === 'function') {
-    await (commands.resetMousePosition as () => Promise<void>)();
+/**
+ * Rests the pointer on the bottom-left corner of the page
+ * (tests/visual/commands.ts), so a hover left by the previous render does
+ * not leak into the next one.
+ */
+async function parkPointer(): Promise<void> {
+  await commands.parkPointer();
+}
+
+/** Where the parked pointer is, in the test page. */
+function parkedElement(): Element | null {
+  const element = document.elementFromPoint(0, window.innerHeight - 1);
+  return element === document.body || element === document.documentElement ? null : element;
+}
+
+/** The deepest element under the pointer that the story rendered, or `null`. */
+function hoveredElement(): Element | null {
+  const hovered = document.body.querySelectorAll(':hover');
+  return hovered.item(hovered.length - 1);
+}
+
+function describeElement(element: Element | null): string {
+  if (element === null) return 'nothing';
+  const id = element.id === '' ? '' : `#${element.id}`;
+  return `<${element.tagName.toLowerCase()}${id}>`;
+}
+
+function nextTick(): Promise<void> {
+  return new Promise(function afterAFrameOrSo(resolve) {
+    setTimeout(resolve, 16);
+  });
+}
+
+/** How long the browser may take to show the pointer where it was moved. */
+const POINTER_SETTLE_TIMEOUT = 5_000;
+
+/**
+ * Waits until what is hovered is what the capture expects: the target for
+ * `hover`; otherwise whatever is under the parked pointer, which is nothing
+ * the story rendered or a backdrop or panel that covers the corner. A
+ * browser may update `:hover` some time after the pointer moved — Firefox,
+ * measured in the pinned container, painted captures with the previous
+ * state — so the capture never trusts the move alone. Polled with timers,
+ * not animation frames, which a page in the background gets few of. When the
+ * pointer should be parked and what it hovers is not, it is parked again.
+ */
+async function untilPointerSettles(state: VisualState | undefined, target: string | undefined) {
+  const deadline = performance.now() + POINTER_SETTLE_TIMEOUT;
+  const element = state === 'hover' ? stateTarget(target) : null;
+  for (;;) {
+    const settled =
+      element === null ? hoveredElement() === parkedElement() : element.matches(':hover');
+    if (settled) break;
+    if (performance.now() > deadline) {
+      throw new Error(
+        element === null
+          ? `The pointer hovered ${describeElement(hoveredElement())} instead of ${describeElement(parkedElement())} once parked.`
+          : `${describeElement(element)} was never hovered after the pointer was moved over it.`,
+      );
+    }
+    if (element === null) await parkPointer();
+    await nextTick();
   }
+  // One more turn so the style of the settled state is the one painted.
+  await nextTick();
 }
 
 /**
@@ -322,7 +384,7 @@ async function captureOne(
   options: CaptureOptions,
 ): Promise<void> {
   await page.viewport(capture.settings.width, BASE_SCREEN.height);
-  await resetPointer();
+  await parkPointer();
   window.scrollTo(0, 0);
   const canvas = createCanvas(story.parameters.layout);
   document.body.appendChild(canvas);
@@ -345,6 +407,7 @@ async function captureOne(
     await story.run({ canvasElement: canvas });
     await settleAssets();
     if (capture.state !== undefined) await applyState(capture.state, options.target);
+    await untilPointerSettles(capture.state, options.target);
     leftovers.push(freezeMotion());
     const frame = placeFrame(canvas);
     leftovers.push(frame, ...paintOverIgnored(options.ignore));

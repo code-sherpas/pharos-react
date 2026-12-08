@@ -23,6 +23,23 @@ export const emulateReducedMotion: BrowserCommand<[reduce: boolean]> = async fun
 };
 
 /**
+ * Rests the pointer on the bottom-left corner of the page, where no story's
+ * control sits: the corner of the page itself, or of a backdrop or a panel
+ * that covers it. Inside the page, not off it: Firefox, measured in the
+ * pinned container, keeps an element hovered after the pointer moves off the
+ * page, and hovers what is rendered later where the pointer last was.
+ */
+export const parkPointer: BrowserCommand<[]> = async function park(context) {
+  if (context.provider.name !== 'playwright') {
+    throw new Error(`parkPointer needs the playwright provider, not ${context.provider.name}.`);
+  }
+  const { page } = context;
+  const height = page.viewportSize()?.height;
+  if (height === undefined) throw new Error('parkPointer needs a page with a fixed viewport.');
+  await page.mouse.move(0, height - 1);
+};
+
+/**
  * One DevTools session per page: an override lasts as long as the session that
  * set it, so the session is kept rather than opened for each command.
  */

@@ -4,7 +4,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { emulateReducedMotion, emulateSafeArea } from './tests/visual/commands';
+import { emulateReducedMotion, emulateSafeArea, parkPointer } from './tests/visual/commands';
 import { DEFAULT_THRESHOLD } from './tests/visual/parameters';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
@@ -99,8 +99,9 @@ export default defineConfig({
             headless: true,
             instances: [{ browser: 'chromium' }],
             // For the modes that capture with reduced motion, or with the
-            // areas a phone's system takes from the screen.
-            commands: { emulateReducedMotion, emulateSafeArea },
+            // areas a phone's system takes from the screen, and to rest the
+            // pointer between captures.
+            commands: { emulateReducedMotion, emulateSafeArea, parkPointer },
             expect: {
               toMatchScreenshot: {
                 comparatorName: 'pixelmatch',
