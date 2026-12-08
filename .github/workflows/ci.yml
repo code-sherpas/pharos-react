@@ -83,6 +83,12 @@ jobs:
     container:
       image: ${{ needs.pinned-image.outputs.image }}
       options: --ipc=host
+    # The container runs as root, and Firefox refuses to start as root with a
+    # HOME owned by another user (GitHub mounts /github/home, owned by the
+    # image's pwuser): «Running Nightly as root in a regular user's session
+    # is not supported».
+    env:
+      HOME: /root
     steps:
       - name: Check the pinned container image
         env:
@@ -227,6 +233,12 @@ jobs:
     container:
       image: ${{ needs.pinned-image.outputs.image }}
       options: --ipc=host
+    # The container runs as root, and Firefox refuses to start as root with a
+    # HOME owned by another user (GitHub mounts /github/home, owned by the
+    # image's pwuser): «Running Nightly as root in a regular user's session
+    # is not supported».
+    env:
+      HOME: /root
     steps:
       - name: Check the pinned container image
         env:
