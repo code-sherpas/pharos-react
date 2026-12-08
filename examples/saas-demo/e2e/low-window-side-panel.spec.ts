@@ -3,10 +3,12 @@ import { signIn } from './helpers';
 import {
   MIN_BODY,
   expectEdgeShadows,
+  expectUnmoved,
   focusInView,
   isOnTop,
   overflowOf,
   settle,
+  wheelUntil,
 } from './low-window';
 
 // A SidePanel beside the content (inline, from its 64rem breakpoint up) in a
@@ -124,10 +126,11 @@ test.describe(`In a ${LOW.width}×${LOW.height} window`, () => {
     await expect.poll(() => scrollTopOf(panel.body)).toBe(0);
     await expectEdgeShadows(panel.body, { top: false, bottom: true });
     await panel.body.hover();
-    await page.mouse.wheel(0, overflow + 100);
-    await expect.poll(() => scrollTopOf(panel.body)).toBeGreaterThanOrEqual(overflow - 1);
-    expect(await panel.header.boundingBox()).toEqual(headerBefore);
-    expect(await panel.footer.boundingBox()).toEqual(footerBefore);
+    await wheelUntil(page, overflow + 100, async function atTheEnd() {
+      return (await scrollTopOf(panel.body)) >= overflow - 1;
+    });
+    await expectUnmoved(panel.header, headerBefore, 'header');
+    await expectUnmoved(panel.footer, footerBefore, 'footer');
     // At the end, only what was read lies above: the shadow under the header only.
     await expectEdgeShadows(panel.body, { top: true, bottom: false });
     expect(await isOnTop(panel.title)).toBe(true);

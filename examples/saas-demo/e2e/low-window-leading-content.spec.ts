@@ -100,7 +100,11 @@ function flowEdges(panel: Locator) {
  * Whether nothing shows past the pinned edges at the panel's current scroll:
  * once the header has reached the top it sits at the panel's very edge and is
  * what the person sees just inside it, across the panel's width; the same for
- * the footer at the bottom. Returns `true`, or what is wrong.
+ * the footer at the bottom. Returns `true`, or what is wrong. The left and
+ * right points are where each rounded corner's curve meets the straight edge:
+ * nearer the side they would fall outside the panel's curve, where the person
+ * sees the backdrop — and where Firefox's hit testing, which follows the
+ * curve, finds it.
  */
 function edgesFlush(panel: Locator, flow: { headerTop: number; footerBottom: number }) {
   return panel.evaluate(function checkEdges(node, { headerTop, footerBottom }) {
@@ -109,7 +113,9 @@ function edgesFlush(panel: Locator, flow: { headerTop: number; footerBottom: num
     const header = node.querySelector('[data-pharos-slot$="-header"]')!;
     const footer = node.querySelector('[data-pharos-slot$="-footer"]')!;
     const box = node.getBoundingClientRect();
-    const xs = [box.left + 4, box.left + box.width / 2, box.right - 4];
+    const corner = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
+    const side = Math.max(corner, 4);
+    const xs = [box.left + side, box.left + box.width / 2, box.right - side];
     const toEnd = node.scrollHeight - node.clientHeight - node.scrollTop;
     function seenAt(x: number, y: number) {
       const seen = document.elementFromPoint(x, y);

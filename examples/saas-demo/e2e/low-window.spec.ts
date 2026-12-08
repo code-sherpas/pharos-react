@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import { wheelUntil } from './low-window';
 
 // A low window — a phone held sideways, a small laptop window, 400 % zoom —
 // leaves less room than the account menu and the notifications popover need.
@@ -100,9 +101,8 @@ for (const window of LOW_WINDOWS) {
 
       const shown = await boxOf(menu);
       await page.mouse.move((shown.left + shown.right) / 2, (shown.top + shown.bottom) / 2);
-      await page.mouse.wheel(0, 2000);
+      await wheelUntil(page, 2000, () => menu.evaluate(atTheEnd));
       const signOut = page.getByRole('menuitem', { name: 'Sign out' });
-      await expect.poll(() => menu.evaluate(atTheEnd)).toBe(true);
       await expectInSight(signOut, menu);
 
       await signOut.click();
@@ -146,12 +146,10 @@ for (const window of LOW_WINDOWS) {
 
       const shown = await boxOf(popover);
       await page.mouse.move((shown.left + shown.right) / 2, (shown.top + shown.bottom) / 2);
-      await page.mouse.wheel(0, -2000);
-      await expect.poll(() => popover.evaluate(atTheStart)).toBe(true);
+      await wheelUntil(page, -2000, () => popover.evaluate(atTheStart));
       await expectInSight(popover.getByText('Grace commented on “Q3 roadmap”.'), popover);
 
-      await page.mouse.wheel(0, 2000);
-      await expect.poll(() => popover.evaluate(atTheEnd)).toBe(true);
+      await wheelUntil(page, 2000, () => popover.evaluate(atTheEnd));
       await expectInSight(popover.getByText('Billing: your plan renews on 1 January.'), popover);
       await popover.getByRole('button', { name: 'Close' }).click();
       await expect(popover).toHaveCount(0);

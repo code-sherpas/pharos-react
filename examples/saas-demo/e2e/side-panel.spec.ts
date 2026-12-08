@@ -67,9 +67,11 @@ test.describe('SidePanel beside the report (wide screen)', () => {
     await expect(reviewed).toBeChecked();
     await expect(inlinePanel(page)).toBeVisible();
 
-    // Back in the panel, Tab past its last control: focus leaves, the panel stays.
-    await page.getByRole('button', { name: 'Save action' }).focus();
-    await page.keyboard.press('Tab');
+    // Back in the panel, Shift+Tab out of its first control: focus leaves,
+    // the panel stays. (Not Tab past its last one, the page's last control:
+    // there Firefox keeps the focus where it is.)
+    await page.getByLabel('Action', { exact: true }).focus();
+    await page.keyboard.press('Shift+Tab');
     await expect(inlinePanel(page)).toBeVisible();
     const focusInside = await inlinePanel(page).evaluate(function holdsFocus(panel) {
       return panel.contains(document.activeElement);
