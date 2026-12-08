@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   DropdownMenu,
@@ -261,6 +261,23 @@ describe('DropdownMenu', () => {
 
       // That move gave the mouse's place: the next one, somewhere else, is real.
       fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 64 });
+      await waitFor(() => expect(item('Beta')).toHaveFocus());
+    });
+
+    it('takes a first move with movement as real, even after the page scrolled', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      // Opening a menu can scroll the page; Chrome's and Firefox's first real
+      // move over it reports its movement, and must still highlight.
+      fireEvent.scroll(document);
+      const move = createEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      Object.defineProperty(move, 'movementX', { value: 5 });
+      Object.defineProperty(move, 'movementY', { value: 5 });
+      fireEvent(item('Beta'), move);
       await waitFor(() => expect(item('Beta')).toHaveFocus());
     });
 
