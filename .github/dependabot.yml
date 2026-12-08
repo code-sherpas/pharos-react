@@ -30,6 +30,21 @@ updates:
         patterns:
           - 'react'
           - 'react-dom'
+      # The Playwright packages pin the browser builds: the library's
+      # `playwright` picks the pinned container image (scripts/visual-tests.sh
+      # --print-image), which carries Chromium, WebKit and Firefox of that
+      # version, and the harnesses' `@playwright/test` must be the same
+      # version or `scripts/consumer-e2e.sh` refuses the image. So they move
+      # together, majors included (no update-types filter), in a pull request
+      # of their own: when a story renders differently there, the engines are
+      # the cause, and the `update-visual-references` label regenerates the
+      # references of the three engines in the new image (AGENTS.md, Visual
+      # tests). Listed before dev-dependencies, so they land here.
+      playwright:
+        patterns:
+          - 'playwright'
+          - 'playwright-core'
+          - '@playwright/test'
       # Collapse the dev-tooling churn (Storybook addons, Vite, Vitest,
       # ESLint, @types/*, etc.) into ONE weekly PR instead of one PR per
       # package. Majors stay ungrouped so a breaking bump is
