@@ -13,6 +13,7 @@ import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
+import { StationaryPointerLayer, useHighlightOnRealMovesOnly } from '../lib/useStationaryPointer';
 import styles from './Combobox.module.css';
 
 /**
@@ -380,7 +381,7 @@ export function ComboboxContent({
           className={cn(styles.content, className)}
           {...rest}
         >
-          {children}
+          <StationaryPointerLayer>{children}</StationaryPointerLayer>
         </BaseCombobox.Popup>
       </BaseCombobox.Positioner>
     </BaseCombobox.Portal>
@@ -405,14 +406,22 @@ ComboboxList.displayName = 'ComboboxList';
 /**
  * A single result row. Folds Base UI's `Item` + the selected-state
  * `ItemIndicator` check. The `value` prop is what `onValueChange` reports.
+ *
+ * The mouse highlights a row only when it really moves: a mouse resting over
+ * the list while the arrow keys scroll it leaves the highlight on the row the
+ * keys reached, in Safari too (which sends a `mousemove` with no movement when
+ * the rows scroll under the mouse). The row's own `onMouseMove` still gets
+ * every move.
  */
 export interface ComboboxItemProps extends ComponentProps<typeof BaseCombobox.Item> {}
 
-export function ComboboxItem({ className, children, ...rest }: ComboboxItemProps) {
+export function ComboboxItem({ className, children, onMouseMove, ...rest }: ComboboxItemProps) {
+  const highlightOnRealMovesOnly = useHighlightOnRealMovesOnly(onMouseMove);
   return (
     <BaseCombobox.Item
       data-pharos-slot="combobox-item"
       className={cn(styles.item, className)}
+      onMouseMove={highlightOnRealMovesOnly}
       {...rest}
     >
       <span className={styles.itemText}>{children}</span>

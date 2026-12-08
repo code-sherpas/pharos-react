@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
-import { StationaryPointerLayer, useStationaryPointerOfLayer } from '../lib/useStationaryPointer';
+import { StationaryPointerLayer, useHighlightOnRealMovesOnly } from '../lib/useStationaryPointer';
 import styles from './DropdownMenu.module.css';
 
 /**
@@ -147,14 +147,7 @@ export function DropdownMenuItem({
   onMouseMove,
   ...rest
 }: DropdownMenuItemProps) {
-  const stationaryPointer = useStationaryPointerOfLayer();
-  const highlightOnRealMovesOnly: DropdownMenuItemProps['onMouseMove'] =
-    function highlightOnRealMovesOnly(event) {
-      onMouseMove?.(event);
-      // Safari's made-up move, as the content scrolls under a still mouse,
-      // must not take the highlight from the item reached with the keyboard.
-      if (stationaryPointer.isStationary(event.nativeEvent)) event.preventBaseUIHandler();
-    };
+  const highlightOnRealMovesOnly = useHighlightOnRealMovesOnly(onMouseMove);
   return (
     <Menu.Item
       data-pharos-variant={variant}

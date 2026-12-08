@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { hasMouseWheel, wheelUntil } from './low-window';
+import { afterTheMadeUpMove, hasMouseWheel, middleOf, type Point, wheelUntil } from './low-window';
 
 /** Why the flows about the wheel itself do not run on the iPhone. */
 const NO_WHEEL = 'a phone has no mouse wheel, and Playwright cannot turn one in mobile WebKit';
@@ -249,31 +249,6 @@ test.describe('In a window with room to spare (1280×900)', () => {
     expect((await boxOf(popover)).top).toBeGreaterThanOrEqual((await boxOf(bell)).bottom);
   });
 });
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-async function middleOf(surface: Locator): Promise<Point> {
-  const box = await boxOf(surface);
-  return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
-}
-
-/**
- * Safari sends its made-up `mousemove` a moment after the content stops moving
- * under a still mouse: two frames, then 300ms, leave it time to arrive.
- */
-async function afterTheMadeUpMove(page: Page) {
-  await page.evaluate(function twoFrames() {
-    return new Promise(function waitTwoFrames(resolve) {
-      requestAnimationFrame(function firstFrame() {
-        requestAnimationFrame(resolve);
-      });
-    });
-  });
-  await page.waitForTimeout(300);
-}
 
 /** Whether the focused option is the one under the mouse at the point given. */
 function focusIsUnderTheMouse(point: Point): boolean {
