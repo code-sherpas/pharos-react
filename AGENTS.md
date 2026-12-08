@@ -132,7 +132,9 @@ Edit it there, never here._
   (`toMatchScreenshot`) in the pinned Playwright container, compared with the
   reference PNGs committed under `tests/visual/references/` (see _Visual tests_)
 - Playwright e2e over a SaaS-style consumer harness — integration/composition
-  regression net (`examples/saas-demo`)
+  regression net (`examples/saas-demo`), in five profiles (Chrome, Safari and
+  Firefox on a desktop, an emulated iPhone and Android phone) in the pinned
+  Playwright container, one CI check per profile (see _Consumer harness_)
 - Changesets
 
 ## Philosophy
@@ -302,12 +304,47 @@ component missing from `dist/styles.css`, overlay stacking / z-index when
 overlays compose, focus-trap and focus-return across a real page, keyboard
 flows spanning components, and token regressions from `pharos-tokens`.
 
-Run it: `pnpm build` (once, to produce `dist/`) then `pnpm test:e2e` — or
-`pnpm dev:demo` for the live app. CI runs it as the `consumer-e2e` job:
-PR-gating, but deliberately **not** part of `pnpm test` nor `release.yml`
-(browser-e2e flakiness must never gate an npm publish — same rule as the a11y
-story runner). **Rule #8: every component must be wired into this harness with
-a flow.**
+Every flow runs in five Playwright profiles (`examples/saas-demo/playwright.config.ts`):
+`desktop-chrome`, `desktop-safari` and `desktop-firefox` — the three engines
+people use on a desktop — and two phones emulated for real (size, touch,
+mobile viewport, user agent): `iphone` (an iPhone 15 in WebKit, the engine of
+every browser on iOS) and `android` (a Pixel 7 in Chromium).
+
+- **Only in the pinned container**, the same image as the story and visual
+  tests. `pnpm test:e2e` (`scripts/consumer-e2e.sh`) runs the five profiles
+  through Docker: it builds the library's `dist/` and the demo against it in
+  memory, serves the built demo (`vite preview`) and runs the flows, leaving
+  the report in `examples/saas-demo/playwright-report/` — the host's own
+  `dist/` and `node_modules` are not touched. `pnpm test:e2e e2e/dialog.spec.ts
+--project=iphone` runs one file in one profile (the file first: `--project`
+  takes every name after it). `pnpm dev:demo` runs the live app.
+- **One check per profile.** CI runs the `consumer-e2e` job once per profile,
+  without cancelling the others when one fails, so a change that breaks one
+  profile fails only that profile's check: `consumer harness (playwright e2e)`
+  (desktop Chrome, the name main's ruleset requires), and `consumer harness
+(playwright e2e) on desktop-safari`, `… on desktop-firefox`, `… on iphone`
+  and `… on android`. The four new checks run on every change without
+  blocking the merge until they give the same result in three complete runs
+  in a row; then the ruleset requires them.
+- **A flow is skipped only in a profile that cannot emulate what it needs.**
+  Today that is the safe areas: they are reserved with Chromium's
+  safe-area override (CDP), so the flows that reserve them
+  (`e2e/safe-area.spec.ts`) run in `desktop-chrome` and `android` and are
+  skipped, not failed, elsewhere. The simulated on-screen keyboard
+  (`e2e/on-screen-keyboard.ts`) runs in every profile. Any other skip is a
+  decision to take with the maintainers, not a fix.
+- **A flow holds in every engine.** It does what a person does in a way each
+  engine honours: it turns the mouse wheel until the end is reached
+  (`wheelUntil`; Firefox scrolls one wheel event by about a page at most), it
+  probes an edge inside a panel's rounded corners (Firefox's hit testing
+  follows the curve), it does not count on Tab reaching a button (Safari's
+  Tab skips buttons by default) nor on Tab leaving the page's last control
+  (Firefox keeps the focus there), and it compares positions to within half a
+  pixel (`expectUnmoved`; WebKit can place a pinned edge 0.09 px off).
+- **Not part of `pnpm test` nor `release.yml`**: browser-e2e flakiness must
+  never gate an npm publish — same rule as the story tests.
+
+**Rule #8: every component must be wired into this harness with a flow.**
 
 ## Story tests
 
@@ -503,7 +540,9 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
   pinned Playwright container (needs Docker). `pnpm test:visual:update`
   rewrites the references after an intended change and deletes the orphans;
   on a pull request, the `update-visual-references` label does the same.
-- `pnpm test:e2e` — Playwright e2e over the consumer harness (run `pnpm build` first).
+- `pnpm test:e2e` — the consumer harness's flows in its five Playwright
+  profiles, in the pinned Playwright container (needs Docker; it builds
+  `dist/` itself); `--project=<profile>` runs one.
 - `pnpm dev:demo` — run the `examples/saas-demo` app locally (Vite dev).
 - `pnpm typecheck` — `tsc --noEmit`.
 - `pnpm verify:dist-types` — smoke-check the published `.d.ts` exposes

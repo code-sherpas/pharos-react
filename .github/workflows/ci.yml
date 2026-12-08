@@ -105,8 +105,8 @@ jobs:
   # The pinned container's image, read from pnpm-lock.yaml (the official
   # Playwright image of the version the lockfile installs, which carries
   # Chromium, WebKit and Firefox), so a Playwright bump — Dependabot's
-  # included — runs `visual tests` and the story tests in its new image with
-  # nothing to edit by hand.
+  # included — runs `visual tests`, the story tests and the consumer harness
+  # in its new image with nothing to edit by hand.
   pinned-image:
     name: pinned container image
     runs-on: ubuntu-latest
@@ -180,55 +180,74 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The consumer harness (examples/saas-demo): it builds the library to dist/
+  # (the consumer contract), builds the SaaS demo against it via
+  # `workspace:*` + styles.css + tokens/css, serves the built demo (vite
+  # preview) and drives its real user flows with Playwright. It gates changes
+  # on the publish contract and on composition — the layer unit, story and
+  # visual tests cannot see.
+  #
+  # The flows run in five profiles (examples/saas-demo/playwright.config.ts):
+  # Chrome, Safari and Firefox on a desktop, an iPhone emulated in WebKit and
+  # an Android phone emulated in Chromium — one check per profile, so a
+  # change that breaks one profile fails only that profile's check
+  # (`fail-fast: false`). They run in the pinned container (job `pinned
+  # container image`), which carries the three engines of the Playwright
+  # version pnpm-lock.yaml installs, through the same
+  # scripts/consumer-e2e.sh as `pnpm test:e2e`. Separate from `pnpm test`;
+  # release.yml stays browser-free.
+  #
+  # Desktop Chrome's check keeps the name main's ruleset requires, `consumer
+  # harness (playwright e2e)`. The other four run on every change without
+  # blocking the merge; the ruleset starts requiring them once they give the
+  # same result in three complete runs in a row.
+  #
+  # A required check that is skipped counts as passed, so this job must never
+  # be skipped: it runs even when the image job failed (`!cancelled()`) and
+  # then fails, as the story tests do.
   consumer-e2e:
-    name: consumer harness (playwright e2e)
+    name: ${{ matrix.check }}
+    needs: pinned-image
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: desktop-chrome
+            check: consumer harness (playwright e2e)
+          - profile: desktop-safari
+            check: consumer harness (playwright e2e) on desktop-safari
+          - profile: desktop-firefox
+            check: consumer harness (playwright e2e) on desktop-firefox
+          - profile: iphone
+            check: consumer harness (playwright e2e) on iphone
+          - profile: android
+            check: consumer harness (playwright e2e) on android
+    container:
+      image: ${{ needs.pinned-image.outputs.image }}
+      options: --ipc=host
     steps:
+      - name: Check the pinned container image
+        env:
+          IMAGE_JOB: ${{ needs.pinned-image.result }}
+          IMAGE: ${{ needs.pinned-image.outputs.image }}
+        run: |
+          if [ "$IMAGE_JOB" != success ] || [ -z "$IMAGE" ]; then
+            echo "::error::The pinned container image could not be read from pnpm-lock.yaml (job 'pinned container image': $IMAGE_JOB). No flow ran; fix that job and run the check again."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
 
-      - name: Install pnpm
-        # Without `version`, it installs the pnpm in `packageManager`.
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install Playwright Chromium
-        run: pnpm --filter @examples/saas-demo exec playwright install --with-deps chromium
-
-      # Build the library to dist/ (the consumer contract), then the SaaS demo
-      # that consumes it via `workspace:*` (resolves to dist/) + styles.css +
-      # tokens/css. Playwright then serves the built demo (vite preview) and
-      # drives the real user flows. This gates PRs on the publish contract +
-      # composition — the layer unit/Storybook/visual tests can't see. Separate
-      # from `pnpm test`; release.yml stays browser-free.
-      - name: Build library (dist/ = the consumer contract)
-        run: pnpm build
-
-      - name: Build demo
-        run: pnpm --filter @examples/saas-demo build
-
-      - name: Run consumer e2e (Playwright)
-        run: pnpm --filter @examples/saas-demo test:e2e
+      - name: Consumer harness flows (${{ matrix.profile }})
+        run: bash scripts/consumer-e2e.sh --in-container --project=${{ matrix.profile }}
 
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.profile }}
           path: examples/saas-demo/playwright-report
           retention-days: 7
 
