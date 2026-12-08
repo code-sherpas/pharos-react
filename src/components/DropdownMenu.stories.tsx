@@ -212,6 +212,15 @@ export const Sides: Story = {
   ),
 };
 
+/** Resolves on the browser's next animation frame. */
+function nextFrame(): Promise<void> {
+  return new Promise(function onNextFrame(resolve) {
+    requestAnimationFrame(function frameArrived() {
+      resolve();
+    });
+  });
+}
+
 /* More projects than any window shows at once: what a low window — a phone
  * held sideways, a small laptop window — does to every menu. */
 const PROJECTS = Array.from({ length: 40 }, function projectName(_, index) {
@@ -266,7 +275,12 @@ export const LowWindow: Story = {
     // From the first option, ArrowUp wraps to the last one, which scrolls into view.
     await userEvent.keyboard('{ArrowUp}');
     const last = page.getByRole('menuitem', { name: 'Project 40' });
-    await waitFor(() => expect(last).toHaveFocus());
+    await waitFor(() => expect(last).toHaveAttribute('data-highlighted'));
+    // Wrapping around, Base UI moves the focus on the next frame, not at once
+    // (it gives a virtualized list time to render the option): wait for that
+    // frame, however late a busy browser paints it, not for a fixed time.
+    await nextFrame();
+    await expect(last).toHaveFocus();
     await waitFor(() => {
       const box = last.getBoundingClientRect();
       const visible = menu.getBoundingClientRect();
