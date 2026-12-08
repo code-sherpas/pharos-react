@@ -10,7 +10,7 @@ import {
   overflowOf,
   scrollPanelBy,
   settle,
-  wheelUntil,
+  scrollUntil,
 } from './low-window';
 
 // In a low window — a phone turned sideways (844×390), a small laptop window
@@ -114,7 +114,7 @@ async function scrollToTheEndKeepingEdges(page: Page, layer: Layer) {
   await scrollPanelBy(panel, -10_000);
   await expectEdgeShadows(panel, { top: false, bottom: true });
   await panel.hover();
-  await wheelUntil(page, overflow + 100, async function atTheEnd() {
+  await scrollUntil(page, panel, overflow + 100, async function atTheEnd() {
     return (await panel.evaluate((node) => node.scrollTop)) >= overflow - 1;
   });
 

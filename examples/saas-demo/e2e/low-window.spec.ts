@@ -1,6 +1,9 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { wheelUntil } from './low-window';
+import { hasMouseWheel, wheelUntil } from './low-window';
+
+/** Why the flows about the wheel itself do not run on the iPhone. */
+const NO_WHEEL = 'a phone has no mouse wheel, and Playwright cannot turn one in mobile WebKit';
 
 // A low window — a phone held sideways, a small laptop window, 400 % zoom —
 // leaves less room than the account menu and the notifications popover need.
@@ -94,6 +97,7 @@ for (const window of LOW_WINDOWS) {
     });
 
     test('the mouse wheel reaches the account menu’s last option', async ({ page }) => {
+      test.skip(!hasMouseWheel(page), NO_WHEEL);
       await page.getByRole('button', { name: 'Account menu' }).click();
       const menu = page.getByRole('menu');
       await expect(menu).toBeVisible();
@@ -139,6 +143,7 @@ for (const window of LOW_WINDOWS) {
     });
 
     test('a long popover is read whole with the mouse wheel', async ({ page }) => {
+      test.skip(!hasMouseWheel(page), NO_WHEEL);
       await page.getByRole('button', { name: 'Notifications' }).click();
       const popover = page.getByRole('dialog', { name: 'Notifications' });
       await expect(popover).toBeVisible();

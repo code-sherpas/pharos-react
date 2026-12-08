@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { expectUnmoved, wheelUntil } from './low-window';
+import { expectUnmoved, scrollUntil } from './low-window';
 
 // A Dialog with a form taller than a phone («New pillar» on the Taxonomy
 // page). Below `breakpoint.compact` (40rem) it fills the screen with its
@@ -73,7 +73,7 @@ test.describe('Dialog on a phone', () => {
     expect(footerBefore.y + footerBefore.height).toBe(PHONE.height);
 
     await dialog.hover();
-    await wheelUntil(page, 2000, async function atTheEnd() {
+    await scrollUntil(page, dialog, 2000, async function atTheEnd() {
       return (await scrollTop(dialog)) === overflow;
     });
 
