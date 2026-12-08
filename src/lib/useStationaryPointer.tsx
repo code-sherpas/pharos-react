@@ -16,8 +16,10 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
  * WebKit reports 0 for real moves too), so the pointer's place does: a move is
  * real when the mouse is somewhere other than where the last mouse event put
  * it. Before any mouse event since the layer opened, its place is unknown; then
- * a move onto an item whose container scrolled since is the made-up one, and it
- * gives the place.
+ * a move with no movement onto an item whose container scrolled since is the
+ * made-up one, and it gives the place. A move with movement is real, in any
+ * browser: opening a layer can scroll the page, and Chrome's or Firefox's
+ * first real move over it must still highlight.
  */
 export interface StationaryPointer {
   /** Whether this `mousemove` came from content moving under a still mouse. */
@@ -27,6 +29,11 @@ export interface StationaryPointer {
 interface PointerPlace {
   readonly x: number;
   readonly y: number;
+}
+
+/** Whether the browser reports no movement for this move (or none at all). */
+function hasNoMovement(event: MouseEvent): boolean {
+  return !event.movementX && !event.movementY;
 }
 
 const NEVER_STATIONARY: StationaryPointer = {
@@ -83,7 +90,7 @@ export function useStationaryPointer(): StationaryPointer {
       function judgeMove(event: MouseEvent) {
         const stationary =
           place === null
-            ? scrolledUnder(event.target)
+            ? hasNoMovement(event) && scrolledUnder(event.target)
             : place.x === event.clientX && place.y === event.clientY;
         if (stationary) stationaryMoves.add(event);
         notePlace(event);
