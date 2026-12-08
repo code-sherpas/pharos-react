@@ -42,8 +42,9 @@ interface InviteDialogProps {
  * Select so the harness proves a listbox opened from INSIDE a centered modal
  * still stacks above the panel (the nested-overlay z-index case, in the Dialog
  * shape this time). "Copy invite link" raises a toast while the modal is open,
- * which must paint above it (D29: toast 1700 > modal 1400). Sending it hands
- * the invite to the page and empties the field for the next one.
+ * which must paint above it (D29: toast 1700 > modal 1400). Sending it says so
+ * in a toast, hands the invite to the page and empties the field for the next
+ * one.
  */
 export function InviteDialog({ onInvite }: InviteDialogProps) {
   const [role, setRole] = useState('editor');
@@ -60,9 +61,13 @@ export function InviteDialog({ onInvite }: InviteDialogProps) {
       document.getElementById('invite-email')?.focus();
       return;
     }
-    onInvite?.({ email: email.trim(), role: roleName(role) });
+    const sent = { email: email.trim(), role: roleName(role) };
+    onInvite?.(sent);
     setEmail('');
     setOpen(false);
+    // The outcome, said where the person is looking and announced: the
+    // activity entry it adds may land below what they are reading.
+    toast.add({ title: `Invite sent to ${sent.email}.`, variant: 'success' });
   }
 
   return (
