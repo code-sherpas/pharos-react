@@ -320,6 +320,17 @@ test.describe('With no area reserved by the system', () => {
 });
 
 /**
+ * The zoom is emulated with a window half as wide, which only a desktop
+ * browser lays out as such: in a phone's profile the demo's top bar, wider
+ * than 195 px, makes the browser zoom the page out to fit it. So these flows
+ * run in the desktop Chromium profile only.
+ */
+const ZOOM_ON_A_DESKTOP = 'Safari’s 200 % zoom is emulated with a desktop window';
+function onAPhone({ isMobile }: { isMobile: boolean }) {
+  return isMobile;
+}
+
+/**
  * An upright iPhone with the text made twice as large (Safari's page zoom at
  * 200 %): the page sees a screen half as wide and half as tall, and the
  * system's areas halved too. Ordinary layers are then taller than the screen.
@@ -338,6 +349,7 @@ async function expectInsideTheClearArea(page: Page, insets: Insets, target: Loca
 }
 
 test.describe('An upright iPhone at 200 % zoom, with the system’s areas reserved', () => {
+  test.skip(onAPhone, ZOOM_ON_A_DESKTOP);
   test.use({ viewport: ZOOMED.viewport });
 
   test.beforeEach(async ({ page }) => {
@@ -415,6 +427,7 @@ function fillsItsRoom(list: Locator) {
 }
 
 test.describe('Floating lists on an iPhone at 200 % zoom, with the system’s areas reserved', () => {
+  test.skip(onAPhone, ZOOM_ON_A_DESKTOP);
   test.use({ viewport: ZOOMED.viewport });
 
   test.beforeEach(async ({ page }) => {
@@ -466,6 +479,7 @@ test.describe('Floating lists on an iPhone at 200 % zoom, with the system’s ar
 });
 
 test.describe('An iPhone at 200 % zoom with the on-screen keyboard open', () => {
+  test.skip(onAPhone, ZOOM_ON_A_DESKTOP);
   test.use({ viewport: ZOOMED.viewport });
 
   test('a Combobox’s list ends just above the keyboard, which covers the home bar', async ({

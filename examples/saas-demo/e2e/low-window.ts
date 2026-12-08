@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // What the low-window specs share: a layer whose header and footer are pinned
 // while only its body scrolls (low-window-dialogs.spec.ts for Dialog and
@@ -67,6 +67,39 @@ export async function wheelUntil(page: Page, deltaY: number, reached: () => Prom
       { intervals: [250] },
     )
     .toBe(true);
+}
+
+/**
+ * Whether the profile has a mouse wheel Playwright can turn: every one but
+ * the iPhone — a phone has none, and Playwright cannot turn one in mobile
+ * WebKit.
+ */
+export function hasMouseWheel(page: Page): boolean {
+  const engine = page.context().browser()!.browserType().name();
+  return !(engine === 'webkit' && test.info().project.use.isMobile === true);
+}
+
+/**
+ * Scrolls `scroller` by `deltaY` until `reached` holds, the way the profile's
+ * person scrolls: the mouse wheel where the pointer rests (`wheelUntil`) where
+ * there is one; on the iPhone, which has none, the scroll a swipe leaves, set
+ * on `scroller` itself. What is checked afterwards — pinned edges, what is
+ * seen — is then checked in mobile WebKit too.
+ */
+export async function scrollUntil(
+  page: Page,
+  scroller: Locator,
+  deltaY: number,
+  reached: () => Promise<boolean>,
+) {
+  if (hasMouseWheel(page)) {
+    await wheelUntil(page, deltaY, reached);
+    return;
+  }
+  await scroller.evaluate(function swipe(node, by) {
+    node.scrollBy(0, by);
+  }, deltaY);
+  await expect.poll(reached).toBe(true);
 }
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;

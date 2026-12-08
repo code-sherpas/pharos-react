@@ -8,7 +8,7 @@ import {
   isOnTop,
   overflowOf,
   settle,
-  wheelUntil,
+  scrollUntil,
 } from './low-window';
 
 // A SidePanel beside the content (inline, from its 64rem breakpoint up) in a
@@ -126,7 +126,7 @@ test.describe(`In a ${LOW.width}×${LOW.height} window`, () => {
     await expect.poll(() => scrollTopOf(panel.body)).toBe(0);
     await expectEdgeShadows(panel.body, { top: false, bottom: true });
     await panel.body.hover();
-    await wheelUntil(page, overflow + 100, async function atTheEnd() {
+    await scrollUntil(page, panel.body, overflow + 100, async function atTheEnd() {
       return (await scrollTopOf(panel.body)) >= overflow - 1;
     });
     await expectUnmoved(panel.header, headerBefore, 'header');
@@ -152,8 +152,9 @@ test.describe(`In a ${LOW.width}×${LOW.height} window`, () => {
     const panel = await openNewAction(page);
     const formScroll = await scrollTopOf(panel.body);
     await page.getByRole('heading', { name: 'Assessment report' }).hover();
-    await page.mouse.wheel(0, 400);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await scrollUntil(page, page.locator('html'), 400, async function pageScrolled() {
+      return (await page.evaluate(() => window.scrollY)) > 0;
+    });
     // The body stuck to the top of the window and grew to its full height.
     await expect.poll(async () => (await panel.body.boundingBox())!.y).toBeCloseTo(0, 0);
     await pinnedInView(page, panel);

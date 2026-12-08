@@ -326,21 +326,32 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
   and `… on android`. The four new checks run on every change without
   blocking the merge until they give the same result in three complete runs
   in a row; then the ruleset requires them.
-- **A flow is skipped only in a profile that cannot emulate what it needs.**
-  Today that is the safe areas: they are reserved with Chromium's
-  safe-area override (CDP), so the flows that reserve them
-  (`e2e/safe-area.spec.ts`) run in `desktop-chrome` and `android` and are
-  skipped, not failed, elsewhere. The simulated on-screen keyboard
-  (`e2e/on-screen-keyboard.ts`) runs in every profile. Any other skip is a
-  decision to take with the maintainers, not a fix.
+- **A flow is skipped only in a profile that cannot emulate what it needs**,
+  and never fails there. Today:
+  - the safe areas are reserved with Chromium's safe-area override (CDP), so
+    the flows that reserve them (`e2e/safe-area.spec.ts`) run in
+    `desktop-chrome` and `android` only;
+  - Safari's 200 % zoom on an iPhone is emulated with a desktop window half
+    as wide (a phone's profile zooms the page out instead), so the safe-area
+    flows at that zoom run in `desktop-chrome` only;
+  - Playwright cannot turn a mouse wheel in mobile WebKit, and a phone has
+    none: the two flows about the wheel itself (`e2e/low-window.spec.ts`)
+    skip `iphone`, and the flows that only need the content scrolled
+    (`scrollUntil`) scroll it there as a swipe leaves it.
+
+  The simulated on-screen keyboard (`e2e/on-screen-keyboard.ts`) runs in
+  every profile. Any other skip is a decision to take with the maintainers,
+  not a fix.
+
 - **A flow holds in every engine.** It does what a person does in a way each
   engine honours: it turns the mouse wheel until the end is reached
-  (`wheelUntil`; Firefox scrolls one wheel event by about a page at most), it
-  probes an edge inside a panel's rounded corners (Firefox's hit testing
-  follows the curve), it does not count on Tab reaching a button (Safari's
-  Tab skips buttons by default) nor on Tab leaving the page's last control
-  (Firefox keeps the focus there), and it compares positions to within half a
-  pixel (`expectUnmoved`; WebKit can place a pinned edge 0.09 px off).
+  (`wheelUntil`, `scrollUntil`; Firefox scrolls one wheel event by about a
+  page at most), it probes an edge inside a panel's rounded corners
+  (Firefox's hit testing follows the curve), it does not count on Tab
+  reaching a button (Safari's Tab skips buttons by default) nor on Tab
+  leaving the page's last control (Firefox keeps the focus there), and it
+  compares positions to within half a pixel (`expectUnmoved`; WebKit can
+  place a pinned edge 0.09 px off).
 - **Not part of `pnpm test` nor `release.yml`**: browser-e2e flakiness must
   never gate an npm publish — same rule as the story tests.
 

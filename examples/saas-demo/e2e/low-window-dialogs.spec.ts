@@ -9,7 +9,7 @@ import {
   overflowOf,
   scrollPanelBy,
   settle,
-  wheelUntil,
+  scrollUntil,
 } from './low-window';
 
 // In a low window — a phone turned sideways (844×390), a small laptop window
@@ -95,7 +95,7 @@ for (const size of LOW_WINDOWS) {
       await expectEdgeShadows(panel, { top: false, bottom: true });
       // Scroll with the wheel, as a person does, to the very end.
       await panel.hover();
-      await wheelUntil(page, overflow + 100, async function atTheEnd() {
+      await scrollUntil(page, panel, overflow + 100, async function atTheEnd() {
         return (await panel.evaluate((node) => node.scrollTop)) >= overflow - 1;
       });
       // At the end, only what was read lies above.
@@ -173,7 +173,7 @@ for (const size of LOW_WINDOWS.slice(0, 2)) {
       await scrollPanelBy(panel, Math.round(overflow / 2));
       await expectEdgeShadows(panel, { top: true, bottom: true });
       await panel.hover();
-      await wheelUntil(page, overflow + 100, async function atTheEnd() {
+      await scrollUntil(page, panel, overflow + 100, async function atTheEnd() {
         return (await panel.evaluate((node) => node.scrollTop)) >= overflow - 1;
       });
       await expectUnmoved(header, headerBefore, 'header');
