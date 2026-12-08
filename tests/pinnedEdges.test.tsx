@@ -486,6 +486,81 @@ describe.each([
     expect(panel.scrollTop).toBe(0);
   });
 
+  it('brings a control above the body down, its room below the header', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    // The person left the body 400px down; Shift+Tab reaches a field above it.
+    panel.scrollTop = 400;
+    panel.dispatchEvent(new Event('scroll'));
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 300, 20);
+    control.focus();
+    // Its top 8px below the header: 300 − (90 + 8).
+    await waitFor(() => expect(panel.scrollTop).toBe(202));
+  });
+
+  it('places the next control from where it placed the last, before any scroll event reports it', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    // The focus moves on at once (a key held down): a control already in
+    // view where the body now rests stays there.
+    const next = document.createElement('button');
+    next.textContent = 'Next';
+    control.after(next);
+    placeControl(panel, next, 500, 20);
+    next.focus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(panel.scrollTop).toBe(366);
+  });
+
+  it('moves only the body, nothing around it, when the edges grow', async () => {
+    layout = { header: 74, footer: 64, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - 8)));
+    const scrollIntoView = vi.fn();
+    control.scrollIntoView = scrollIntoView;
+    growEdges(panel, 91, 81);
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 81 - 8)));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('lands the control in the same place while the panel is still scaled by its opening', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    // Drawn at 96 %, as `scale(0.96)` does: the boxes shrink, the layout does not.
+    const scale = 0.96;
+    Object.defineProperty(panel, 'offsetHeight', { configurable: true, value: layout.panel });
+    panel.getBoundingClientRect = function scaledPanelBox() {
+      const height = layout.panel * scale;
+      return { top: 0, bottom: height, left: 0, right: 288, width: 288, height } as DOMRect;
+    };
+    control.getBoundingClientRect = function scaledControlBox() {
+      const top = (600 - panel.scrollTop) * scale;
+      const height = 20 * scale;
+      return { top, bottom: top + height, left: 0, right: 96, width: 96, height } as DOMRect;
+    };
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+  });
+
   it('leaves the scroll alone when the edges grow and nothing inside has the focus', async () => {
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();
