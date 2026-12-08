@@ -110,7 +110,8 @@ test.describe('Dialog on a phone', () => {
     await dialog.getByLabel('Description').focus();
     await page.keyboard.press('Shift+Tab');
     await expect(name).toBeFocused();
-    expect(await isOnTop(name)).toBe(true);
+    // The panel places the focused field in the next frame, before the paint.
+    await expect.poll(() => isOnTop(name)).toBe(true);
     expect((await name.boundingBox())!.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
   });
 
@@ -130,7 +131,7 @@ test.describe('Dialog on a phone', () => {
     await dialog.getByLabel('Description').focus();
     await page.keyboard.press('Tab');
     await expect(everyone).toBeFocused();
-    expect(await isOnTop(everyone)).toBe(true);
+    await expect.poll(() => isOnTop(everyone)).toBe(true);
     const revealed = (await everyone.boundingBox())!;
     expect(revealed.y + revealed.height).toBeLessThanOrEqual(footerBox.y);
   });
