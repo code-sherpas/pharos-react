@@ -1,6 +1,11 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { FOCUS_RING, SHADOW_REACH } from './low-window';
+import {
+  FOCUS_RING,
+  MEASURED_SHADOW_BOTTOM,
+  MEASURED_SHADOW_TOP,
+  SHADOW_REACH,
+} from './low-window';
 
 // The Dashboard's recent activity is a zone of fixed height whose content
 // scrolls inside it (ScrollArea). Without trying, the person sees on which
@@ -97,6 +102,15 @@ test.describe('Recent activity, a zone that scrolls inside the Dashboard', () =>
     const clearOfTheShadow = await zone.evaluate((element) =>
       parseFloat(getComputedStyle(element).scrollPaddingBottom),
     );
+    // The reach was measured with these shadows: another value needs measuring again.
+    const shadows = await page.evaluate(function readEdgeShadowTokens() {
+      const root = getComputedStyle(document.documentElement);
+      return [
+        root.getPropertyValue('--pharos-shadow-scroll-edge-top').trim(),
+        root.getPropertyValue('--pharos-shadow-scroll-edge-bottom').trim(),
+      ];
+    });
+    expect(shadows).toEqual([MEASURED_SHADOW_TOP, MEASURED_SHADOW_BOTTOM]);
     // The scroll padding keeps a focused entry and its ring past the shadow's reach.
     expect(clearOfTheShadow).toBeGreaterThanOrEqual(SHADOW_REACH + FOCUS_RING);
 

@@ -16,6 +16,14 @@ export const MIN_BODY = 48;
  */
 export const SHADOW_REACH = 10;
 
+/**
+ * The top edge shadow {@link SHADOW_REACH} was measured with. A pharos-tokens
+ * release that changes it may change the reach: measure it again, then move
+ * this value and the margin with it.
+ */
+export const MEASURED_SHADOW_TOP = '0 6px 8px -4px rgb(0 0 0 / 0.16)';
+export const MEASURED_SHADOW_BOTTOM = '0 -6px 8px -4px rgb(0 0 0 / 0.16)';
+
 /** How far a focus ring reaches around its control (2px halo + 2px ring). */
 export const FOCUS_RING = 4;
 

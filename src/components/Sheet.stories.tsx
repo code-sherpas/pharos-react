@@ -351,8 +351,9 @@ async function findSheet(canvasElement: HTMLElement, name: string) {
 /**
  * A Sheet with neither a header nor a footer — a navigation drawer — keeps
  * the panel's own padding on every edge, as before the header and the footer
- * were pinned. The only difference is invisible: a scroll padding of
- * `spacing.1` that keeps a focused link's ring clear of the panel's edges.
+ * were pinned. Two differences: while it scrolls, the edge shadow on the
+ * panel's own edge past which content remains, and a scroll padding of
+ * `spacing.4` that keeps a focused link's ring clear of that shadow.
  */
 export const WithoutHeaderOrFooter: Story = {
   render: () => (
