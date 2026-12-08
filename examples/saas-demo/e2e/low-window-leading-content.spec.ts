@@ -73,6 +73,15 @@ async function open(page: Page, layer: LayerSpec): Promise<Locator> {
   const panel = page.getByRole(layer.role, { name: layer.name });
   await expect(panel).toBeVisible();
   await settle(panel);
+  // In mobile WebKit the opening motion can start a frame after the panel is
+  // visible, so `settle` finds nothing to wait for and a measurement lands
+  // mid-motion (the label 20–23 px from the top instead of 24): wait until
+  // nothing in the panel moves.
+  await expect
+    .poll(function animationsRunning() {
+      return panel.evaluate((node) => node.getAnimations({ subtree: true }).length);
+    })
+    .toBe(0);
   await expect(panel).toHaveAttribute('data-pharos-scrollable', '');
   return panel;
 }
