@@ -480,7 +480,11 @@ export const LowWindowBeforeTheHeader: Story = {
 /**
  * Halfway down the panel: the header and the footer are flush with its edges,
  * what the person sees just inside each edge — left, middle and right — is
- * them, and the title and the last action keep `room` from the edges.
+ * them, and the title and the last action keep `room` from the edges. The left
+ * and right points are where each rounded corner's curve meets the straight
+ * edge: nearer the side they would fall outside the panel's curve, where the
+ * person sees the backdrop — and where Firefox's hit testing, which follows
+ * the curve, finds it.
  */
 async function expectPinnedWithRoom(
   panel: HTMLElement,
@@ -491,11 +495,13 @@ async function expectPinnedWithRoom(
   panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
   const title = header.querySelector('h1, h2, h3, h4, h5, h6')!;
   const action = footer.lastElementChild!;
+  const corner = parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0;
   await waitFor(() => {
     const box = panel.getBoundingClientRect();
     expect(header.getBoundingClientRect().top).toBeCloseTo(box.top, 0);
     expect(footer.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
-    for (const x of [box.left + 4, box.left + box.width / 2, box.right - 4]) {
+    const side = Math.max(corner, 4);
+    for (const x of [box.left + side, box.left + box.width / 2, box.right - side]) {
       expect(header.contains(panel.ownerDocument.elementFromPoint(x, box.top + 1))).toBe(true);
       expect(footer.contains(panel.ownerDocument.elementFromPoint(x, box.bottom - 2))).toBe(true);
     }
