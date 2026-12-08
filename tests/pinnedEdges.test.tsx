@@ -561,6 +561,51 @@ describe.each([
     await waitFor(() => expect(panel.scrollTop).toBe(366));
   });
 
+  it('puts the body back when the browser reveals the control late, after the panel placed it', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    // WebKit's own reveal for a Tab, a frame late: 8px further.
+    panel.scrollTop = 374;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(366);
+  });
+
+  it('leaves a larger scroll after the placement where it is', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    // A script moves the body elsewhere once the control is placed.
+    panel.scrollTop = 100;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(100);
+  });
+
+  it('leaves a small scroll the person makes after the placement where it is', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    panel.dispatchEvent(new WheelEvent('wheel', { deltaY: 8 }));
+    panel.scrollTop = 374;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(374);
+  });
+
   it('leaves the scroll alone when the edges grow and nothing inside has the focus', async () => {
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();

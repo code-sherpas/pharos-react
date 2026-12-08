@@ -111,6 +111,9 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       // reported yet when `focusin` arrives.
       let restingScrollTop = panel.scrollTop;
       let pendingReveal = 0;
+      // The last control the panel placed, where, and the room it kept, until
+      // the person moves the body or the focus: see `undoLateReveal`.
+      let placed: { control: HTMLElement; scrollTop: number; room: number } | null = null;
 
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
@@ -190,6 +193,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         const pinned = !panel.hasAttribute(UNPINNED);
         if (pinned && isInPinnedEdge(control)) {
           restingScrollTop = panel.scrollTop;
+          placed = null;
           return;
         }
         // First for anything around the panel, or inside it around the
@@ -228,10 +232,42 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         // Where the body rests now: the scroll event that reports it comes a
         // frame later, and a focus moving again before then starts from here.
         restingScrollTop = panel.scrollTop;
+        placed = { control, scrollTop: panel.scrollTop, room: Math.max(roomTop, roomBottom) };
+      }
+
+      /**
+       * WebKit reveals a control reached with Tab on its own schedule, which
+       * can come after the frame in which the panel placed it: its reveal then
+       * moves the body by up to the room again (it keeps the scroll-padding
+       * and a margin of its own). A scroll that moves the body that little
+       * from where the panel placed the focused control, before the person
+       * has moved the body or the focus, is that reveal: the body goes back.
+       * A larger scroll, or any after the person's wheel, pointer, touch or
+       * key, is left alone.
+       */
+      function undoLateReveal(): boolean {
+        if (placed === null) return false;
+        const { control, scrollTop, room } = placed;
+        if (focusedControl() !== control) {
+          placed = null;
+          return false;
+        }
+        const moved = Math.abs(panel.scrollTop - scrollTop);
+        if (moved === 0) return false;
+        placed = null;
+        if (moved > room + 1) return false;
+        panel.scrollTop = scrollTop;
+        return true;
       }
 
       function rememberRestingScroll() {
+        if (undoLateReveal()) return;
         restingScrollTop = panel.scrollTop;
+      }
+
+      /** The person moves the body or the focus: what they do next is theirs. */
+      function forgetPlacement() {
+        placed = null;
       }
 
       const sizes = new ResizeObserver(measure);
@@ -286,6 +322,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       panel.addEventListener('scroll', rememberRestingScroll, { passive: true });
       panel.addEventListener('focusin', revealFocusedControl);
       panel.addEventListener('scroll', markOverflow, { passive: true });
+      const personsInput = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const;
+      for (const type of personsInput) {
+        panel.addEventListener(type, forgetPlacement, { capture: true, passive: true });
+      }
       observeLayout();
       // The focus can move in before this runs (a dialog's initial focus):
       // its `focusin` was missed, and the browser may have scrolled the
@@ -297,6 +337,9 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         panel.removeEventListener('scroll', rememberRestingScroll);
         panel.removeEventListener('focusin', revealFocusedControl);
         panel.removeEventListener('scroll', markOverflow);
+        for (const type of personsInput) {
+          panel.removeEventListener(type, forgetPlacement, { capture: true });
+        }
         content.disconnect();
         sizes.disconnect();
         panel.style.removeProperty(HEADER_SIZE);
