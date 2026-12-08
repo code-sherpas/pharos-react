@@ -237,3 +237,26 @@ export const MeasuredAgainWhenResized: Story = {
     await expect(viewport).toHaveAttribute('tabindex', '0');
   },
 };
+
+/**
+ * Content only wider than the zone (a long unbroken line): it scrolls
+ * sideways, so the keyboard reaches it as a region too — with no shadow, which
+ * marks only the top and bottom edges.
+ */
+export const WiderThanTheZone: Story = {
+  args: { 'aria-label': 'Shared link' },
+  render: (args) => (
+    <ScrollArea {...args}>
+      <p style={{ ...TEXT_STYLE, whiteSpace: 'nowrap' }}>
+        https://example.com/briefs/spring-collection/summary?version=3&amp;section=calendar&amp;view=full
+      </p>
+    </ScrollArea>
+  ),
+  play: async ({ canvasElement }) => {
+    const viewport = viewportOf(canvasElement);
+    await waitFor(() => expect(viewport).toHaveAttribute('tabindex', '0'));
+    await expect(viewport).toHaveAttribute('role', 'region');
+    await expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+    await expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+  },
+};

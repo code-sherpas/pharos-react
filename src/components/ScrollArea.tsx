@@ -4,8 +4,9 @@ import {
   useCallback,
   useEffect,
   useState,
-  type ComponentPropsWithoutRef,
+  type ComponentProps,
   type FocusEvent,
+  type Ref,
 } from 'react';
 import { cn } from '../lib/cn';
 import styles from './ScrollArea.module.css';
@@ -19,14 +20,22 @@ type ScrollAreaRequiredName =
   | { 'aria-label': string; 'aria-labelledby'?: never }
   | { 'aria-label'?: never; 'aria-labelledby': string };
 
+/**
+ * `className` and `style` size and frame the zone (its root). Every other prop
+ * — `ref`, `id`, `onScroll`, `aria-describedby`, `data-*` … — goes to the
+ * element that scrolls, the region: `ref` is how an application scrolls it
+ * from code (following the end of a conversation is the application's).
+ */
 export type ScrollAreaProps = Omit<
-  ComponentPropsWithoutRef<'div'>,
+  ComponentProps<'div'>,
   'aria-label' | 'aria-labelledby' | 'role' | 'tabIndex'
 > &
   ScrollAreaRequiredName;
 
 /** Where the zone's content lies past what it shows. */
 interface Overflow {
+  /** The content is taller or wider than the zone: there is something to scroll. */
+  readonly reachable: boolean;
   /** The content is taller than the zone. */
   readonly scrollable: boolean;
   /** Some content lies above what is shown. */
@@ -35,7 +44,7 @@ interface Overflow {
   readonly bottom: boolean;
 }
 
-const FITS: Overflow = { scrollable: false, top: false, bottom: false };
+const FITS: Overflow = { reachable: false, scrollable: false, top: false, bottom: false };
 
 /**
  * How far, in CSS pixels, the content must run past an edge to count. Zoom
@@ -47,8 +56,10 @@ const TOLERANCE = 1;
 /** Where the content of the scrolling element lies past what it shows. */
 function measureOverflow(viewport: HTMLElement): Overflow {
   const hidden = viewport.scrollHeight - viewport.clientHeight;
-  if (hidden <= TOLERANCE) return FITS;
+  const wider = viewport.scrollWidth - viewport.clientWidth > TOLERANCE;
+  if (hidden <= TOLERANCE) return wider ? { ...FITS, reachable: true } : FITS;
   return {
+    reachable: true,
     scrollable: true,
     top: viewport.scrollTop > TOLERANCE,
     bottom: hidden - viewport.scrollTop > TOLERANCE,
@@ -56,7 +67,18 @@ function measureOverflow(viewport: HTMLElement): Overflow {
 }
 
 function sameOverflow(a: Overflow, b: Overflow): boolean {
-  return a.scrollable === b.scrollable && a.top === b.top && a.bottom === b.bottom;
+  return (
+    a.reachable === b.reachable &&
+    a.scrollable === b.scrollable &&
+    a.top === b.top &&
+    a.bottom === b.bottom
+  );
+}
+
+/** Gives the element to the consumer's ref too, whichever kind it is. */
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === 'function') ref(value);
+  else if (ref !== null && ref !== undefined) ref.current = value;
 }
 
 /**
@@ -134,11 +156,14 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
  *   the person scrolls. It is painted over the content, lets clicks through,
  *   fades in and out by its opacity — nothing moves — and is not announced:
  *   the content is all in the DOM.
- * - **The keyboard and screen readers reach it while it overflows.** Then the
- *   scrolling element takes `tabindex="0"` (arrows, Page Up, Page Down, Home
- *   and End scroll it), a visible focus ring, `role="region"` and the name the
- *   consumer gives it — required by the type, so an unnamed zone does not
- *   compile. While its content fits, it is a plain `div`: nothing to reach.
+ * - **The keyboard and screen readers reach it while it overflows**, upwards,
+ *   downwards or sideways. Then the scrolling element takes `tabindex="0"`
+ *   (arrows, Page Up, Page Down, Home and End scroll it), a visible focus ring,
+ *   `role="region"` and the name the consumer gives it — required by the type,
+ *   so an unnamed zone does not compile. While its content fits, it is a plain
+ *   `div`: nothing to reach. If it stops overflowing while it holds the focus
+ *   (the window grows), it stays reachable until the focus leaves it, so the
+ *   focus never falls to the page.
  * - **A control focused near an edge is never left under the shadow**
  *   (WCAG 2.4.11): the zone's `scroll-padding` is the shadow's size, and the
  *   control is scrolled clear of it.
@@ -151,7 +176,8 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
  * whenever the zone scrolls, or the zone or its content change size.
  *
  * The zone's height is the consumer's (a `height` or `max-height` through
- * `className` or `style`). Following the end as content arrives, a "go to the
+ * `className` or `style`, which go to the root); every other prop, `ref`
+ * included, goes to the element that scrolls. Following the end as content arrives, a "go to the
  * end" control or announcing new messages belong to a conversation, not to
  * this atom.
  *
@@ -163,33 +189,58 @@ function revealFocusedControl(event: FocusEvent<HTMLDivElement>) {
 
 export function ScrollArea({
   className,
+  style,
   children,
+  ref,
+  onFocus,
+  onBlur,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   ...rest
 }: ScrollAreaProps) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
-  const viewportRef = useCallback(function keepViewport(element: HTMLDivElement | null) {
-    setViewport(element);
-  }, []);
+  const viewportRef = useCallback(
+    function keepViewport(element: HTMLDivElement | null) {
+      setViewport(element);
+      assignRef(ref, element);
+    },
+    [ref],
+  );
   const overflow = useOverflow(viewport);
+  // Whether the zone itself holds the focus: then it stays reachable even if
+  // it stops overflowing, so the focus does not fall to the page.
+  const [focused, setFocused] = useState(false);
+  const reachable = overflow.reachable || focused;
+
+  function handleFocus(event: FocusEvent<HTMLDivElement>) {
+    onFocus?.(event);
+    if (event.target === event.currentTarget) setFocused(true);
+    revealFocusedControl(event);
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    onBlur?.(event);
+    if (event.target === event.currentTarget) setFocused(false);
+  }
 
   return (
-    <div data-pharos-slot="scroll-area" className={cn(styles.root, className)} {...rest}>
+    <div data-pharos-slot="scroll-area" className={cn(styles.root, className)} style={style}>
       <div
+        {...rest}
         ref={viewportRef}
         data-pharos-slot="scroll-area-viewport"
         className={styles.viewport}
         // A region, reachable and named, only while there is something to
         // scroll: a name on a plain `div` is not announced (and axe flags it).
-        role={overflow.scrollable ? 'region' : undefined}
-        tabIndex={overflow.scrollable ? 0 : undefined}
-        aria-label={overflow.scrollable ? ariaLabel : undefined}
-        aria-labelledby={overflow.scrollable ? ariaLabelledBy : undefined}
+        role={reachable ? 'region' : undefined}
+        tabIndex={reachable ? 0 : undefined}
+        aria-label={reachable ? ariaLabel : undefined}
+        aria-labelledby={reachable ? ariaLabelledBy : undefined}
         data-pharos-scrollable={overflow.scrollable ? '' : undefined}
         data-pharos-overflow-top={overflow.top ? '' : undefined}
         data-pharos-overflow-bottom={overflow.bottom ? '' : undefined}
-        onFocus={revealFocusedControl}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
       >
         {children}
       </div>

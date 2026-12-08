@@ -9,7 +9,7 @@ Add `ScrollArea`: a zone of limited height whose content scrolls inside it, whic
 
 - The system's scrollbar is never hidden nor replaced: it shows whenever the person's system shows it.
 - A shadow marks each edge past which content remains, only while some does; it fades in by its opacity, nothing moves, and it lets clicks through.
-- While its content overflows, the zone is a `role="region"` named by the consumer — `aria-label` or `aria-labelledby`, required by the type — that Tab reaches (`tabindex="0"`) with a visible focus ring, and that the arrows, Page Up, Page Down, Home and End scroll. While its content fits it is a plain `div`.
+- While its content overflows (taller, or only wider, than the zone), the zone is a `role="region"` named by the consumer — `aria-label` or `aria-labelledby`, required by the type — that Tab reaches (`tabindex="0"`) with a visible focus ring, and that the arrows, Page Up, Page Down, Home and End scroll. While its content fits it is a plain `div`; if it stops overflowing while it holds the focus, it stays reachable until the focus leaves.
 - A control focused near an edge is scrolled clear of the shadow (`scroll-padding`, WCAG 2.4.11).
 - `data-pharos-scrollable`, `data-pharos-overflow-top` and `data-pharos-overflow-bottom` on the scrolling element (`data-pharos-slot="scroll-area-viewport"`) say where content remains; measured again when it scrolls or when it or its content change size.
-- Its height is the consumer's (`height` or `max-height` through `className` or `style`).
+- Its height is the consumer's: `className` and `style` go to the root. Every other prop goes to the scrolling element — `ref` (to scroll it from code), `id`, `onScroll`, `aria-describedby`, `data-*`.

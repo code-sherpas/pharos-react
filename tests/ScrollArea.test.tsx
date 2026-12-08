@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ScrollArea } from '../src/components/ScrollArea';
 
@@ -10,6 +11,9 @@ interface Geometry {
   scrollHeight: number;
   clientHeight: number;
   scrollTop: number;
+  /** Only when the content is wider than the zone. */
+  scrollWidth?: number;
+  clientWidth?: number;
 }
 
 function viewportOf(container: HTMLElement): HTMLElement {
@@ -206,22 +210,88 @@ describe('ScrollArea', () => {
     expect(zoneScrollIntoView).not.toHaveBeenCalled();
   });
 
-  it('gives the consumer the root for its size, and keeps its other props', () => {
+  it('sizes the root with className and style, and gives every other prop to the region', () => {
+    const ref = createRef<HTMLDivElement>();
+    const onScroll = vi.fn();
     const { container } = render(
       <ScrollArea
         aria-label="Recent activity"
         className="activity"
         style={{ maxHeight: 240 }}
+        id="activity-zone"
         data-testid="zone"
+        ref={ref}
+        onScroll={onScroll}
       >
         <p>Long</p>
       </ScrollArea>,
     );
-    const root = screen.getByTestId('zone');
+    const viewport = viewportOf(container);
+    const root = viewport.parentElement;
     expect(root).toHaveAttribute('data-pharos-slot', 'scroll-area');
     expect(root).toHaveClass('activity');
     expect(root).toHaveStyle({ maxHeight: '240px' });
-    expect(root).toContainElement(viewportOf(container));
+
+    // What a consumer needs to scroll it from code, or to follow its scroll.
+    expect(ref.current).toBe(viewport);
+    expect(screen.getByTestId('zone')).toBe(viewport);
+    expect(viewport).toHaveAttribute('id', 'activity-zone');
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 100 });
+    expect(onScroll).toHaveBeenCalled();
+  });
+
+  it('is reached with the keyboard when its content is only wider than it, with no shadow', () => {
+    const { container } = render(
+      <ScrollArea aria-label="Wide table">
+        <p>Wide</p>
+      </ScrollArea>,
+    );
+    const viewport = viewportOf(container);
+    scrollTo(viewport, {
+      scrollHeight: 200,
+      clientHeight: 200,
+      scrollTop: 0,
+      scrollWidth: 900,
+      clientWidth: 300,
+    });
+
+    expect(screen.getByRole('region', { name: 'Wide table' })).toBe(viewport);
+    expect(viewport).toHaveAttribute('tabindex', '0');
+    expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-top');
+    expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+  });
+
+  it('keeps the focus on the zone when it stops overflowing while focused, until the focus leaves', () => {
+    const { container } = render(
+      <>
+        <ScrollArea aria-label="Recent activity">
+          <p>Long</p>
+        </ScrollArea>
+        <button type="button">After</button>
+      </>,
+    );
+    const viewport = viewportOf(container);
+    scrollTo(viewport, { scrollHeight: 600, clientHeight: 200, scrollTop: 0 });
+    act(function focusTheZone() {
+      viewport.focus();
+    });
+    expect(viewport).toHaveFocus();
+
+    // The window grows: everything fits, but the person is still on the zone.
+    setGeometry(viewport, { scrollHeight: 600, clientHeight: 600, scrollTop: 0 });
+    resizeHappens();
+    expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
+    expect(viewport).toHaveFocus();
+    expect(viewport).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('region', { name: 'Recent activity' })).toBe(viewport);
+
+    // Once the focus moves on, it becomes a plain zone again.
+    act(function moveOn() {
+      screen.getByRole('button', { name: 'After' }).focus();
+    });
+    expect(viewport).not.toHaveAttribute('tabindex');
+    expect(screen.queryByRole('region')).toBeNull();
   });
 
   it('refuses, at compile time, a zone without a name', () => {
