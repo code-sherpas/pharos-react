@@ -11,8 +11,10 @@ const isCI = !!process.env.CI;
  * iOS, and an Android phone in Chromium. CI runs each one as its own check
  * (.github/workflows/ci.yml, job `consumer-e2e`) in the pinned container,
  * through scripts/consumer-e2e.sh; `pnpm test:e2e --project=<name>` runs one.
- * A flow skips a profile only when that profile cannot emulate what it needs:
- * today, the safe areas, which only Chromium can override (CDP).
+ * A flow skips a profile only when that profile cannot emulate what it needs
+ * (AGENTS.md, _Consumer harness_, lists each skip and why): the safe areas
+ * outside Chromium, Safari's 200 % zoom on a phone, the mouse wheel on the
+ * iPhone.
  */
 const PROFILES = [
   { name: 'desktop-chrome', use: { ...devices['Desktop Chrome'] } },
@@ -23,11 +25,13 @@ const PROFILES = [
 ];
 
 /**
- * Playwright drives the built SaaS demo. In CI the app is pre-built
- * (`vite build`) and served with `vite preview` — the same static bundle a
- * real deploy would serve, importing Pharos from `dist/`. Locally it falls
- * back to the dev server for a fast loop. Either way the lib must be built
- * first (`pnpm build` at the repo root) so the workspace `dist/` exists.
+ * Playwright drives the built SaaS demo. scripts/consumer-e2e.sh — CI and
+ * `pnpm test:e2e` — sets CI, builds the lib and the app (`vite build`) and
+ * has it served with `vite preview`: the same static bundle a real deploy
+ * would serve, importing Pharos from `dist/`. Run directly without CI
+ * (`pnpm --filter @examples/saas-demo test:e2e`), it falls back to the dev
+ * server for a fast loop; the lib must then be built first (`pnpm build` at
+ * the repo root) and the browsers installed on the host.
  */
 export default defineConfig({
   testDir: './e2e',
