@@ -11,8 +11,9 @@ import {
   ScrollArea,
   Separator,
 } from '@code-sherpas/pharos-react';
-import { MEMBERS, PROJECT_TOPICS, RECENT_ACTIVITY, initials } from '../data';
-import { InviteDialog } from '../components/InviteDialog';
+import { useState } from 'react';
+import { MEMBERS, PROJECT_TOPICS, RECENT_ACTIVITY, initials, type ActivityEntry } from '../data';
+import { InviteDialog, type SentInvite } from '../components/InviteDialog';
 import { TeamLink, type TeamView } from '../components/TeamLink';
 
 interface DashboardPageProps {
@@ -26,19 +27,70 @@ function memberName(memberId: string): string {
   return MEMBERS.find((member) => member.id === memberId)?.name ?? 'A former member';
 }
 
+interface ActivityEntryProps {
+  entry: ActivityEntry;
+  canOpenMember: boolean;
+  onNavigate: (view: TeamView) => void;
+}
+
+/** Who did it — a link to the member's page for whoever may open it, or "You" — and what. */
+function ActivityEntryItem({ entry, canOpenMember, onNavigate }: ActivityEntryProps) {
+  const { author } = entry;
+  let who;
+  switch (author.kind) {
+    case 'you':
+      who = <strong>You</strong>;
+      break;
+    case 'member':
+      who = canOpenMember ? (
+        <TeamLink
+          className="text-link"
+          to={{ kind: 'member', memberId: author.memberId }}
+          onNavigate={onNavigate}
+        >
+          {memberName(author.memberId)}
+        </TeamLink>
+      ) : (
+        <strong>{memberName(author.memberId)}</strong>
+      );
+      break;
+  }
+  return (
+    <li>
+      {who} {entry.action}
+    </li>
+  );
+}
+
 /**
  * Overview screen: stat Cards with status Badges, the projects' topic tags in
  * the brand accent (content identity, not state), an AvatarGroup of the team,
  * and the team's recent activity in a zone of fixed height that scrolls inside
  * it (ScrollArea), each name a link to the member's page for whoever may open
- * it. Keeps the user email visible (the auth smoke test asserts it).
+ * it. The activity runs oldest first, so what happens now — an invite sent —
+ * arrives at its end, below whatever the person is reading: the zone does not
+ * move, and its bottom shadow says there is more. Keeps the user email visible
+ * (the auth smoke test asserts it).
  */
 export function DashboardPage({ user, canOpenMember, onNavigate }: DashboardPageProps) {
+  const [activity, setActivity] = useState(RECENT_ACTIVITY);
+
+  function recordInvite(invite: SentInvite) {
+    setActivity(function withInvite(current) {
+      const entry: ActivityEntry = {
+        id: `a${current.length + 1}`,
+        author: { kind: 'you' },
+        action: `invited ${invite.email} as ${invite.role}`,
+      };
+      return [...current, entry];
+    });
+  }
+
   return (
     <section className="dashboard">
       <div className="page-head">
         <h1>Dashboard</h1>
-        <InviteDialog />
+        <InviteDialog onInvite={recordInvite} />
       </div>
       <p>
         Welcome back, <strong>{user}</strong>.
@@ -99,26 +151,18 @@ export function DashboardPage({ user, canOpenMember, onNavigate }: DashboardPage
               Recent activity
             </h2>
           </CardTitle>
-          <CardDescription>Newest first</CardDescription>
+          <CardDescription>Oldest first, newest at the end</CardDescription>
         </CardHeader>
         <CardContent className="activity-content">
           <ScrollArea aria-labelledby="recent-activity-title" className="activity-zone">
             <ol className="activity-list">
-              {RECENT_ACTIVITY.map((entry) => (
-                <li key={entry.id}>
-                  {canOpenMember ? (
-                    <TeamLink
-                      className="text-link"
-                      to={{ kind: 'member', memberId: entry.memberId }}
-                      onNavigate={onNavigate}
-                    >
-                      {memberName(entry.memberId)}
-                    </TeamLink>
-                  ) : (
-                    <strong>{memberName(entry.memberId)}</strong>
-                  )}{' '}
-                  {entry.action}
-                </li>
+              {activity.map((entry) => (
+                <ActivityEntryItem
+                  key={entry.id}
+                  entry={entry}
+                  canOpenMember={canOpenMember}
+                  onNavigate={onNavigate}
+                />
               ))}
             </ol>
           </ScrollArea>

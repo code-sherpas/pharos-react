@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { useState } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { Button } from './Button';
 import { ScrollArea } from './ScrollArea';
 
 /** A summary long enough to need scrolling in a zone of 15rem. */
@@ -258,5 +260,130 @@ export const WiderThanTheZone: Story = {
     await expect(viewport).toHaveAttribute('role', 'region');
     await expect(viewport).not.toHaveAttribute('data-pharos-scrollable');
     await expect(viewport).not.toHaveAttribute('data-pharos-overflow-bottom');
+  },
+};
+
+/** Activity that keeps arriving: the first entries, then one more each time. */
+const ACTIVITY = [
+  'Ada approved the spring brief',
+  'Alan added three posts to the calendar',
+  'Grace commented on the launch post',
+  'Katherine uploaded the product photos',
+  'Maria shared the brief with the shop team',
+  'Ada moved the launch to Saturday',
+  'Alan scheduled the first week',
+  'Grace asked for a shorter caption',
+  'Katherine replaced the coat photo',
+  'Maria approved the newsletter',
+  'Ada published the first post',
+  'Alan answered the comments',
+];
+
+/**
+ * A zone of activity the application adds to, the newest at the bottom — as a
+ * conversation or a log does. `initial` is how many entries it starts with.
+ */
+function ArrivingActivity({
+  initial,
+  ...args
+}: Parameters<typeof ScrollArea>[0] & { initial: number }) {
+  const [count, setCount] = useState(initial);
+  const full = count >= ACTIVITY.length;
+  function addEntry() {
+    setCount(function oneMore(current) {
+      return Math.min(current + 1, ACTIVITY.length);
+    });
+  }
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: 'var(--pharos-spacing-3)',
+      }}
+    >
+      <ScrollArea {...args}>
+        <ol style={{ ...TEXT_STYLE, listStyle: 'none' }}>
+          {ACTIVITY.slice(0, count).map((entry) => (
+            <li key={entry} style={{ paddingBlock: 'var(--pharos-spacing-2)' }}>
+              {entry}
+            </li>
+          ))}
+        </ol>
+      </ScrollArea>
+      <Button intent="secondary" size="sm" onClick={addEntry} disabled={full}>
+        {full ? 'No more activity' : 'New activity arrives'}
+      </Button>
+    </div>
+  );
+}
+
+/** How many CSS pixels the zone is scrolled, read when it settles. */
+function scrolledBy(viewport: HTMLElement): number {
+  return Math.round(viewport.scrollTop);
+}
+
+/**
+ * New entries arrive below the end. With the person at the end, the zone does
+ * not move — they stay on what they were reading — and the bottom shadow says
+ * there is more below. With the person further up, the shadow stays and the
+ * position does not change either. Following the end as content arrives is the
+ * application's (D9 of the task), not the zone's.
+ */
+export const ContentArrives: Story = {
+  args: { 'aria-label': 'Recent activity' },
+  render: (args) => <ArrivingActivity {...args} initial={9} />,
+  play: async ({ canvasElement }) => {
+    const viewport = viewportOf(canvasElement);
+    const arrive = within(canvasElement).getByRole('button', { name: 'New activity arrives' });
+    await waitFor(() => expect(viewport).toHaveAttribute('data-pharos-scrollable'));
+
+    // At the end: content only above.
+    await scrollZone(viewport, viewport.scrollHeight, { top: true, bottom: false });
+    const atTheEnd = scrolledBy(viewport);
+    await userEvent.click(arrive);
+    await waitFor(() => expect(viewport).toHaveAttribute('data-pharos-overflow-bottom'));
+    await expect(viewport).toHaveAttribute('data-pharos-overflow-top');
+    await expect(scrolledBy(viewport)).toBe(atTheEnd);
+
+    // Further up: the shadow below stays, and so does the position.
+    await scrollZone(viewport, atTheEnd / 2, { top: true, bottom: true });
+    const furtherUp = scrolledBy(viewport);
+    await userEvent.click(arrive);
+    await waitFor(() => expect(viewport.querySelectorAll('li')).toHaveLength(11));
+    await expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+    await expect(scrolledBy(viewport)).toBe(furtherUp);
+  },
+};
+
+/**
+ * The first entries fit: a plain zone, nothing for the keyboard to stop on.
+ * Once the arriving ones overflow it, it becomes a named region that Tab
+ * reaches, with the shadow below.
+ */
+export const GrowsUntilItOverflows: Story = {
+  args: { 'aria-label': 'Recent activity' },
+  render: (args) => <ArrivingActivity {...args} initial={2} />,
+  play: async ({ canvasElement }) => {
+    const viewport = viewportOf(canvasElement);
+    const arrive = within(canvasElement).getByRole('button', { name: 'New activity arrives' });
+    await expect(viewport).not.toHaveAttribute('tabindex');
+    await expect(viewport).not.toHaveAttribute('role');
+
+    while (!viewport.hasAttribute('data-pharos-scrollable')) {
+      if (viewport.querySelectorAll('li').length >= ACTIVITY.length) {
+        throw new Error('Every entry fits: the story needs more of them.');
+      }
+      await userEvent.click(arrive);
+      await new Promise(function nextFrame(resolve) {
+        requestAnimationFrame(resolve);
+      });
+    }
+    await expect(viewport).toHaveAttribute('role', 'region');
+    await expect(viewport).toHaveAccessibleName('Recent activity');
+    await expect(viewport).toHaveAttribute('tabindex', '0');
+    await expect(viewport).toHaveAttribute('data-pharos-overflow-bottom');
+    await expect(viewport).not.toHaveAttribute('data-pharos-overflow-top');
   },
 };
