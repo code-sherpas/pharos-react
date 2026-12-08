@@ -2,9 +2,10 @@ name: Update visual references
 
 # Accepting a visual change from the pull request itself, without Docker — from
 # the web or the phone: add the `update-visual-references` label and this
-# workflow regenerates every reference in the pinned container (the same
+# workflow regenerates every reference of the three engines — Chromium,
+# WebKit and Firefox — in the pinned container (the same
 # `scripts/visual-tests.sh --update` as `pnpm test:visual:update`, orphans
-# deleted included), commits whatever moved to the pull request's branch and
+# of every engine deleted included), commits whatever moved to the pull request's branch and
 # removes the label. The commit is made with the code-sherpas-releases GitHub
 # App's token, so CI runs again on it (a push made with the workflow's own
 # GITHUB_TOKEN would start no workflow); the pull request's diff then shows the
@@ -88,6 +89,10 @@ jobs:
     container:
       image: ${{ needs.prepare.outputs.image }}
       options: --ipc=host
+    # As in ci.yml's `visual-tests`: Firefox refuses to start as root with
+    # the HOME GitHub mounts, owned by the image's pwuser.
+    env:
+      HOME: /root
     steps:
       # The branch's head, not GitHub's merge commit: the references are
       # committed onto the branch. If main changed the same captures, bring
@@ -97,7 +102,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - name: Regenerate every reference and delete the orphans
+      - name: Regenerate every reference of the three engines and delete the orphans
         run: bash scripts/visual-tests.sh --in-container --update
 
       - uses: actions/upload-artifact@v7

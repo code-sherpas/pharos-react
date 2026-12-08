@@ -1,14 +1,17 @@
 // Vitest reporter of the visual tests, added by scripts/visual-tests.sh next to
 // the default one. At the end of the run it:
 //
-//   • gathers, for every story mode whose capture failed, the actual capture,
-//     the reference and the difference into visual-test-results/<reference>/
-//     (CI uploads that folder as an artifact when the check fails);
-//   • writes what differs to the check's summary ($GITHUB_STEP_SUMMARY) and to
-//     the console;
-//   • finds the orphan references — files in tests/visual/references/ that no
-//     story or mode captures any more — and fails the run naming them, or,
-//     when the run updates the references, deletes them.
+//   • gathers, for every story mode whose capture failed in an engine, the
+//     actual capture, the reference and the difference into
+//     visual-test-results/<reference>/ — the reference's name ends in its
+//     engine (CI uploads that folder as the engine's artifact when its check
+//     fails);
+//   • writes what differs, and in which engine, to the check's summary
+//     ($GITHUB_STEP_SUMMARY) and to the console;
+//   • finds the orphan references of the engines it ran — files in
+//     tests/visual/references/ that no story or mode captures any more in
+//     that engine — and fails the run naming them, or, when the run updates
+//     the references, deletes them.
 //
 // Orphans are only looked for when the script says the whole suite ran
 // (PHAROS_VISUAL_WHOLE_SUITE=1): a filtered run cannot tell an orphan from a
@@ -17,12 +20,15 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSyn
 import { basename, join } from 'node:path';
 import type { Reporter, SerializedError, TestModule, TestRunEndReason, Vitest } from 'vitest/node';
 import type { VisualFailureArtifact, VisualPlanArtifact } from './artifacts';
+import { isVisualEngine, type VisualEngine } from './parameters';
 import { checkOrphans, summaryMarkdown, type VisualFailure } from './report';
 
 /** The label that makes CI regenerate and commit the references (.github/workflows/update-visual-references.yml). */
 export const UPDATE_LABEL = 'update-visual-references';
-/** The artifact CI uploads visual-test-results/ as (.github/workflows/ci.yml). */
-export const DIFFERENCES_ARTIFACT = 'visual-differences';
+/** The artifact CI uploads an engine's visual-test-results/ as (.github/workflows/ci.yml). */
+export function differencesArtifact(engine: VisualEngine): string {
+  return `visual-differences-${engine}`;
+}
 export const RESULTS_DIRECTORY = 'visual-test-results';
 export const REFERENCES_DIRECTORY = 'tests/visual/references';
 /** Where vitest.config.ts's resolveDiffPath puts the captures of failed comparisons. */
@@ -87,11 +93,15 @@ export default class VisualReporter implements Reporter {
     reason: TestRunEndReason,
   ): void {
     const planned = new Set<string>();
+    const engines = new Set<VisualEngine>();
     const testsWithoutPlan: string[] = [];
     const failures: VisualFailure[] = [];
     let incomplete = reason === 'interrupted';
     for (const testModule of testModules) {
       if (testModule.errors().length > 0) incomplete = true;
+      const engine = testModule.project.config.browser.name;
+      if (isVisualEngine(engine)) engines.add(engine);
+      else incomplete = true;
       for (const testCase of testModule.children.allTests()) {
         const artifacts = testCase.artifacts();
         const plan = artifacts.find(isPlan);
@@ -101,6 +111,7 @@ export default class VisualReporter implements Reporter {
           failures.push({
             reference: failure.reference,
             storyId: failure.storyId,
+            engine: failure.engine,
             mode: failure.mode,
             ...(failure.state === undefined ? {} : { state: failure.state }),
             message: failure.message,
@@ -113,6 +124,7 @@ export default class VisualReporter implements Reporter {
     const referencesDirectory = join(this.root, REFERENCES_DIRECTORY);
     const orphans = checkOrphans({
       wholeSuite: process.env.PHAROS_VISUAL_WHOLE_SUITE === '1',
+      engines: [...engines],
       incomplete,
       testsWithoutPlan,
       planned,
@@ -131,7 +143,7 @@ export default class VisualReporter implements Reporter {
       orphans,
       removedOrphans,
       updating: this.updating,
-      artifactName: DIFFERENCES_ARTIFACT,
+      artifactName: differencesArtifact,
       label: UPDATE_LABEL,
     });
     if (summary.length === 0) return;

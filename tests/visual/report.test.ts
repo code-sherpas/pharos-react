@@ -9,15 +9,23 @@ import {
 
 const WHOLE_RUN: RunFacts = {
   wholeSuite: true,
+  engines: ['chromium'],
   incomplete: false,
   testsWithoutPlan: [],
-  planned: new Set(['components-button__primary__base', 'components-dialog__open__phone']),
-  referenceFiles: ['components-button__primary__base', 'components-dialog__open__phone'],
+  planned: new Set([
+    'components-button__primary__base__chromium',
+    'components-dialog__open__phone__chromium',
+  ]),
+  referenceFiles: [
+    'components-button__primary__base__chromium',
+    'components-dialog__open__phone__chromium',
+  ],
 };
 
 const BUTTON_DIFFERENCE: VisualFailure = {
-  reference: 'components-button__primary__base',
+  reference: 'components-button__primary__base__chromium',
   storyId: 'components-button--primary',
+  engine: 'chromium',
   mode: 'base',
   // As Vitest reports it, colours included.
   message:
@@ -34,9 +42,49 @@ describe('checkOrphans', () => {
     expect(
       checkOrphans({
         ...WHOLE_RUN,
-        referenceFiles: [...WHOLE_RUN.referenceFiles, 'components-gone__story__base'],
+        referenceFiles: [...WHOLE_RUN.referenceFiles, 'components-gone__story__base__chromium'],
       }),
-    ).toEqual({ kind: 'checked', orphans: ['components-gone__story__base'] });
+    ).toEqual({ kind: 'checked', orphans: ['components-gone__story__base__chromium'] });
+  });
+
+  it("leaves another engine's references to that engine's run", () => {
+    expect(
+      checkOrphans({
+        ...WHOLE_RUN,
+        referenceFiles: [...WHOLE_RUN.referenceFiles, 'components-button__primary__base__webkit'],
+      }),
+    ).toEqual({ kind: 'checked', orphans: [] });
+  });
+
+  it('judges the references of every engine the run captured in', () => {
+    expect(
+      checkOrphans({
+        ...WHOLE_RUN,
+        engines: ['chromium', 'webkit', 'firefox'],
+        referenceFiles: [
+          ...WHOLE_RUN.referenceFiles,
+          'components-gone__story__base__webkit',
+          'components-gone__story__base__firefox',
+        ],
+      }),
+    ).toEqual({
+      kind: 'checked',
+      orphans: ['components-gone__story__base__firefox', 'components-gone__story__base__webkit'],
+    });
+  });
+
+  it('names a reference whose name ends in no engine as an orphan in any engine', () => {
+    expect(
+      checkOrphans({
+        ...WHOLE_RUN,
+        engines: ['firefox'],
+        planned: new Set(),
+        referenceFiles: [
+          'components-button__primary__base',
+          'components-button__primary__base__chromium',
+        ],
+      }),
+    ).toEqual({ kind: 'checked', orphans: ['components-button__primary__base'] });
   });
 
   it('does not look for orphans in a run of part of the stories', () => {
@@ -70,7 +118,7 @@ function summary(overrides: Partial<Parameters<typeof summaryMarkdown>[0]>): str
     orphans: NO_ORPHANS,
     removedOrphans: [],
     updating: false,
-    artifactName: 'visual-differences',
+    artifactName: (engine) => `visual-differences-${engine}`,
     label: 'update-visual-references',
     ...overrides,
   });
@@ -95,9 +143,9 @@ describe('summaryMarkdown', () => {
     const text = summary({ failures: [BUTTON_DIFFERENCE] });
     expect(text).toContain('### 1 visual difference');
     expect(text).toContain(
-      '| `components-button--primary` | base | — | Screenshot does not match the stored reference. 4209 pixels (ratio 0.38) differ. | actual, reference, diff |',
+      '| `components-button--primary` | chromium | base | — | Screenshot does not match the stored reference. 4209 pixels (ratio 0.38) differ. | actual, reference, diff |',
     );
-    expect(text).toContain('`visual-differences` artifact');
+    expect(text).toContain('`visual-differences-chromium` artifact');
     expect(text).toContain('`update-visual-references` label');
   });
 
@@ -106,13 +154,31 @@ describe('summaryMarkdown', () => {
       failures: [
         {
           ...BUTTON_DIFFERENCE,
-          reference: 'components-button__primary__base__hover',
+          reference: 'components-button__primary__base__hover__chromium',
           state: 'hover',
         },
       ],
     });
     expect(text).toContain(
-      '| `components-button--primary` | base | hover | Screenshot does not match',
+      '| `components-button--primary` | chromium | base | hover | Screenshot does not match',
+    );
+  });
+
+  it('says in which engine each capture differs, and the artifact of each engine', () => {
+    const text = summary({
+      failures: [
+        BUTTON_DIFFERENCE,
+        {
+          ...BUTTON_DIFFERENCE,
+          reference: 'components-button__primary__base__firefox',
+          engine: 'firefox',
+        },
+      ],
+    });
+    expect(text).toContain('### 2 visual differences');
+    expect(text).toContain('| `components-button--primary` | firefox | base | — |');
+    expect(text).toContain(
+      'in the `visual-differences-chromium`, `visual-differences-firefox` artifacts',
     );
   });
 

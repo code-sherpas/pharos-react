@@ -1,29 +1,36 @@
 #!/usr/bin/env bash
 #
-# Runs the visual tests — every story captured and compared with its reference
-# PNG in tests/visual/references/ — inside the pinned container: the official
-# Playwright image of the same version as the `playwright` package in
-# pnpm-lock.yaml. References are generated only there, so a run on any machine
-# gives the same pixels as CI.
+# Runs the visual tests — every story captured in Chromium, WebKit and Firefox
+# and compared with that engine's reference PNG in tests/visual/references/
+# (`<story>__<mode>[__<state>]__<engine>.png`) — inside the pinned container:
+# the official Playwright image of the same version as the `playwright`
+# package in pnpm-lock.yaml, which carries the three engines that version
+# drives. References are generated only there, so a run on any machine gives
+# the same pixels as CI.
 #
-#   bash scripts/visual-tests.sh               # compare (pnpm test:visual)
-#   bash scripts/visual-tests.sh --update      # rewrite the references and delete
-#                                              # the orphans (pnpm test:visual:update)
-#   bash scripts/visual-tests.sh --print-image # print the pinned image and exit
+#   bash scripts/visual-tests.sh                   # compare, three engines (pnpm test:visual)
+#   bash scripts/visual-tests.sh --update          # rewrite the references of the three
+#                                                  # engines and delete the orphans
+#                                                  # (pnpm test:visual:update)
+#   bash scripts/visual-tests.sh --browser webkit  # one engine: chromium, webkit or firefox
+#   bash scripts/visual-tests.sh --print-image     # print the pinned image and exit
 #
 # Anything else is passed on to Vitest, e.g. one stories file:
-#   pnpm test:visual src/components/Button.stories.tsx
+#   pnpm test:visual --browser firefox src/components/Button.stories.tsx
 #
 # Orphan references (no story or mode captures them any more) are only looked
-# for, and deleted by --update, when nothing else is passed: a run of part of
-# the stories cannot tell an orphan from a story it did not run.
+# for, and deleted by --update, when no file or filter is passed: a run of
+# part of the stories cannot tell an orphan from a story it did not run. A run
+# judges the references of the engines it ran, and any whose name ends in no
+# engine.
 #
 # When something fails, visual-test-results/<reference>/ holds the actual
 # capture, the reference and the difference (tests/visual/reporter.ts).
 #
 # CI runs inside the same image (.github/workflows/ci.yml, job `visual-tests`,
-# and .github/workflows/update-visual-references.yml), which it takes from
-# --print-image, and calls this script with --in-container.
+# one check per engine, and .github/workflows/update-visual-references.yml,
+# the three engines at once), which it takes from --print-image, and calls
+# this script with --in-container.
 #
 # The image follows pnpm-lock.yaml: bumping Playwright there (by hand or by
 # Dependabot) moves the image here and in CI with it; then regenerate the
@@ -53,11 +60,19 @@ if [[ -z "$PLAYWRIGHT_VERSION" ]]; then
   exit 1
 fi
 IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble"
+ENGINES=(chromium webkit firefox)
 
 in_container=false
 update=false
+engines=()
 vitest_extra=()
+expect_browser=false
 for arg in "$@"; do
+  if [[ "$expect_browser" == true ]]; then
+    engines+=("$arg")
+    expect_browser=false
+    continue
+  fi
   case "$arg" in
     --print-image)
       echo "$IMAGE"
@@ -65,8 +80,23 @@ for arg in "$@"; do
       ;;
     --in-container) in_container=true ;;
     --update) update=true ;;
+    --browser) expect_browser=true ;;
+    --browser=*) engines+=("${arg#--browser=}") ;;
     *) vitest_extra+=("$arg") ;;
   esac
+done
+if [[ "$expect_browser" == true ]]; then
+  echo "error: --browser needs an engine: ${ENGINES[*]}." >&2
+  exit 2
+fi
+if [[ ${#engines[@]} -eq 0 ]]; then
+  engines=("${ENGINES[@]}")
+fi
+for engine in "${engines[@]}"; do
+  if [[ ! " ${ENGINES[*]} " == *" $engine "* ]]; then
+    echo "error: unknown engine '$engine'. Use one of: ${ENGINES[*]}." >&2
+    exit 2
+  fi
 done
 
 check_pinned_versions() {
@@ -76,19 +106,21 @@ check_pinned_versions() {
     echo "error: node_modules has playwright $installed but pnpm-lock.yaml pins $PLAYWRIGHT_VERSION." >&2
     exit 1
   fi
-  local revision
-  # playwright-core is playwright's dependency, installed next to it, and it
-  # does not export browsers.json: read the file from there.
-  revision=$(node -p "
-    const path = require('path');
-    const core = path.join(path.dirname(require.resolve('playwright/package.json')), '..', 'playwright-core');
-    const { browsers } = JSON.parse(require('fs').readFileSync(path.join(core, 'browsers.json'), 'utf8'));
-    browsers.find(function isChromium(browser) { return browser.name === 'chromium'; }).revision")
-  if [[ ! -d "${PLAYWRIGHT_BROWSERS_PATH:-/ms-playwright}/chromium-$revision" ]]; then
-    echo "error: this container does not carry the Chromium playwright $installed expects (chromium-$revision)." >&2
-    echo "       The container image must be $IMAGE." >&2
-    exit 1
-  fi
+  local engine revision
+  for engine in "${engines[@]}"; do
+    # playwright-core is playwright's dependency, installed next to it, and
+    # it does not export browsers.json: read the file from there.
+    revision=$(ENGINE="$engine" node -p "
+      const path = require('path');
+      const core = path.join(path.dirname(require.resolve('playwright/package.json')), '..', 'playwright-core');
+      const { browsers } = JSON.parse(require('fs').readFileSync(path.join(core, 'browsers.json'), 'utf8'));
+      browsers.find(function isEngine(browser) { return browser.name === process.env.ENGINE; }).revision")
+    if [[ ! -d "${PLAYWRIGHT_BROWSERS_PATH:-/ms-playwright}/$engine-$revision" ]]; then
+      echo "error: this container does not carry the $engine playwright $installed expects ($engine-$revision)." >&2
+      echo "       The container image must be $IMAGE." >&2
+      exit 1
+    fi
+  done
 }
 
 run_in_container() {
@@ -99,8 +131,12 @@ run_in_container() {
   check_pinned_versions
   # Filters go before the options: `--update` takes an optional value and
   # would swallow a file name that followed it.
-  local vitest_args=(run "${vitest_extra[@]}" --project visual
-    --reporter=default --reporter=./tests/visual/reporter.ts)
+  local vitest_args=(run "${vitest_extra[@]}")
+  local engine
+  for engine in "${engines[@]}"; do
+    vitest_args+=(--project "visual ($engine)")
+  done
+  vitest_args+=(--reporter=default --reporter=./tests/visual/reporter.ts)
   if [[ "$update" == true ]]; then
     vitest_args+=(--update)
   fi
@@ -119,6 +155,10 @@ run_through_docker() {
   if [[ "$update" == true ]]; then
     inner+=(--update)
   fi
+  local engine
+  for engine in "${engines[@]}"; do
+    inner+=(--browser "$engine")
+  done
   # The repository is mounted as is and the container runs as the host user,
   # so the references it writes are the user's. node_modules and pnpm's store
   # live in memory (tmpfs) for the run: the container installs Linux

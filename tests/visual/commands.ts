@@ -49,7 +49,8 @@ const sessions = new WeakMap<Page, CDPSession>();
  * Makes `env(safe-area-inset-*)` report the given areas — what an iPhone's
  * island and home bar take from an app that fills the screen — or 0 on every
  * edge (`null`), what a browser on a desktop reports. Chromium applies it to
- * the test iframe too.
+ * the test iframe too. Only Chromium has the DevTools override it uses, so
+ * the capture hook never asks for it elsewhere (`modeRunsIn`, parameters.ts).
  */
 export const emulateSafeArea: BrowserCommand<[safeArea: SafeArea | null]> = async function emulate(
   context,
@@ -59,6 +60,12 @@ export const emulateSafeArea: BrowserCommand<[safeArea: SafeArea | null]> = asyn
     throw new Error(`emulateSafeArea needs the playwright provider, not ${context.provider.name}.`);
   }
   const { page } = context;
+  const engine = page.context().browser()?.browserType().name();
+  if (engine !== 'chromium') {
+    throw new Error(
+      `emulateSafeArea needs Chromium's DevTools, and this is ${engine ?? 'unknown'}.`,
+    );
+  }
   let session = sessions.get(page);
   if (session === undefined) {
     session = await page.context().newCDPSession(page);
