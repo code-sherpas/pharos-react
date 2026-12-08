@@ -129,8 +129,10 @@ Edit it there, never here._
   Chromium, WebKit and Firefox, in the pinned Playwright container, one CI
   check per engine (see _Story tests_)
 - Visual tests: every story captured after its `play` with Vitest browser mode
-  (`toMatchScreenshot`) in the pinned Playwright container, compared with the
-  reference PNGs committed under `tests/visual/references/` (see _Visual tests_)
+  (`toMatchScreenshot`) in Chromium, WebKit and Firefox, in the pinned
+  Playwright container, each compared with its engine's reference PNG
+  committed under `tests/visual/references/`, one CI check per engine (see
+  _Visual tests_)
 - Playwright e2e over a SaaS-style consumer harness — integration/composition
   regression net (`examples/saas-demo`), in five profiles (Chrome, Safari and
   Firefox on a desktop, an emulated iPhone and Android phone) in the pinned
@@ -389,13 +391,16 @@ webkit` and `story accessibility (axe) on firefox`. The WebKit and Firefox
 
 Every story is a visual test; Chromatic is no longer used. The `visual` Vitest
 project (`vitest.config.ts`) runs addon-vitest's story tests with
-`tests/visual/capture-stories.ts` as setup file: after a story's test (render +
-`play`), it renders the story again from scratch in each of its modes — and
-for each interaction state it asks for, in each mode — freezes animations and
-transitions, waits for fonts and images, crops to the story's content plus the
-overlays it opened (a modal, whose backdrop covers the screen, is captured full
-screen) and compares it with
-`tests/visual/references/<story id>__<mode>[__<state>].png`.
+`tests/visual/capture-stories.ts` as setup file, once per browser engine —
+`visual (chromium)`, `visual (webkit)`, `visual (firefox)`: after a story's
+test (render + `play`), it renders the story again from scratch in each of its
+modes — and for each interaction state it asks for, in each mode — rests the
+pointer on the page's bottom-left corner (or over the state's target), freezes
+animations and transitions, waits for fonts and images, crops to the story's
+content plus the overlays it opened (a modal, whose backdrop covers the
+screen, is captured full screen) and compares it with that engine's reference,
+`tests/visual/references/<story id>__<mode>[__<state>]__<engine>.png`. Each
+engine has its own references, never compared with another engine's.
 
 - **Only in the pinned container.** References are generated and compared only
   in `mcr.microsoft.com/playwright:v<playwright version>-noble`, the version
@@ -404,7 +409,15 @@ screen) and compares it with
   CI reads the image from the lockfile (the script's `--print-image`) and
   runs the `visual tests` job in it. A Playwright bump —
   Dependabot's included — moves the image with it; then the references are
-  regenerated.
+  regenerated. `--browser <engine>` (`chromium`, `webkit` or `firefox`) runs
+  one engine; with none, the three run. Firefox runs one stories file at a
+  time: its pages share one window, so a file running beside another can
+  lose the focus or keep a stale hover mid-capture.
+- **One check per engine.** CI's `visual-tests` job runs once per engine with
+  `fail-fast: false`: `visual tests` (Chromium, the name main's ruleset
+  requires), `visual tests on webkit` and `visual tests on firefox` (not
+  required until they give the same result in three complete runs in a row).
+  A change that looks different in one engine fails only that engine's check.
 - **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
   name to `{ width, reducedMotion?, direction? }` and replaces the default
   `base` mode (1200 × 900), so a story that adds a mode names `base` too;
@@ -422,7 +435,8 @@ screen) and compares it with
   `env(safe-area-inset-*)` reporting those pixels — the areas an iPhone's
   island and home bar take from an app that fills the screen — through
   Chromium's DevTools override (a Playwright command,
-  `tests/visual/commands.ts`); declared by Sheet Bottom, LowWindowRight,
+  `tests/visual/commands.ts`), so such a mode is captured in Chromium only
+  and has no WebKit or Firefox reference; declared by Sheet Bottom, LowWindowRight,
   LowWindowTop and LowWindowBottom, Dialog Compact, AlertDialog, DropdownMenu
   and Popover LowWindow, and Toast OnAPhone.
   `disable: true` skips the story. `states: ['hover', 'focus']` adds a
@@ -444,26 +458,29 @@ screen) and compares it with
   pixels ignored: enough to catch a one-step token change (the closest Pharos
   ramp steps are 0.012 apart; Vitest's default 0.1 misses primary-600 →
   primary-700).
-- **When it fails**, the check's summary lists every story and mode that
-  differs, and the run's `visual-differences` artifact carries the actual
-  capture, the reference and the difference of each, in a folder named after
-  the reference (`tests/visual/reporter.ts`; locally, `visual-test-results/`).
-  A passing run uploads nothing.
+- **When it fails**, the engine's check summary lists every story, engine,
+  mode and state that differs, and the run's `visual-differences-<engine>`
+  artifact carries the actual capture, the reference and the difference of
+  each, in a folder named after the reference, which ends in its engine
+  (`tests/visual/reporter.ts`; locally, `visual-test-results/`). A passing run
+  uploads nothing.
 - **Accepting a change** is committing the new references with the change:
   add the `update-visual-references` label to the pull request (the
-  `Update visual references` workflow regenerates them in the pinned
-  container, commits them with the code-sherpas-releases App so CI runs again,
+  `Update visual references` workflow regenerates the three engines' in the
+  pinned container, commits them with the code-sherpas-releases App so CI runs again,
   and removes the label; only for branches of this repository and for people
   with write access — a fork's pull request is never touched) or run
   `pnpm test:visual:update` and commit. The pull request's diff shows the old
   and new captures and merging it accepts them. The merge queue runs the check
   on main plus the change, so a stale reference is rejected there: bring the
   branch up to date and add the label again.
-- **No orphans.** A reference no story or mode captures any more fails the
-  check, which names it; updating (the label, or `pnpm test:visual:update`
-  with no filter) deletes it. Orphans are only judged on a run of every story:
-  a filtered run (`pnpm test:visual <file>`) cannot tell an orphan from a story
-  it did not run.
+- **No orphans.** A reference no story or mode captures any more in its
+  engine fails that engine's check, which names it, and so does one whose name
+  ends in no engine; updating (the label, or `pnpm test:visual:update` with no
+  file) deletes it. A run judges the references of the engines it ran.
+  Orphans are only judged on a run of every story: a filtered run
+  (`pnpm test:visual <file>`) cannot tell an orphan from a story it did not
+  run.
 - **No network in a story.** A story that loads an image from the internet
   renders differently whenever that service does: use local assets
   (`stories/assets/`).
@@ -547,10 +564,12 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 - `pnpm test:storybook` — every story's `play` and axe in Chromium, WebKit and
   Firefox, in the pinned Playwright container (needs Docker);
   `--browser <engine>` runs one engine.
-- `pnpm test:visual` — every story compared with its reference capture, in the
-  pinned Playwright container (needs Docker). `pnpm test:visual:update`
-  rewrites the references after an intended change and deletes the orphans;
-  on a pull request, the `update-visual-references` label does the same.
+- `pnpm test:visual` — every story compared with its reference capture in
+  Chromium, WebKit and Firefox, in the pinned Playwright container (needs
+  Docker); `--browser <engine>` runs one engine. `pnpm test:visual:update`
+  rewrites the three engines' references after an intended change and deletes
+  the orphans; on a pull request, the `update-visual-references` label does
+  the same.
 - `pnpm test:e2e` — the consumer harness's flows in its five Playwright
   profiles, in the pinned Playwright container (needs Docker; it builds
   `dist/` itself); `--project=<profile>` runs one.

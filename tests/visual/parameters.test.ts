@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planVisualCapture, plannedCaptures, referenceName } from './parameters';
+import { planVisualCapture, plannedCaptures, referenceEngine, referenceName } from './parameters';
 
 const STORY = 'components-dialog--compact';
 
@@ -189,27 +189,72 @@ describe('plannedCaptures', () => {
       modes: { base: { width: 1200 }, phone: { width: 375 } },
       states: ['hover', 'focus'],
     });
-    expect(plannedCaptures(STORY, plan).map((capture) => capture.reference)).toEqual([
-      'components-dialog__compact__base',
-      'components-dialog__compact__base__hover',
-      'components-dialog__compact__base__focus',
-      'components-dialog__compact__phone',
-      'components-dialog__compact__phone__hover',
-      'components-dialog__compact__phone__focus',
+    expect(plannedCaptures(STORY, plan, 'webkit').map((capture) => capture.reference)).toEqual([
+      'components-dialog__compact__base__webkit',
+      'components-dialog__compact__base__hover__webkit',
+      'components-dialog__compact__base__focus__webkit',
+      'components-dialog__compact__phone__webkit',
+      'components-dialog__compact__phone__hover__webkit',
+      'components-dialog__compact__phone__focus__webkit',
+    ]);
+  });
+
+  it('expects each engine to be compared with its own references', () => {
+    const plan = planVisualCapture(STORY, undefined);
+    expect(
+      (['chromium', 'webkit', 'firefox'] as const).map(
+        (engine) => plannedCaptures(STORY, plan, engine)[0]?.reference,
+      ),
+    ).toEqual([
+      'components-dialog__compact__base__chromium',
+      'components-dialog__compact__base__webkit',
+      'components-dialog__compact__base__firefox',
+    ]);
+  });
+
+  it('captures a mode with safe areas in Chromium only, the one engine that can emulate them', () => {
+    const plan = planVisualCapture(STORY, {
+      modes: {
+        base: { width: 1200 },
+        iphone: { width: 390, safeArea: { top: 59, right: 0, bottom: 34, left: 0 } },
+      },
+    });
+    expect(plannedCaptures(STORY, plan, 'chromium').map((capture) => capture.mode)).toEqual([
+      'base',
+      'iphone',
+    ]);
+    expect(plannedCaptures(STORY, plan, 'webkit').map((capture) => capture.mode)).toEqual(['base']);
+    expect(plannedCaptures(STORY, plan, 'firefox').map((capture) => capture.mode)).toEqual([
+      'base',
     ]);
   });
 
   it('expects no reference from a story that disables its capture', () => {
-    expect(plannedCaptures(STORY, { kind: 'disabled' })).toEqual([]);
+    expect(plannedCaptures(STORY, { kind: 'disabled' }, 'chromium')).toEqual([]);
   });
 });
 
 describe('referenceName', () => {
-  it('names a reference by story and mode, with nothing about browser or system', () => {
-    expect(referenceName(STORY, 'phone')).toBe('components-dialog__compact__phone');
+  it('names a reference by story, mode and engine', () => {
+    expect(referenceName(STORY, 'phone', 'firefox')).toBe(
+      'components-dialog__compact__phone__firefox',
+    );
   });
 
-  it('adds the state after the mode', () => {
-    expect(referenceName(STORY, 'phone', 'focus')).toBe('components-dialog__compact__phone__focus');
+  it('adds the state after the mode, before the engine', () => {
+    expect(referenceName(STORY, 'phone', 'chromium', 'focus')).toBe(
+      'components-dialog__compact__phone__focus__chromium',
+    );
+  });
+});
+
+describe('referenceEngine', () => {
+  it('reads the engine from the end of a reference name', () => {
+    expect(referenceEngine('components-dialog__compact__phone__focus__webkit')).toBe('webkit');
+  });
+
+  it('finds no engine in a name that does not end in one', () => {
+    expect(referenceEngine('components-dialog__compact__phone')).toBeUndefined();
+    expect(referenceEngine('components-dialog__compact__safari')).toBeUndefined();
   });
 });

@@ -70,24 +70,28 @@ The live component reference runs on Storybook 10 + `@storybook/react-vite`.
 
 ## Visual tests
 
-Every story is also a visual test: after its `play`, it is captured in a pinned
-Chromium and compared with its reference PNG in `tests/visual/references/`.
+Every story is also a visual test: after its `play`, it is captured in
+Chromium, WebKit and Firefox and compared with that engine's reference PNG in
+`tests/visual/references/` (`<story>__<mode>[__<state>]__<engine>.png`).
 The references are generated only in the official Playwright Docker image of
 the version in `pnpm-lock.yaml`, so you need Docker:
 
-- `pnpm test:visual` — compare every story with its reference (what CI's
-  `visual tests` check runs). It also fails on an orphan reference, one no
-  story or mode captures any more.
-- `pnpm test:visual:update` — rewrite the references after an intended visual
-  change, and delete the orphans, then commit them: the pull request's diff
-  shows the old and new captures, and merging it accepts them.
+- `pnpm test:visual` — compare every story with its reference in the three
+  engines (what CI's `visual tests`, `visual tests on webkit` and `visual
+tests on firefox` checks run, one engine each). It also fails on an orphan
+  reference, one no story or mode captures any more. `--browser <engine>`
+  runs one engine.
+- `pnpm test:visual:update` — rewrite the three engines' references after an
+  intended visual change, and delete the orphans, then commit them: the pull
+  request's diff shows the old and new captures, and merging it accepts them.
 
 Without Docker, add the `update-visual-references` label to the pull request
 (you need write access, and the branch must be in this repository): CI
 regenerates the references, commits them to the branch and removes the label.
-When the check fails, its summary lists the stories and modes that differ and
-the run's `visual-differences` artifact has the actual capture, the reference
-and the difference of each (locally: `visual-test-results/`).
+When a check fails, its summary lists the stories, engines and modes that
+differ and the run's `visual-differences-<engine>` artifact has the actual
+capture, the reference and the difference of each (locally:
+`visual-test-results/`).
 
 A story says how it is captured with its `visual` parameter:
 
@@ -98,7 +102,8 @@ A story says how it is captured with its `visual` parameter:
   `dir="rtl"` on the document, and one with
   `safeArea: { top: 59, right: 0, bottom: 34, left: 0 }` with
   `env(safe-area-inset-*)` reporting those areas, as an iPhone's island and
-  home bar do;
+  home bar do — only Chromium can emulate them, so that mode is captured in
+  Chromium only;
 - `{ states: ['hover', 'focus'] }` also captures it hovered and with keyboard
   focus, in every mode — on the first element the keyboard reaches, or on the
   one `target: '<css selector>'` names;

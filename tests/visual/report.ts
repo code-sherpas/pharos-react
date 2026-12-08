@@ -1,11 +1,14 @@
 // The decisions of the visual reporter (tests/visual/reporter.ts), kept free of
 // the file system and of Vitest so they can be unit tested: which references
 // are orphans, whether a run can tell, and what the check's summary says.
+import { referenceEngine, type VisualEngine } from './parameters';
 
 /** A story's capture (a mode, maybe a state in it) that failed, as the capture hook recorded it. */
 export interface VisualFailure {
   readonly reference: string;
   readonly storyId: string;
+  /** The engine whose capture differs from that engine's reference. */
+  readonly engine: VisualEngine;
   readonly mode: string;
   /** The interaction state captured (`hover`, `focus`), if any. */
   readonly state?: string;
@@ -26,6 +29,8 @@ export type OrphanCheck =
 export interface RunFacts {
   /** The run covered every story file, with no filter. */
   readonly wholeSuite: boolean;
+  /** The engines the stories were captured in by this run. */
+  readonly engines: readonly VisualEngine[];
   /** The run was interrupted, or a stories file could not be loaded. */
   readonly incomplete: boolean;
   /** Story tests that ran without recording which references they expect. */
@@ -40,7 +45,9 @@ export interface RunFacts {
  * The orphans: references no story expects any more. Only a run that saw
  * every story can say a reference has none — a filtered run, an interrupted
  * one, or one where a story could not say what it expects would name the
- * references of the stories it did not see.
+ * references of the stories it did not see. A run judges the references of
+ * the engines it captured in, and every reference whose name ends in no
+ * engine at all; another engine's references are that engine's run to judge.
  */
 export function checkOrphans(facts: RunFacts): OrphanCheck {
   if (!facts.wholeSuite) {
@@ -61,7 +68,13 @@ export function checkOrphans(facts: RunFacts): OrphanCheck {
       reason: `these stories could not say which references they expect: ${facts.testsWithoutPlan.join(', ')}`,
     };
   }
-  const orphans = facts.referenceFiles.filter((name) => !facts.planned.has(name)).sort();
+  const orphans = facts.referenceFiles
+    .filter(function judgedByThisRun(name) {
+      const engine = referenceEngine(name);
+      return engine === undefined || facts.engines.includes(engine);
+    })
+    .filter((name) => !facts.planned.has(name))
+    .sort();
   return { kind: 'checked', orphans };
 }
 
@@ -103,31 +116,33 @@ export interface SummaryInput {
   /** References removed because this run updated them. */
   readonly removedOrphans: readonly string[];
   readonly updating: boolean;
-  /** Name of the artifact the CI uploads the images in, when it does. */
-  readonly artifactName: string;
+  /** Name of the artifact the CI uploads an engine's images in, when it does. */
+  readonly artifactName: (engine: VisualEngine) => string;
   readonly label: string;
 }
 
 /**
  * The Markdown the check's summary shows (and the local run prints): every
- * story, mode and state that differs, with the images the artifact carries, and the
+ * story, engine, mode and state that differs, with the images the artifact carries, and the
  * orphans. Empty when there is nothing to say.
  */
 export function summaryMarkdown(input: SummaryInput): string {
   const sections: string[] = [];
   if (input.failures.length > 0) {
     const rows = input.failures.map(function failureRow(failure) {
-      return `| \`${failure.storyId}\` | ${failure.mode} | ${failure.state ?? '—'} | ${escapeCell(whatHappened(failure.message))} | ${imagesCell(failure.images)} |`;
+      return `| \`${failure.storyId}\` | ${failure.engine} | ${failure.mode} | ${failure.state ?? '—'} | ${escapeCell(whatHappened(failure.message))} | ${imagesCell(failure.images)} |`;
     });
+    const engines = [...new Set(input.failures.map((failure) => failure.engine))];
+    const artifacts = engines.map((engine) => `\`${input.artifactName(engine)}\``).join(', ');
     sections.push(
       [
         `### ${input.failures.length} visual ${input.failures.length === 1 ? 'difference' : 'differences'}`,
         '',
-        '| Story | Mode | State | What happened | Images |',
-        '| --- | --- | --- | --- | --- |',
+        '| Story | Engine | Mode | State | What happened | Images |',
+        '| --- | --- | --- | --- | --- | --- |',
         ...rows,
         '',
-        `The actual capture, the reference and the difference of each one are in the \`${input.artifactName}\` artifact of this run, in a folder named after the reference.`,
+        `The actual capture, the reference and the difference of each one are in the ${artifacts} ${engines.length === 1 ? 'artifact' : 'artifacts'} of this run, in a folder named after the reference, which ends in its engine.`,
         `If the change is intended, add the \`${input.label}\` label to the pull request or run \`pnpm test:visual:update\`, and commit the new references.`,
       ].join('\n'),
     );

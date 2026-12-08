@@ -130,34 +130,60 @@ jobs:
         id: image
         run: echo "image=$(bash scripts/visual-tests.sh --print-image)" >> "$GITHUB_OUTPUT"
 
-  # Every story captured after its `play` and compared with its reference PNG
-  # in tests/visual/references/ (tests/visual/capture-stories.ts). Runs in the
-  # pinned container, the only place references are generated, so it gives
-  # the same pixels as `pnpm test:visual` on any machine. It always runs, on
-  # every change, and in the merge queue it compares what main renders with
-  # the queued change. It also fails on an orphan reference — one no story or
-  # mode captures any more — naming it. When it fails, the check's summary
-  # lists what differs and the `visual-differences` artifact carries, for
-  # each one, the actual capture, the reference and the difference
-  # (tests/visual/reporter.ts). A change it reports is accepted by committing
+  # Every story captured after its `play` in each of the three browser
+  # engines — Chromium, WebKit and Firefox — and compared with that engine's
+  # reference PNG in tests/visual/references/ (`…__<engine>.png`,
+  # tests/visual/capture-stories.ts), one check per engine, so a change that
+  # looks different in one engine fails only that engine's check
+  # (`fail-fast: false`). Runs in the pinned container, the only place
+  # references are generated, so it gives the same pixels as `pnpm
+  # test:visual` on any machine. It always runs, on every change, and in the
+  # merge queue it compares what main renders with the queued change. It also
+  # fails on an orphan reference of its engine — one no story or mode
+  # captures any more there — naming it. When it fails, the check's summary
+  # lists what differs, in which engine, and the `visual-differences-<engine>`
+  # artifact carries, for each one, the actual capture, the reference and the
+  # difference (tests/visual/reporter.ts). A change it reports is accepted by committing
   # the new references: the `update-visual-references` label
   # (update-visual-references.yml) or `pnpm test:visual:update`, which the
   # pull request's diff then shows. Separate from the story tests
   # (`story accessibility (axe)` and its WebKit and Firefox checks), which
   # run each story's `play` and axe in the same container.
   #
+  #
+  # Chromium's check keeps the name main's ruleset requires, `visual tests`.
+  # WebKit's and Firefox's run on every change without blocking the merge;
+  # the ruleset starts requiring them once they give the same result in three
+  # complete runs in a row.
+  #
   # A required check that is skipped counts as passed, so this job must never
   # be skipped: it runs even when `pinned container image` failed (`!cancelled()`)
   # and then fails: with no image the job either cannot start its container
   # (a failed job) or runs on the runner itself, where its first step fails.
   visual-tests:
-    name: visual tests
+    name: ${{ matrix.check }}
     needs: pinned-image
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            check: visual tests
+          - engine: webkit
+            check: visual tests on webkit
+          - engine: firefox
+            check: visual tests on firefox
     container:
       image: ${{ needs.pinned-image.outputs.image }}
       options: --ipc=host
+    # The container runs as root, and Firefox refuses to start as root with a
+    # HOME owned by another user (GitHub mounts /github/home, owned by the
+    # image's pwuser): «Running Nightly as root in a regular user's session
+    # is not supported».
+    env:
+      HOME: /root
     steps:
       - name: Check the pinned container image
         env:
@@ -173,15 +199,15 @@ jobs:
       # the references are plain files in it, no history needed.
       - uses: actions/checkout@v7
 
-      - name: Visual tests
-        run: bash scripts/visual-tests.sh --in-container
+      - name: Visual tests (${{ matrix.engine }})
+        run: bash scripts/visual-tests.sh --in-container --browser ${{ matrix.engine }}
 
       # Only when the check fails: a passing run leaves no artifact.
       - name: Upload the visual differences
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: visual-differences
+          name: visual-differences-${{ matrix.engine }}
           path: visual-test-results/
           if-no-files-found: ignore
           retention-days: 14

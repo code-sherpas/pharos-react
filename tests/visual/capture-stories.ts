@@ -1,28 +1,31 @@
 // Setup file of the `visual` Vitest project (vitest.config.ts).
 //
 // addon-vitest turns every story into a test that renders it and runs its
-// `play`. This hook runs after that test body and captures the story: for
-// each of its modes — and, in each mode, for each interaction state the story
-// asks for — it renders the story again from scratch on a screen of that
-// width (with reduced motion, or right to left, when the mode says so), puts
-// it in that state, rests the pointer where it hovers nothing the story put
-// there (or over the state's target), freezes animations, waits for fonts
-// and images, crops to
-// the story's content plus whatever overlays it opened, and compares the
-// result with the reference PNG in tests/visual/references/.
+// `play`, once per browser engine (Chromium, WebKit, Firefox: one Vitest
+// project each). This hook runs after that test body and captures the story
+// in that engine: for each of its modes the engine can render — and, in
+// each mode, for each interaction state the story asks for — it renders the
+// story again from scratch on a screen of that width (with reduced motion,
+// or right to left, when the mode says so), puts it in that state, freezes
+// animations, rests the pointer where it hovers nothing the story put there
+// (or over the state's target), waits for fonts and images, crops to the
+// story's content plus whatever overlays it opened, and compares the result
+// with that engine's reference PNG in tests/visual/references/.
 //
 // References are only meaningful when generated in the pinned container
 // (scripts/visual-tests.sh): run `pnpm test:visual` / `pnpm test:visual:update`.
 import { afterEach, beforeAll, expect, recordArtifact } from 'vitest';
 import type { TestContext } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { commands, page, server, userEvent } from 'vitest/browser';
 import type { VisualFailureArtifact, VisualPlanArtifact } from './artifacts';
 import {
   BASE_SCREEN,
+  isVisualEngine,
   planVisualCapture,
   plannedCaptures,
   type SafeArea,
   type VisualCapture,
+  type VisualEngine,
   type VisualPlan,
   type VisualState,
 } from './parameters';
@@ -441,6 +444,15 @@ beforeAll(async function prepareThePage() {
   await document.fonts.ready;
 });
 
+/** The engine this project captures in (vitest.config.ts, one instance per engine). */
+function currentEngine(): VisualEngine {
+  const engine = server.browser;
+  if (!isVisualEngine(engine)) {
+    throw new Error(`The visual tests do not capture in "${engine}".`);
+  }
+  return engine;
+}
+
 function failureMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
 }
@@ -449,7 +461,7 @@ afterEach(async function captureStory(context: TestContext & { story?: ComposedS
   const { story, task } = context;
   if (!story) return;
   const plan = planVisualCapture(story.id, story.parameters.visual);
-  const captures = plannedCaptures(story.id, plan);
+  const captures = plannedCaptures(story.id, plan, currentEngine());
   const options: CaptureOptions = plan.kind === 'capture' ? plan : { ignore: [] };
   // Before anything can fail: the reporter needs every story's references,
   // also those of a story whose test failed, to tell orphans from the rest.
@@ -467,13 +479,14 @@ afterEach(async function captureStory(context: TestContext & { story?: ComposedS
     const message = failureMessage(outcome.reason);
     const what =
       capture.state === undefined
-        ? `Mode "${capture.mode}"`
-        : `Mode "${capture.mode}", ${capture.state}`;
+        ? `Mode "${capture.mode}" in ${capture.engine}`
+        : `Mode "${capture.mode}", ${capture.state}, in ${capture.engine}`;
     failures.push(`${what} (${capture.reference}):\n${message}`);
     await recordArtifact(task, {
       type: 'pharos-visual:failure',
       reference: capture.reference,
       storyId: story.id,
+      engine: capture.engine,
       mode: capture.mode,
       ...(capture.state === undefined ? {} : { state: capture.state }),
       message,

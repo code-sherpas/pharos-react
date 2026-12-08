@@ -15,6 +15,19 @@
 // A key the harness does not know fails the story, so a typo never silently
 // captures the wrong thing.
 
+/**
+ * The browser engines every story is captured in, each compared with its own
+ * references: Chromium (Chrome, Edge, Chrome on Android), WebKit (Safari, and
+ * every browser on iOS) and Gecko (Firefox).
+ */
+export const VISUAL_ENGINES = ['chromium', 'webkit', 'firefox'] as const;
+
+export type VisualEngine = (typeof VISUAL_ENGINES)[number];
+
+export function isVisualEngine(value: unknown): value is VisualEngine {
+  return VISUAL_ENGINES.includes(value as VisualEngine);
+}
+
 /** One variant a story is captured in. Every mode renders the story from scratch. */
 export interface VisualMode {
   /** Width of the screen, in CSS pixels. The height stays at the base screen's. */
@@ -31,7 +44,9 @@ export interface VisualMode {
    * The areas of the screen the system takes, in CSS pixels — an iPhone's
    * island at the top and home bar at the bottom — as
    * `env(safe-area-inset-*)` reports them to an app that fills the screen.
-   * Without it they are all 0.
+   * Without it they are all 0. Only Chromium can be made to report them (a
+   * DevTools override), so a mode with safe areas is captured in Chromium
+   * only, and has no reference in the other engines.
    */
   readonly safeArea?: SafeArea;
 }
@@ -128,9 +143,10 @@ export type VisualPlan =
       readonly ignore: readonly string[];
     };
 
-/** One reference a story is compared with: a mode, and maybe a state in it. */
+/** One reference a story is compared with: a mode, and maybe a state in it, in one engine. */
 export interface VisualCapture {
   readonly reference: string;
+  readonly engine: VisualEngine;
   readonly mode: string;
   readonly settings: VisualMode;
   /** `undefined` for the story as it renders, with no interaction. */
@@ -312,29 +328,64 @@ function readTarget(
   return value;
 }
 
-/** Every reference a plan expects, in the order they are captured. */
-export function plannedCaptures(storyId: string, plan: VisualPlan): VisualCapture[] {
+/**
+ * Whether an engine can render a mode as the mode asks: the safe areas can
+ * only be emulated in Chromium (tests/visual/commands.ts), so a mode that
+ * declares them is not captured anywhere else.
+ */
+export function modeRunsIn(settings: VisualMode, engine: VisualEngine): boolean {
+  return settings.safeArea === undefined || engine === 'chromium';
+}
+
+/** Every reference a plan expects in an engine, in the order they are captured. */
+export function plannedCaptures(
+  storyId: string,
+  plan: VisualPlan,
+  engine: VisualEngine,
+): VisualCapture[] {
   if (plan.kind === 'disabled') return [];
-  return plan.modes.flatMap(function capturesOfMode([mode, settings]) {
-    return [undefined, ...plan.states].map(function capture(state): VisualCapture {
-      return {
-        reference: referenceName(storyId, mode, state),
-        mode,
-        settings,
-        ...(state === undefined ? {} : { state }),
-      };
+  return plan.modes
+    .filter(function runsInThisEngine([, settings]) {
+      return modeRunsIn(settings, engine);
+    })
+    .flatMap(function capturesOfMode([mode, settings]) {
+      return [undefined, ...plan.states].map(function capture(state): VisualCapture {
+        return {
+          reference: referenceName(storyId, mode, engine, state),
+          engine,
+          mode,
+          settings,
+          ...(state === undefined ? {} : { state }),
+        };
+      });
     });
-  });
 }
 
 /**
- * The reference file name, without extension: story, mode and state, never
- * browser or system. Vitest keeps only word characters and single dashes in a
- * name, so the fields are joined with `__`, which no story id, mode name or
- * state contains: `components-button--primary` in mode `base` →
- * `components-button__primary__base`, and hovered → `…__base__hover`.
+ * The reference file name, without extension: story, mode, state and engine.
+ * Vitest keeps only word characters and single dashes in a name, so the
+ * fields are joined with `__`, which no story id, mode name or state
+ * contains: `components-button--primary` in mode `base` in Chromium →
+ * `components-button__primary__base__chromium`, and hovered →
+ * `…__base__hover__chromium`. The engine goes last, so each engine's
+ * references are told apart by the end of the name.
  */
-export function referenceName(storyId: string, mode: string, state?: VisualState): string {
+export function referenceName(
+  storyId: string,
+  mode: string,
+  engine: VisualEngine,
+  state?: VisualState,
+): string {
   const name = `${storyId.replace('--', '__')}__${mode}`;
-  return state === undefined ? name : `${name}__${state}`;
+  return `${state === undefined ? name : `${name}__${state}`}__${engine}`;
+}
+
+/**
+ * The engine a reference file belongs to, read from the end of its name, or
+ * `undefined` for a name that ends in no engine (one no capture can expect).
+ */
+export function referenceEngine(reference: string): VisualEngine | undefined {
+  return VISUAL_ENGINES.find(function endsWithEngine(engine) {
+    return reference.endsWith(`__${engine}`);
+  });
 }

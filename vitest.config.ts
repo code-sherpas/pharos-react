@@ -5,12 +5,34 @@ import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { emulateReducedMotion, emulateSafeArea, parkPointer } from './tests/visual/commands';
-import { DEFAULT_THRESHOLD } from './tests/visual/parameters';
+import { DEFAULT_THRESHOLD, VISUAL_ENGINES, type VisualEngine } from './tests/visual/parameters';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 
-// The browser engines every story's interaction and axe run in.
-const STORY_ENGINES = ['chromium', 'webkit', 'firefox'] as const;
+// The browser engines every story's interaction and axe run in, and every
+// story is captured in.
+const STORY_ENGINES = VISUAL_ENGINES;
+
+// The page every capture is taken on: exactly the base screen. Vitest scales
+// its test iframe down to fit a smaller page, which would shrink every
+// capture (Playwright's default page is 1280×720).
+const CAPTURE_PAGE = { viewport: { width: 1200, height: 900 } };
+
+/**
+ * The visual project's browser in one engine. Chromium is the full browser,
+ * not the headless shell Playwright picks for headless by default: it renders
+ * like the browser people use. WebKit and Firefox have only one build each.
+ */
+function captureEngine(browser: VisualEngine) {
+  return {
+    browser,
+    provider: playwright({
+      ...(browser === 'chromium' ? { launchOptions: { channel: 'chromium' } } : {}),
+      contextOptions: CAPTURE_PAGE,
+    }),
+    ...(browser === 'firefox' ? { fileParallelism: false } : {}),
+  };
+}
 
 // How different a capture may be from its reference. References are taken in
 // one pinned container, where the same story renders the same pixels on every
@@ -87,20 +109,16 @@ export default defineConfig({
           provide: { 'storybook/test-provided': { a11y: false } },
           browser: {
             enabled: true,
-            // The full Chromium, not the headless shell Playwright picks for
-            // headless by default: it renders like the browser people use.
-            // The page is exactly the base screen: Vitest scales its test
-            // iframe down to fit a smaller page, which would shrink every
-            // capture (Playwright's default page is 1280×720).
-            provider: playwright({
-              launchOptions: { channel: 'chromium' },
-              contextOptions: { viewport: { width: 1200, height: 900 } },
-            }),
+            // Every story is captured in the three engines, each compared
+            // with its own references (`…__<engine>.png`): `visual
+            // (chromium)`, `visual (webkit)`, `visual (firefox)`, each its own
+            // CI check. The provider here only names the kind; each engine
+            // brings its own (captureEngine).
+            provider: playwright({ contextOptions: CAPTURE_PAGE }),
             headless: true,
-            instances: [{ browser: 'chromium' }],
+            instances: VISUAL_ENGINES.map(captureEngine),
             // For the modes that capture with reduced motion, or with the
-            // areas a phone's system takes from the screen, and to rest the
-            // pointer between captures.
+            // areas a phone's system takes from the screen (Chromium only).
             commands: { emulateReducedMotion, emulateSafeArea, parkPointer },
             expect: {
               toMatchScreenshot: {
