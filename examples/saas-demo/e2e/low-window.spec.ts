@@ -129,8 +129,10 @@ for (const window of LOW_WINDOWS) {
       await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     });
 
-    // The same when the mouse came to rest there before the menu opened, so
-    // the menu never saw where it is.
+    // The same when the mouse came to rest there before the menu opened: the
+    // menu follows the mouse only while it is open, so it never saw where it
+    // is, and takes Safari's first made-up move, after its list scrolled, for
+    // what it is.
     test('with the mouse resting where the account menu opens, the arrow keys keep the option they reached', async ({
       page,
     }) => {

@@ -264,6 +264,48 @@ describe('DropdownMenu', () => {
       await waitFor(() => expect(item('Beta')).toHaveFocus());
     });
 
+    it('takes a first move as real when only something beside the menu scrolled', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      const elsewhere = document.body.appendChild(document.createElement('div'));
+      try {
+        fireEvent.scroll(elsewhere);
+        fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+        await waitFor(() => expect(item('Beta')).toHaveFocus());
+      } finally {
+        elsewhere.remove();
+      }
+    });
+
+    it('follows the mouse only while the menu is open', async () => {
+      const user = userEvent.setup();
+      const addListener = vi.spyOn(document, 'addEventListener');
+      const removeListener = vi.spyOn(document, 'removeEventListener');
+      function mouseMoveListeners(spy: typeof addListener) {
+        return spy.mock.calls.filter(function isMouseMove([type]) {
+          return type === 'mousemove';
+        }).length;
+      }
+      try {
+        renderLongMenu();
+        expect(mouseMoveListeners(addListener)).toBe(0);
+
+        await openWithTheKeyboard(user);
+        expect(mouseMoveListeners(addListener)).toBe(1);
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+        expect(mouseMoveListeners(removeListener)).toBe(1);
+      } finally {
+        addListener.mockRestore();
+        removeListener.mockRestore();
+      }
+    });
+
     it('highlights the option under the mouse on its first move when nothing scrolled', async () => {
       const user = userEvent.setup();
       renderLongMenu();

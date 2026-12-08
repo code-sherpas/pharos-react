@@ -4,11 +4,7 @@ import type { ComponentProps } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
-import {
-  StationaryPointerProvider,
-  useStationaryPointer,
-  useStationaryPointerOfLayer,
-} from '../lib/useStationaryPointer';
+import { StationaryPointerLayer, useStationaryPointerOfLayer } from '../lib/useStationaryPointer';
 import styles from './DropdownMenu.module.css';
 
 /**
@@ -101,7 +97,6 @@ export function DropdownMenuContent({
   ...rest
 }: DropdownMenuContentProps) {
   const collisionPadding = useSafeAreaCollisionPadding();
-  const stationaryPointer = useStationaryPointer();
   return (
     <Menu.Portal>
       <Menu.Positioner
@@ -116,9 +111,7 @@ export function DropdownMenuContent({
           className={cn(styles.content, className)}
           {...rest}
         >
-          <StationaryPointerProvider value={stationaryPointer}>
-            {children}
-          </StationaryPointerProvider>
+          <StationaryPointerLayer>{children}</StationaryPointerLayer>
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>
