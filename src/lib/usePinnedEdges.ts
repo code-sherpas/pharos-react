@@ -36,10 +36,11 @@ const UNPINNED = 'data-pharos-unpinned';
 const MIN_BODY_HEIGHT = tokens.spacing['12'];
 
 /**
- * How many frames after the panel placed a focused control a small scroll is
- * still taken for the browser's own late reveal (about 100ms at 60Hz).
+ * For how long after the panel placed a focused control a small scroll is
+ * still taken for the browser's own late reveal, in milliseconds: time, not
+ * frames, so it is the same on a 60Hz and a 120Hz screen.
  */
-const LATE_REVEAL_FRAMES = 6;
+const LATE_REVEAL_MS = 100;
 
 /** The browser's default root font size (`medium`), when it cannot be read. */
 const DEFAULT_ROOT_FONT_SIZE = 16;
@@ -118,10 +119,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       let restingScrollTop = panel.scrollTop;
       let pendingReveal = 0;
       // The last control the panel placed, where, and the room it kept, for
-      // a few frames or until the person moves the body or the focus: see
+      // a moment or until the person moves the body or the focus: see
       // `undoLateReveal`.
-      let placed: { control: HTMLElement; scrollTop: number; room: number } | null = null;
-      let placementExpiry = 0;
+      let placed: { control: HTMLElement; scrollTop: number; room: number; at: number } | null =
+        null;
 
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
@@ -240,24 +241,12 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         // Where the body rests now: the scroll event that reports it comes a
         // frame later, and a focus moving again before then starts from here.
         restingScrollTop = panel.scrollTop;
-        placed = { control, scrollTop: panel.scrollTop, room: Math.max(roomTop, roomBottom) };
-        expireAfterSomeFrames(placed);
-      }
-
-      /**
-       * The browser's own reveal comes within a few frames (measured in
-       * WebKit: sometimes one or two after the panel placed the control);
-       * after that, a scroll is someone's.
-       */
-      function expireAfterSomeFrames(entry: NonNullable<typeof placed>) {
-        if (typeof requestAnimationFrame !== 'function') return;
-        cancelAnimationFrame(placementExpiry);
-        let framesLeft = LATE_REVEAL_FRAMES;
-        placementExpiry = requestAnimationFrame(function countDown() {
-          framesLeft -= 1;
-          if (framesLeft > 0) placementExpiry = requestAnimationFrame(countDown);
-          else if (placed === entry) placed = null;
-        });
+        placed = {
+          control,
+          scrollTop: panel.scrollTop,
+          room: Math.max(roomTop, roomBottom),
+          at: performance.now(),
+        };
       }
 
       /**
@@ -265,16 +254,16 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
        * can come after the frame in which the panel placed it: its reveal then
        * moves the body by up to the room again (it keeps the scroll-padding
        * and a margin of its own). A scroll that moves the body that little
-       * from where the panel placed the focused control, within the few
-       * frames after it did, before the person has moved the body or the
+       * from where the panel placed the focused control, within
+       * {@link LATE_REVEAL_MS} of it, before the person has moved the body or the
        * focus, is that reveal: the body goes back. A larger scroll, a later
        * one, or any after the person's wheel, pointer, touch or key, is left
        * alone.
        */
       function undoLateReveal(): boolean {
         if (placed === null) return false;
-        const { control, scrollTop, room } = placed;
-        if (focusedControl() !== control) {
+        const { control, scrollTop, room, at } = placed;
+        if (focusedControl() !== control || performance.now() - at > LATE_REVEAL_MS) {
           placed = null;
           return false;
         }
@@ -359,10 +348,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       const focusedOnOpen = focusedControl();
       if (focusedOnOpen !== null) revealAfterTheBrowser(focusedOnOpen, 0);
       return function stopPinning() {
-        if (typeof cancelAnimationFrame === 'function') {
-          cancelAnimationFrame(pendingReveal);
-          cancelAnimationFrame(placementExpiry);
-        }
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pendingReveal);
         panel.removeEventListener('scroll', rememberRestingScroll);
         panel.removeEventListener('focusin', revealFocusedControl);
         panel.removeEventListener('scroll', markOverflow);
