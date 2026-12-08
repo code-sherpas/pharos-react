@@ -50,6 +50,40 @@ export function isOnTop(target: Locator): Promise<boolean> {
   });
 }
 
+/**
+ * Turns the mouse wheel where the pointer rests, as a person does, until
+ * `reached` holds — one turn at a time, as many as it takes. Firefox scrolls
+ * one wheel event by about a page at most, whatever its delta, where Chromium
+ * and WebKit scroll the whole delta at once: a person turns the wheel again.
+ */
+export async function wheelUntil(page: Page, deltaY: number, reached: () => Promise<boolean>) {
+  await expect
+    .poll(
+      async function turnTheWheel() {
+        if (await reached()) return true;
+        await page.mouse.wheel(0, deltaY);
+        return reached();
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
+
+type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+
+/**
+ * The element has not moved, to within half a pixel: once the content under
+ * them scrolls, WebKit can place a pinned header or footer a fraction of a
+ * pixel off (0.09 px), which nobody sees; a header or footer that is not
+ * pinned moves by what scrolled.
+ */
+export async function expectUnmoved(target: Locator, before: Box, what: string) {
+  const now = (await target.boundingBox())!;
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
+    expect(now[key], `${what}: ${key}`).toBeCloseTo(before[key], 0);
+  }
+}
+
 export function scrollPanelBy(panel: Locator, by: number) {
   return panel.evaluate(function scroll(node, distance) {
     node.scrollTop += distance;

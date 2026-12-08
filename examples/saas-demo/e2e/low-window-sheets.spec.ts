@@ -3,12 +3,14 @@ import { signIn } from './helpers';
 import {
   MIN_BODY,
   expectEdgeShadows,
+  expectUnmoved,
   focusInView,
   goAroundAndCheckFocus,
   isOnTop,
   overflowOf,
   scrollPanelBy,
   settle,
+  wheelUntil,
 } from './low-window';
 
 // In a low window — a phone turned sideways (844×390), a small laptop window
@@ -112,13 +114,12 @@ async function scrollToTheEndKeepingEdges(page: Page, layer: Layer) {
   await scrollPanelBy(panel, -10_000);
   await expectEdgeShadows(panel, { top: false, bottom: true });
   await panel.hover();
-  await page.mouse.wheel(0, overflow + 100);
-  await expect
-    .poll(() => panel.evaluate((node) => node.scrollTop))
-    .toBeGreaterThanOrEqual(overflow - 1);
+  await wheelUntil(page, overflow + 100, async function atTheEnd() {
+    return (await panel.evaluate((node) => node.scrollTop)) >= overflow - 1;
+  });
 
-  expect(await header.boundingBox()).toEqual(headerBefore);
-  expect(await footer.boundingBox()).toEqual(footerBefore);
+  await expectUnmoved(header, headerBefore, 'header');
+  await expectUnmoved(footer, footerBefore, 'footer');
   // At the end, only what was read lies above: the shadow under the header only.
   await expectEdgeShadows(panel, { top: true, bottom: false });
   expect(await isOnTop(title)).toBe(true);

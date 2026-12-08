@@ -2,12 +2,14 @@ import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 import {
   expectEdgeShadows,
+  expectUnmoved,
   focusInView,
   goAroundAndCheckFocus,
   isOnTop,
   overflowOf,
   scrollPanelBy,
   settle,
+  wheelUntil,
 } from './low-window';
 
 // In a low window — a phone turned sideways (844×390), a small laptop window
@@ -93,15 +95,14 @@ for (const size of LOW_WINDOWS) {
       await expectEdgeShadows(panel, { top: false, bottom: true });
       // Scroll with the wheel, as a person does, to the very end.
       await panel.hover();
-      await page.mouse.wheel(0, overflow + 100);
-      await expect
-        .poll(() => panel.evaluate((node) => node.scrollTop))
-        .toBeGreaterThanOrEqual(overflow - 1);
+      await wheelUntil(page, overflow + 100, async function atTheEnd() {
+        return (await panel.evaluate((node) => node.scrollTop)) >= overflow - 1;
+      });
       // At the end, only what was read lies above.
       await expectEdgeShadows(panel, { top: true, bottom: false });
 
-      expect(await header.boundingBox()).toEqual(headerBefore);
-      expect(await footer.boundingBox()).toEqual(footerBefore);
+      await expectUnmoved(header, headerBefore, 'header');
+      await expectUnmoved(footer, footerBefore, 'footer');
       expect(await isOnTop(title)).toBe(true);
       expect(await isOnTop(action)).toBe(true);
       // The end of the form is reachable, right above the pinned footer.
@@ -172,11 +173,10 @@ for (const size of LOW_WINDOWS.slice(0, 2)) {
       await scrollPanelBy(panel, Math.round(overflow / 2));
       await expectEdgeShadows(panel, { top: true, bottom: true });
       await panel.hover();
-      await page.mouse.wheel(0, overflow + 100);
-      await expect
-        .poll(() => panel.evaluate((node) => node.scrollTop))
-        .toBeGreaterThanOrEqual(overflow - 1);
-      expect(await header.boundingBox()).toEqual(headerBefore);
+      await wheelUntil(page, overflow + 100, async function atTheEnd() {
+        return (await panel.evaluate((node) => node.scrollTop)) >= overflow - 1;
+      });
+      await expectUnmoved(header, headerBefore, 'header');
       await expectEdgeShadows(panel, { top: true, bottom: false });
       expect(await isOnTop(title)).toBe(true);
       expect(await isOnTop(action)).toBe(true);

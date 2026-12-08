@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import { expectUnmoved, wheelUntil } from './low-window';
 
 // A Dialog with a form taller than a phone («New pillar» on the Taxonomy
 // page). Below `breakpoint.compact` (40rem) it fills the screen with its
@@ -72,12 +73,13 @@ test.describe('Dialog on a phone', () => {
     expect(footerBefore.y + footerBefore.height).toBe(PHONE.height);
 
     await dialog.hover();
-    await page.mouse.wheel(0, 2000);
-    await expect.poll(() => scrollTop(dialog)).toBe(overflow);
+    await wheelUntil(page, 2000, async function atTheEnd() {
+      return (await scrollTop(dialog)) === overflow;
+    });
 
     // Header and footer did not move, and are on top of what scrolled.
-    expect(await header.boundingBox()).toEqual(headerBefore);
-    expect(await footer.boundingBox()).toEqual(footerBefore);
+    await expectUnmoved(header, headerBefore, 'header');
+    await expectUnmoved(footer, footerBefore, 'footer');
     expect(await isOnTop(dialog.getByRole('heading', { name: 'New pillar' }))).toBe(true);
     expect(await isOnTop(create)).toBe(true);
     // The body moved by what was scrolled, and its first field went under

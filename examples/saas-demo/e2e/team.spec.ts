@@ -79,6 +79,8 @@ test.describe('Team page', () => {
   });
 
   test('switches the member layout between list and grid', async ({ page }) => {
+    // Wide enough for two cards side by side: on a phone the grid has one column.
+    await page.setViewportSize({ width: 1280, height: 800 });
     const layout = page.getByRole('group', { name: 'Layout' });
     const list = layout.getByRole('button', { name: 'List' });
     const grid = layout.getByRole('button', { name: 'Grid' });
@@ -228,8 +230,11 @@ test.describe('Team page, removing through a request', () => {
     // Nothing closes it meanwhile: Escape, Cancel, a click outside.
     // Cancel by keyboard: aria-disabled keeps it focusable, and Playwright
     // refuses to click an aria-disabled element that a person can still press.
+    // Focused directly, not with Shift+Tab: Safari's Tab skips buttons unless
+    // the person turns on «Press Tab to highlight each item», which a test
+    // cannot.
     await page.keyboard.press('Escape');
-    await page.keyboard.press('Shift+Tab');
+    await cancel.focus();
     await expect(cancel).toBeFocused();
     await page.keyboard.press('Enter');
     await page.mouse.click(5, 5);
