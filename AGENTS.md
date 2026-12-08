@@ -336,8 +336,9 @@ screen) and compares it with
   `prefers-reduced-motion: reduce` (a Playwright command,
   `tests/visual/commands.ts`). Animations are frozen in every capture, so such
   a mode guards how the component looks when it honours the preference —
-  declared today by Spinner Default and Sheet Right, whose reduced-motion
-  captures equal their base ones until that look changes.
+  declared today by Spinner Default, Sheet Right and ScrollArea Default,
+  whose reduced-motion captures equal their base ones until that look
+  changes.
   `safeArea: { top, right, bottom, left }` captures with
   `env(safe-area-inset-*)` reporting those pixels — the areas an iPhone's
   island and home bar take from an app that fills the screen — through
