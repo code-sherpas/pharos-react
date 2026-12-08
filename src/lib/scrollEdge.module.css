@@ -1,0 +1,81 @@
+/* scrollEdge.module.css
+ *
+ * The shadow on an edge past which content remains, shared by ScrollArea and
+ * the layers (Dialog, AlertDialog, Sheet, SidePanel) so the same side gets the
+ * same signal everywhere (D8 of the scrollable-zone task). Its value is
+ * pharos-tokens' `shadow.scroll-edge-top` / `shadow.scroll-edge-bottom`
+ * (1.4.0, D44).
+ *
+ * A transparent strip casts it: the tokens' -4px spread erases the shadow of
+ * anything shorter than 9px, and the strip itself paints nothing (an outer
+ * shadow is never painted under its own box), so only the shadow that falls
+ * past the strip's far side shows. The top strip sits just above the edge it
+ * marks and casts downwards; the bottom one just below and casts upwards.
+ * Where each strip sits is its user's: ScrollArea places it outside its zone,
+ * a layer sticks it to the inside of its scrolling panel (`.inLayer`).
+ */
+
+.shadow {
+  z-index: 1;
+  /* At least 9px for the shadow to show. The shadow reaches about 8px past
+   * the strip: what the users' `scroll-padding` keeps a focused control
+   * clear of (WCAG 2.4.11). */
+  height: var(--pharos-spacing-3);
+  pointer-events: none;
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: var(--pharos-duration-normal);
+  transition-timing-function: var(--pharos-easing-out);
+}
+
+.top {
+  box-shadow: var(--pharos-shadow-scroll-edge-top);
+}
+
+.bottom {
+  box-shadow: var(--pharos-shadow-scroll-edge-bottom);
+}
+
+/* === In a layer ===
+ * The panel (or SidePanel's inline body) is itself the element that scrolls,
+ * so the strips are its first and last children, sticky: the top one keeps
+ * its lower side on `--layer-edge-top` — the pinned header's bottom, or the
+ * panel's top edge where no header is pinned — and the bottom one its upper
+ * side on `--layer-edge-bottom`. Both offsets are from the panel's content
+ * box, which is what a sticky box is held within. Negative margins give back
+ * the strip's height and the panel's gap (`spacing.4`), so they take no room
+ * and nothing in the panel moves; negative inline margins cancel the panel's
+ * padding (`spacing.6` plus the system's area on that side), so the shadow
+ * spans the panel's full width, like the header and the footer. */
+.inLayer {
+  /* It carries `hidden` so the panel's rules for its first and last
+   * children skip it (they skip `[hidden]`): shown all the same. */
+  display: block;
+  position: sticky;
+  flex: none;
+  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right, 0px)));
+  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left, 0px)));
+}
+
+.inLayer.top {
+  top: calc(var(--layer-edge-top, 0px) - var(--pharos-spacing-3));
+  margin-bottom: calc(-1 * (var(--pharos-spacing-3) + var(--pharos-spacing-4)));
+}
+
+.inLayer.bottom {
+  bottom: calc(var(--layer-edge-bottom, 0px) - var(--pharos-spacing-3));
+  margin-top: calc(-1 * (var(--pharos-spacing-3) + var(--pharos-spacing-4)));
+}
+
+[data-pharos-overflow-top] > .inLayer.top,
+[data-pharos-overflow-bottom] > .inLayer.bottom {
+  opacity: 1;
+}
+
+/* The shadow only fades, it never moves; with reduced motion it does not
+ * even fade. */
+@media (prefers-reduced-motion: reduce) {
+  .shadow {
+    transition: none;
+  }
+}

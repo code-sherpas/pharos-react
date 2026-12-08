@@ -11,6 +11,7 @@ import {
 import { Dialog as BaseDialog } from '@base-ui/react/dialog';
 import { tokens } from '@code-sherpas/pharos-tokens';
 import { cn } from '../lib/cn';
+import { LayerScrollEdgeShadow } from '../lib/ScrollEdgeShadow';
 import { usePinnedEdges, type PinnedEdgeSlots } from '../lib/usePinnedEdges';
 import { usePopupRef } from '../lib/usePopupRef';
 import styles from './Dialog.module.css';
@@ -138,6 +139,13 @@ function useDialogMode(): DialogMode {
  * backdrop and panel share the `--pharos-z-index-modal` layer (D29): a modal
  * opened over the dialog paints above it by portal order, and a Select /
  * Popover opened from inside it sits on the higher popover layer.
+ *
+ * While it scrolls, a shadow marks each side past which content remains —
+ * under the header, over the footer, or on the panel's edge where nothing is
+ * pinned there — the same shadow as ScrollArea's, and only on that side:
+ * `data-pharos-overflow-top` / `data-pharos-overflow-bottom` on the panel say
+ * which, next to `data-pharos-scrollable`. Full screen too: a panel that does not
+ * scroll shows none.
  */
 export interface DialogContentProps extends ComponentProps<typeof BaseDialog.Popup> {}
 
@@ -285,7 +293,9 @@ export function DialogContent({ className, children, ref, ...rest }: DialogConte
         {...rest}
         ref={setPopupRef}
       >
+        <LayerScrollEdgeShadow edge="top" />
         {children}
+        <LayerScrollEdgeShadow edge="bottom" />
       </BaseDialog.Popup>
     </BaseDialog.Portal>
   );
