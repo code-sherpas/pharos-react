@@ -587,7 +587,9 @@ describe.each([
     placeControl(panel, control, 600, 20);
     control.focus();
     await waitFor(() => expect(panel.scrollTop).toBe(366));
-    for (let frame = 0; frame < 8; frame += 1) await new Promise(requestAnimationFrame);
+    await new Promise(function waitPastTheLateReveal(resolve) {
+      setTimeout(resolve, 150);
+    });
     // A script scrolls the body to its very end, a few pixels further.
     panel.scrollTop = 372;
     panel.dispatchEvent(new Event('scroll'));
