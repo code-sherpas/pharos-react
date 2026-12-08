@@ -10,12 +10,6 @@ interface ScrollEdgeShadowProps {
   slot: string;
   /** Where it is placed: the zone's or the layer's own rules. */
   className?: string;
-  /**
-   * Marked `hidden` (and shown by its CSS) so a layer's rules that tell its
-   * first and last children apart — skipping what renders nothing, `[hidden]`
-   * among it — skip it too: the header stays «first» and the footer «last».
-   */
-  hidden?: boolean;
 }
 
 /**
@@ -29,11 +23,10 @@ interface ScrollEdgeShadowProps {
  * (`data-pharos-overflow-top` / `data-pharos-overflow-bottom`), fading by its
  * opacity — nothing moves.
  */
-export function ScrollEdgeShadow({ edge, slot, className, hidden }: ScrollEdgeShadowProps) {
+export function ScrollEdgeShadow({ edge, slot, className }: ScrollEdgeShadowProps) {
   return (
     <div
       aria-hidden="true"
-      hidden={hidden}
       data-pharos-slot={slot}
       data-pharos-edge={edge}
       className={cn(styles.shadow, edge === 'top' ? styles.top : styles.bottom, className)}
@@ -46,12 +39,12 @@ export function ScrollEdgeShadow({ edge, slot, className, hidden }: ScrollEdgeSh
  * SidePanel's inline body), rendered first (`top`) and last (`bottom`) in the
  * element that scrolls. It sticks under the pinned header (or over the pinned
  * footer), or to the panel's own edge where nothing is pinned, and takes no
- * room in the panel's layout. It carries `hidden`, which its CSS overrides,
- * so the panel's «first» and «last» rules skip it, as they skip what renders
- * nothing.
+ * room in the panel's layout. The panel's «first» and «last» rules skip it
+ * (`[data-pharos-edge]`), as they skip what renders nothing: the header stays
+ * «first» and the footer «last». Never `hidden`: a consumer's reset
+ * (Tailwind's preflight, Bootstrap's reboot) hides `[hidden]` with
+ * `!important`.
  */
 export function LayerScrollEdgeShadow({ edge }: { edge: ScrollEdge }) {
-  return (
-    <ScrollEdgeShadow edge={edge} slot="scroll-edge-shadow" className={styles.inLayer} hidden />
-  );
+  return <ScrollEdgeShadow edge={edge} slot="scroll-edge-shadow" className={styles.inLayer} />;
 }

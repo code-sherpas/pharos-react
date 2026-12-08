@@ -112,6 +112,25 @@ for (const size of LOW_WINDOWS) {
       expect(lastBottom).toBeGreaterThan((await header.boundingBox())!.y);
     });
 
+    test('a Dialog shows its edge shadow under a reset that hides [hidden] with !important', async ({
+      page,
+    }) => {
+      // Tailwind's preflight and Bootstrap's reboot both carry this rule: the
+      // shadow must not depend on anything it would hide.
+      await page.addInitScript(function addConsumerReset() {
+        document.addEventListener('DOMContentLoaded', function appendReset() {
+          const reset = document.createElement('style');
+          reset.textContent = '[hidden] { display: none !important; }';
+          document.head.append(reset);
+        });
+      });
+      const { panel } = await openNewPillar(page);
+      await scrollPanelBy(panel, -10_000);
+      await expectEdgeShadows(panel, { top: false, bottom: true });
+      await scrollPanelBy(panel, 10_000);
+      await expectEdgeShadows(panel, { top: true, bottom: false });
+    });
+
     test('a Dialog: the control with the focus is never covered by the header or the footer', async ({
       page,
     }) => {

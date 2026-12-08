@@ -331,8 +331,9 @@ describe.each([
     expect(panel.lastElementChild).toBe(shadows[1]);
     for (const shadow of shadows) {
       expect(shadow).toHaveAttribute('aria-hidden', 'true');
-      // Skipped by the panel's «first» and «last» rules, which skip `[hidden]`.
-      expect(shadow).toHaveAttribute('hidden');
+      // Never `hidden`: a consumer's reset (Tailwind's preflight, Bootstrap's
+      // reboot) hides `[hidden]` with !important.
+      expect(shadow).not.toHaveAttribute('hidden');
     }
   });
 
