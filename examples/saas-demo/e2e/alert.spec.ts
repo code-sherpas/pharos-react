@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signIn } from './helpers';
-import { settle } from './low-window';
+import { signIn, untilGrown } from './helpers';
 
 // Alert inside a form in a Dialog: on the Taxonomy page, editing the
 // description of a behaviour already used in assessments shows a warning
@@ -21,25 +20,24 @@ async function openTheEditDialog(page: Page, behaviour: 'Paraphrases' | 'Leaves 
   if (behaviour === 'Leaves silence') await page.keyboard.press('ArrowDown');
   await expect(tree.getByRole('treeitem', { name: new RegExp(`${behaviour}$`) })).toBeFocused();
   await page.keyboard.press('Enter');
-  // The SidePanel grows from its first frame, and its buttons slide in with
-  // it. Its first frames can stand still before the growth starts, so a click
-  // that looks for a still button can press it there and release it where it
-  // slid from: wait for the growth to start, then to end.
   const panel = page.getByRole('complementary', { name: behaviour });
-  await expect(panel).toBeVisible();
-  await expect(panel).not.toHaveAttribute('data-starting-style');
-  await settle(panel);
+  await untilGrown(panel);
   await recordLiveRegionsAsTheyAreInserted(page);
   await panel.getByRole('button', { name: 'Edit description' }).click();
   // Found by its role and checked to be labelled by its title, rather than
   // by `name`: Playwright's Firefox 159 (build 1572, Playwright 1.65) crashes
   // when an element's aria-labelledby is read both by a name lookup and by the
-  // page, as the axe scan below does (microsoft/playwright#43967, Mozilla bug
-  // 2090055; fixed in the Firefox of Playwright 1.66).
+  // page (microsoft/playwright#43967, Mozilla bug 2090055), until a Playwright
+  // release rolls a Firefox with the fix. The axe scan below reads the
+  // dialog's; it is kept to the dialog because the SidePanel beside it, found
+  // by name above, is labelled the same way.
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  const title = dialog.getByRole('heading', { name: 'Edit description' });
-  await expect(dialog).toHaveAttribute('aria-labelledby', (await title.getAttribute('id'))!);
+  const titleId = await dialog
+    .getByRole('heading', { name: 'Edit description' })
+    .getAttribute('id');
+  expect(titleId).not.toBeNull();
+  await expect(dialog).toHaveAttribute('aria-labelledby', titleId!);
   return dialog;
 }
 
