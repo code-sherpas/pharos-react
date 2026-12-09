@@ -26,9 +26,10 @@ const PROFILES = [
 
 /**
  * Playwright drives the built SaaS demo. scripts/consumer-e2e.sh — CI and
- * `pnpm test:e2e` — sets CI, builds the lib and the app (`vite build`) and
- * has it served with `vite preview`: the same static bundle a real deploy
- * would serve, importing Pharos from `dist/`. Run directly without CI
+ * `pnpm test:e2e` — sets CI, builds the lib, installs the tarball `pnpm pack`
+ * makes of it in a copy of this app outside the repository, builds the app
+ * there (`vite build`) and has it served with `vite preview`: the same static
+ * bundle a real deploy would serve, importing Pharos as npm would ship it. Run directly without CI
  * (`pnpm --filter @examples/saas-demo test:e2e`), it falls back to the dev
  * server for a fast loop; the lib must then be built first (`pnpm build` at
  * the repo root) and the browsers installed on the host.

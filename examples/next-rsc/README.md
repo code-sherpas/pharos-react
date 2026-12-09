@@ -1,11 +1,14 @@
 # `@examples/next-rsc` — RSC consumer harness
 
 A minimal **Next.js App Router** app that consumes the built Pharos artifact
-(`dist/` + `styles.css` + `pharos-tokens/css`) via `workspace:*`, exactly like
-an external consumer. Its job is to be the **regression net for the
-per-component `"use client"` boundaries** introduced in #80 — a layer the Vite
-`saas-demo` harness **structurally cannot see** (Vite has no server/client
-boundary).
+(`dist/` + `styles.css` + `pharos-tokens/css`) exactly like an external
+consumer. In the repository it depends on it via `workspace:*`; CI installs the
+tarball `pnpm pack` makes instead — what npm would receive — in a copy of it
+outside the repository (`scripts/packed-consumer.sh`), so a file the `files`
+field leaves out fails it before it is published. Its job is to be the
+**regression net for the per-component `"use client"` boundaries** introduced
+in #80 — a layer the Vite `saas-demo` harness **structurally cannot see** (Vite
+has no server/client boundary).
 
 ## What it proves
 
@@ -39,5 +42,13 @@ pnpm build
 pnpm --filter @examples/next-rsc build   # === the RSC regression net
 ```
 
-CI runs this as the `rsc-consumer` job (PR-gating, browser-free — like the a11y
-runner it never gates an npm publish). Never published.
+To run it against the tarball, as CI does:
+
+```bash
+pnpm build
+bash scripts/packed-consumer.sh examples/next-rsc /tmp/packed-consumer
+cd /tmp/packed-consumer/workspace/examples/next-rsc && pnpm build
+```
+
+CI runs this as the `rsc-consumer` job (PR-gating; like the other harnesses it
+never gates an npm publish). Never published.

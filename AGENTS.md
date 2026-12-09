@@ -241,9 +241,10 @@ the swap PR opens.
 8. **Every component ships into the consumer harness.** Adding or changing a
    public component is not "done" until it is used in `examples/saas-demo` and
    its real user flow is covered by a Playwright test under
-   `examples/saas-demo/e2e/`. The harness consumes the built package
-   (`workspace:*` → `dist/`, `styles.css`, `pharos-tokens/css`) exactly like an
-   external consumer, so it is the regression net for **composition** and the
+   `examples/saas-demo/e2e/`. The harness consumes the package as npm would
+   ship it (the `pnpm pack` tarball: `dist/`, `styles.css`,
+   `pharos-tokens/css`) exactly like an external consumer, so it is the
+   regression net for **composition** and the
    **publish contract** — the layer that unit tests, Storybook and the visual
    tests structurally cannot see. A PR that lands or changes a component without
    wiring it into the demo **and** a flow is incomplete. See _Consumer harness_.
@@ -266,6 +267,14 @@ PR for the rationale.
 
 Externals: `react`, `react-dom`, `react/jsx-runtime`,
 `@code-sherpas/pharos-tokens` (and subpaths), `@base-ui/react`.
+
+What npm receives is not `dist/` but the tarball `pnpm pack` makes of the
+package: only what the `files` field of `package.json` lets in (`dist`,
+`styles.css.d.ts`, `THIRD-PARTY-NOTICES.md`, plus the `package.json`,
+`README.md` and `LICENSE` every package carries). Both consumer harnesses
+install that tarball, not the workspace link to `dist/`
+(`scripts/packed-consumer.sh`, see _Consumer harness_), so a file `files`
+leaves out fails their checks before it is published.
 
 ## Consuming the package
 
@@ -292,9 +301,21 @@ never-published SaaS-style client under `examples/saas-demo`. Its whole reason
 to exist is to consume Pharos **exactly like an external consumer** and prove,
 end-to-end, that composing the components still works.
 
-- It depends on `@code-sherpas/pharos-react` via `workspace:*`, which resolves
-  through the package `exports` to the built `dist/` — not `src/`. So it runs
-  against the real published artifact; `pnpm build` must run first.
+- Its flows run against the package **as npm would ship it**: the tarball
+  `pnpm pack` makes of the built library, installed in place of the
+  `workspace:*` link (`scripts/packed-consumer.sh`). The script copies the
+  demo outside the repository, into a workspace of its own with the
+  repository's `pnpm-lock.yaml`, installs the tarball there, and fails if any
+  other dependency of the demo moved from the version the lockfile locks, or
+  if the demo still resolves the library to the repository. The demo is
+  typechecked against the tarball's types, built, and its flows run. So a file
+  the `files` field leaves out — `dist/styles.css`, the `.d.ts` files — fails
+  the check before it is published (2026-12-09: dropping `dist/styles.css`
+  failed the demo's build, dropping the `.d.ts` files its typecheck).
+- In the repository it keeps depending on `@code-sherpas/pharos-react` via
+  `workspace:*`, which resolves through the package `exports` to the built
+  `dist/` — not `src/`: `pnpm dev:demo` runs against it (after `pnpm build`),
+  and `pnpm-lock.yaml` and Dependabot see that link, never a tarball.
 - It imports the three consumer lines verbatim (`pharos-tokens/css`,
   `pharos-react/styles.css`, then components) and installs the same peer deps a
   real consumer must (`react`, `react-dom`, `@base-ui/react`, `pharos-tokens`).
@@ -314,10 +335,11 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
 
 - **Only in the pinned container**, the same image as the story and visual
   tests. `pnpm test:e2e` (`scripts/consumer-e2e.sh`) runs the five profiles
-  through Docker: it builds the library's `dist/` and the demo against it in
-  memory, serves the built demo (`vite preview`) and runs the flows, leaving
-  the report in `examples/saas-demo/playwright-report/` — the host's own
-  `dist/` and `node_modules` are not touched. `pnpm test:e2e e2e/dialog.spec.ts
+  through Docker: it builds the library's `dist/`, packs it, installs the
+  tarball in the demo's copy and builds the demo, all in memory, serves the
+  built demo (`vite preview`) and runs the flows, leaving the report in
+  `examples/saas-demo/playwright-report/` — the host's own `dist/` and
+  `node_modules` are not touched. `pnpm test:e2e e2e/dialog.spec.ts
 --project=iphone` runs one file in one profile (the file first: `--project`
   takes every name after it). `pnpm dev:demo` runs the live app.
 - **One check per profile.** CI runs the `consumer-e2e` job once per profile,
