@@ -179,6 +179,9 @@ export const ReachedWithTheKeyboard: Story = {
 
 const ENTRIES = Array.from({ length: 12 }, (_, index) => `Post ${index + 1} approved`);
 
+/** How far past an edge content must lie to count as overflow (`lib/overflow.ts`). */
+const OVERFLOW_TOLERANCE = 1;
+
 /**
  * A link the keyboard focuses just past the bottom edge is scrolled into the
  * zone clear of the shadow (WCAG 2.4.11), not only until it peeks out.
@@ -205,8 +208,11 @@ export const FocusNearAnEdge: Story = {
     const shadow = parseFloat(getComputedStyle(viewport).scrollPaddingBottom);
     // The shadow's reach (10px) plus a focus ring (4px).
     await expect(shadow).toBeGreaterThanOrEqual(14);
+    // By more than a pixel: revealing one that reaches less into that room
+    // scrolls the zone a pixel at most, which the overflow measure counts as
+    // the top (WebKit lays the list out so that one link reaches 0.5px in).
     const hidden = links.find(function reachesTheShadow(link) {
-      return link.getBoundingClientRect().bottom > zone.bottom - shadow;
+      return link.getBoundingClientRect().bottom > zone.bottom - shadow + OVERFLOW_TOLERANCE;
     });
     if (hidden === undefined) throw new Error('Every link fits: the story needs more of them.');
     hidden.focus();
