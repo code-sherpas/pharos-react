@@ -273,8 +273,11 @@ package: only what the `files` field of `package.json` lets in (`dist`,
 `styles.css.d.ts`, `THIRD-PARTY-NOTICES.md`, plus the `package.json`,
 `README.md` and `LICENSE` every package carries). Both consumer harnesses
 install that tarball, not the workspace link to `dist/`
-(`scripts/packed-consumer.sh`, see _Consumer harness_), so a file `files`
-leaves out fails their checks before it is published.
+(`scripts/packed-consumer.sh`, see _Consumer harness_), so leaving out of
+`files` what a consumer's build, types or pages use — a script, a stylesheet, a
+declaration file — fails their checks before it is published. Files no
+consumer's code reads, such as `THIRD-PARTY-NOTICES.md` and `LICENSE`, are not
+checked by them.
 
 ## Consuming the package
 
@@ -305,13 +308,17 @@ end-to-end, that composing the components still works.
   `pnpm pack` makes of the built library, installed in place of the
   `workspace:*` link (`scripts/packed-consumer.sh`). The script copies the
   demo outside the repository, into a workspace of its own with the
-  repository's `pnpm-lock.yaml`, installs the tarball there, and fails if any
-  other dependency of the demo moved from the version the lockfile locks, or
-  if the demo still resolves the library to the repository. The demo is
-  typechecked against the tarball's types, built, and its flows run. So a file
-  the `files` field leaves out — `dist/styles.css`, the `.d.ts` files — fails
-  the check before it is published (2026-12-09: dropping `dist/styles.css`
-  failed the demo's build, dropping the `.d.ts` files its typecheck).
+  repository's `pnpm-lock.yaml`, installs the tarball there, and fails if
+  anything else moved from what the lockfile locks — a direct dependency of
+  the demo, or any package installed at all — or if the demo still resolves
+  the library to the repository. It then compiles the library's own type
+  smoke checks (`tests/dist-types-smoke.ts` through the package's `exports`,
+  and `tests/types/css-entry-point.ts` with no bundler types) against the
+  tarball. The demo is typechecked against the tarball's types, built, and its
+  flows run. So leaving out of `files` what a consumer uses fails the check
+  before it is published (2026-12-09: dropping `dist/styles.css` failed the
+  demo's build, dropping the `.d.ts` files its typecheck, dropping
+  `styles.css.d.ts` the stylesheet entry point's type check).
 - In the repository it keeps depending on `@code-sherpas/pharos-react` via
   `workspace:*`, which resolves through the package `exports` to the built
   `dist/` — not `src/`: `pnpm dev:demo` runs against it (after `pnpm build`),

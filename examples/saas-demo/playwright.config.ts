@@ -29,10 +29,11 @@ const PROFILES = [
  * `pnpm test:e2e` — sets CI, builds the lib, installs the tarball `pnpm pack`
  * makes of it in a copy of this app outside the repository, builds the app
  * there (`vite build`) and has it served with `vite preview`: the same static
- * bundle a real deploy would serve, importing Pharos as npm would ship it. Run directly without CI
- * (`pnpm --filter @examples/saas-demo test:e2e`), it falls back to the dev
- * server for a fast loop; the lib must then be built first (`pnpm build` at
- * the repo root) and the browsers installed on the host.
+ * bundle a real deploy would serve, importing Pharos as npm would ship it.
+ * Run directly without CI (`pnpm --filter @examples/saas-demo test:e2e`), it
+ * falls back to the dev server for a fast loop, against the workspace's
+ * dist/; the lib must then be built first (`pnpm build` at the repo root) and
+ * the browsers installed on the host.
  */
 export default defineConfig({
   testDir: './e2e',

@@ -85,15 +85,52 @@ function importerWithoutLibrary(lockfilePath, example) {
   return kept;
 }
 
-// Every dependency of the harness but the library is the version the
-// repository's pnpm-lock.yaml locks.
+// The entries of the `packages:` section of a pnpm-lock.yaml — one per
+// `name@version`, without peers — as a map from key to its lines.
+function lockedPackages(lockfilePath) {
+  const lines = fs.readFileSync(lockfilePath, 'utf8').split('\n');
+  const start = lines.indexOf('packages:');
+  if (start === -1) fail(`${lockfilePath} has no packages section.`);
+  const entries = new Map();
+  let key = null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) break;
+    if (/^ {2}\S/.test(line)) {
+      key = line.trim();
+      entries.set(key, []);
+    } else if (key !== null && line.trim() !== '') {
+      entries.get(key).push(line);
+    }
+  }
+  return entries;
+}
+
+function isLibraryPackageKey(key) {
+  return key.replace(/^'/, '').startsWith(`${LIBRARY}@`);
+}
+
+// Nothing but the library moved away from the repository's pnpm-lock.yaml:
+// every direct dependency of the harness is the version it locks, and every
+// package installed at all — transitive ones included — is a `name@version`
+// it locks, with the same resolution.
 function checkLockfile(example, lockedPath, installedPath) {
   const locked = importerWithoutLibrary(lockedPath, example).join('\n');
   const installed = importerWithoutLibrary(installedPath, example).join('\n');
   if (locked !== installed) {
     fail(
-      `installing the tarball moved other dependencies of ${example} away from pnpm-lock.yaml.\n` +
+      `installing the tarball moved direct dependencies of ${example} away from pnpm-lock.yaml.\n` +
         `locked:\n${locked}\ninstalled:\n${installed}`,
+    );
+  }
+  const lockedEntries = lockedPackages(lockedPath);
+  const moved = [];
+  for (const [key, lines] of lockedPackages(installedPath)) {
+    if (isLibraryPackageKey(key)) continue;
+    if (lockedEntries.get(key)?.join('\n') !== lines.join('\n')) moved.push(key);
+  }
+  if (moved.length > 0) {
+    fail(
+      `installing the tarball resolved packages pnpm-lock.yaml does not lock:\n${moved.join('\n')}`,
     );
   }
 }

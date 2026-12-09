@@ -218,8 +218,8 @@ jobs:
   # (scripts/packed-consumer.sh), typechecks and builds the demo against it
   # (styles.css + tokens/css), serves the built demo (vite preview) and
   # drives its real user flows with Playwright. It gates changes on the
-  # publish contract — down to a file `files` leaves out of the tarball — and
-  # on composition: the layer unit, story and visual tests cannot see.
+  # publish contract — down to a file the demo uses that `files` leaves out of
+  # the tarball — and on composition: the layer unit, story and visual tests cannot see.
   #
   # The flows run in five profiles (examples/saas-demo/playwright.config.ts):
   # Chrome, Safari and Firefox on a desktop, an iPhone emulated in WebKit and
