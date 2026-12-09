@@ -15,8 +15,28 @@ async function openSettings(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 }
 
+/**
+ * The section its heading labels (each `<section aria-labelledby>` its `<h2>`).
+ * Found through the heading, and its label checked through the attribute,
+ * rather than with getByRole's `name`: Playwright's Firefox 159 (build 1572,
+ * Playwright 1.65) crashes when an element's aria-labelledby is read both by a
+ * name lookup and by the page, as the axe scan below does
+ * (microsoft/playwright#43967, Mozilla bug 2090055), until a Playwright
+ * release rolls a Firefox with the fix. For the same reason the axe scan runs
+ * before the flow looks anything up by name inside the section.
+ */
 function section(page: Page, name: string): Locator {
-  return page.getByRole('region', { name });
+  return page
+    .getByRole('heading', { level: 2, name, exact: true })
+    .locator('xpath=ancestor::section[1]');
+}
+
+async function expectLabelledByItsHeading(region: Locator, name: string) {
+  const headingId = await region
+    .getByRole('heading', { level: 2, name, exact: true })
+    .getAttribute('id');
+  expect(headingId).not.toBeNull();
+  await expect(region).toHaveAttribute('aria-labelledby', headingId!);
 }
 
 /**
@@ -38,6 +58,7 @@ test.describe('Alert with a retry action', () => {
   }) => {
     await openSettings(page);
     const billing = section(page, 'Billing');
+    await expectLabelledByItsHeading(billing, 'Billing');
     const billingHeading = billing.getByRole('heading', { level: 2, name: 'Billing' });
 
     // While it loads, the section says so, in a status.
@@ -48,6 +69,12 @@ test.describe('Alert with a retry action', () => {
     // It failed: a destructive alert that says which part is missing.
     const alert = billing.getByRole('alert');
     await expect(alert).toHaveAttribute('data-pharos-variant', 'destructive');
+    // Scanned as soon as it shows, before anything else in it is looked up by
+    // name: with Playwright 1.65's Firefox a scan after those lookups crashes
+    // the page (see `section`).
+    expect(
+      (await new AxeBuilder({ page }).include('.workspace-sections').analyze()).violations,
+    ).toEqual([]);
     await expect(
       alert.getByRole('heading', { level: 3, name: 'Billing couldn’t be loaded' }),
     ).toBeVisible();
@@ -66,10 +93,6 @@ test.describe('Alert with a retry action', () => {
     await billingHeading.focus();
     await page.keyboard.press('Tab');
     await expect(retry).toBeFocused();
-
-    expect(
-      (await new AxeBuilder({ page }).include('.workspace-sections').analyze()).violations,
-    ).toEqual([]);
 
     // A retry on its way: said politely in a status under the alert, which
     // keeps its text (no second urgent announcement); Retry unavailable the
@@ -142,6 +165,8 @@ test.describe('Alert with a retry action', () => {
     const failed = section(page, 'Billing').getByRole('alert');
     const apps = section(page, 'Connected apps');
     const audit = section(page, 'Audit log');
+    await expectLabelledByItsHeading(apps, 'Connected apps');
+    await expectLabelledByItsHeading(audit, 'Audit log');
 
     // Failed: role="alert", a red bar and a circled «!», and «Retry».
     await expect(failed).toHaveAttribute('data-pharos-variant', 'destructive');
