@@ -60,6 +60,23 @@ function isFocusOfThePress(control: HTMLElement, pressed: Element): boolean {
   return label !== null && label.contains(control);
 }
 
+/**
+ * The motions that move `panel` as a whole while they run — its opening
+ * slide or scale, or an inline SidePanel growing around its body: the
+ * finite animations and transitions running on it or on what holds it.
+ */
+function motionAround(panel: HTMLElement): Animation[] {
+  const running: Animation[] = [];
+  for (let node: Element | null = panel; node !== null; node = node.parentElement) {
+    if (typeof node.getAnimations !== 'function') return running;
+    for (const animation of node.getAnimations()) {
+      const end = Number(animation.effect?.getComputedTiming().endTime ?? Infinity);
+      if (animation.playState === 'running' && Number.isFinite(end)) running.push(animation);
+    }
+  }
+  return running;
+}
+
 /** Whether pinning the header and the footer would leave the body too little room. */
 function leavesTooLittleRoom(
   panel: HTMLElement,
@@ -83,7 +100,9 @@ function leavesTooLittleRoom(
  *   is scrolled wholly into the body when it fits there, as little as it
  *   takes from where the body was, the same in every browser: see
  *   `revealFocusedControl`. When the header or the footer later changes
- *   size, the focused control is revealed again against their new size.
+ *   size, the focused control is revealed again against their new size, and
+ *   one placed while the panel still moves (its opening motion) is placed
+ *   again once the motion ends, where WebKit's measures mid-motion were off.
  *   A control that takes the focus because a pointer pressed it (or the
  *   label that holds it) is left where it is: it is already in sight under the pointer,
  *   and moving the content in the middle of the press could make the press
@@ -140,6 +159,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       // when the edges change size. A control focused by a pointer is never
       // placed.
       let placedControl: HTMLElement | null = null;
+      // How many times the panel has placed a control: a placement waiting
+      // for the motion to end gives way to any later one.
+      let placements = 0;
+      let stopped = false;
 
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
@@ -258,6 +281,48 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         // Where the body rests now: the scroll event that reports it comes a
         // frame later, and a focus moving again before then starts from here.
         restingScrollTop = panel.scrollTop;
+        placeAgainOnceStill(control);
+      }
+
+      /**
+       * While the panel moves — its opening slide or scale — WebKit reads a
+       * running transition afresh at every measure, even within one frame,
+       * so the panel's box and the control's, read one after the other, come
+       * from two moments of the motion: a Sheet sliding up from the bottom
+       * moved its control up to 3px off its place. A control placed while
+       * the panel moves is placed again once the motion ends, from where it
+       * was placed, unless something moved since: the focus, a press, the
+       * person's scroll or a later placement. Where the measures were exact
+       * (Chromium, Firefox) that moves nothing.
+       */
+      function placeAgainOnceStill(control: HTMLElement) {
+        placements += 1;
+        const motion = motionAround(panel);
+        if (motion.length === 0) return;
+        const placement = placements;
+        const placedAt = panel.scrollTop;
+        Promise.all(
+          motion.map(function motionEnds(animation) {
+            return animation.finished;
+          }),
+        ).then(
+          function placeOnceStill() {
+            if (
+              stopped ||
+              placement !== placements ||
+              control !== placedControl ||
+              focusedControl() !== control ||
+              pressed !== null ||
+              panel.scrollTop !== placedAt
+            ) {
+              return;
+            }
+            revealInBody(control, placedAt, false);
+          },
+          function motionCancelled() {
+            // The panel closed or the motion was replaced: nothing to place.
+          },
+        );
       }
 
       function rememberRestingScroll() {
@@ -376,6 +441,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       const focusedOnOpen = focusedControl();
       if (focusedOnOpen !== null) revealAfterTheBrowser(focusedOnOpen, 0);
       return function stopPinning() {
+        stopped = true;
         cancelPendingReveal();
         window.clearTimeout(pressEnd);
         panel.removeEventListener('scroll', rememberRestingScroll);

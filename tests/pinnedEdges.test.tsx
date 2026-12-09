@@ -321,6 +321,32 @@ function keyDown(key: string) {
   fireEvent.keyDown(document.activeElement ?? document.body, { key });
 }
 
+/**
+ * The panel's opening motion, running: a finite transition whose `finished`
+ * settles when the test calls `endMotion`.
+ */
+function openingMotion() {
+  let endMotion = function notStarted() {};
+  const finished = new Promise<void>(function untilTheMotionEnds(resolve) {
+    endMotion = resolve;
+  });
+  const motion = {
+    playState: 'running',
+    effect: {
+      getComputedTiming() {
+        return { endTime: 200 };
+      },
+    },
+    finished,
+  } as unknown as Animation;
+  return {
+    motion,
+    endMotion() {
+      endMotion();
+    },
+  };
+}
+
 /** Two frames and the timers between them: anything the panel would do for a focus is done. */
 async function nextFrames() {
   await new Promise(requestAnimationFrame);
@@ -748,6 +774,65 @@ describe.each([
     };
     control.focus();
     await waitFor(() => expect(panel.scrollTop).toBe(374));
+  });
+
+  it('lands the control in its place once the opening motion ends, though WebKit measured it mid-motion', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    // The panel slides up into place, and WebKit reads the running slide
+    // afresh at every measure: the panel's box, read first, is 2px lower
+    // than it is by the time the control's box is read.
+    let moving = true;
+    const { motion, endMotion } = openingMotion();
+    panel.getAnimations = function runningSlide() {
+      return moving ? [motion] : [];
+    };
+    panel.getBoundingClientRect = function slidingPanelBox() {
+      const top = moving ? 2 : 0;
+      return {
+        top,
+        bottom: top + layout.panel,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: layout.panel,
+      } as DOMRect;
+    };
+    control.focus();
+    // Mid-motion it lands 2px short of its place.
+    await waitFor(() => expect(panel.scrollTop).toBe(372));
+    moving = false;
+    await act(async function theSlideEnds() {
+      endMotion();
+      await nextFrames();
+    });
+    // 620 − (342 − 80 − 16): its bottom 16px above the footer.
+    expect(panel.scrollTop).toBe(374);
+  });
+
+  it('leaves a control the person scrolled during the opening motion where they left it', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    const { motion, endMotion } = openingMotion();
+    panel.getAnimations = function runningSlide() {
+      return [motion];
+    };
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
+    scrollPanel(panel, 300);
+    await act(async function theSlideEnds() {
+      endMotion();
+      await nextFrames();
+    });
+    expect(panel.scrollTop).toBe(300);
   });
 
   it('unpinned, brings a control in the footer into view, as the whole panel scrolls', async () => {
