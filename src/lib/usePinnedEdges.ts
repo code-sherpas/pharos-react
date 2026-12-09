@@ -301,28 +301,36 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         if (motion.length === 0) return;
         const placement = placements;
         const placedAt = panel.scrollTop;
-        Promise.all(
-          motion.map(function motionEnds(animation) {
-            return animation.finished;
-          }),
-        ).then(
-          function placeOnceStill() {
-            if (
-              stopped ||
-              placement !== placements ||
-              control !== placedControl ||
-              focusedControl() !== control ||
-              pressed !== null ||
-              panel.scrollTop !== placedAt
-            ) {
+        /** Whether nothing moved since the control was placed. */
+        function untouched() {
+          return (
+            !stopped &&
+            placement === placements &&
+            control === placedControl &&
+            focusedControl() === control &&
+            pressed === null &&
+            panel.scrollTop === placedAt
+          );
+        }
+        // A motion cancelled or redirected midway (a style change retargets
+        // a transition) settles without finishing while the panel may still
+        // move: once every one has settled, what still runs is waited for.
+        function waitForStillness(running: Animation[]) {
+          Promise.allSettled(
+            running.map(function motionEnds(animation) {
+              return animation.finished;
+            }),
+          ).then(function placeOnceStill() {
+            if (!untouched()) return;
+            const stillRunning = motionAround(panel);
+            if (stillRunning.length > 0) {
+              waitForStillness(stillRunning);
               return;
             }
             revealInBody(control, placedAt, false);
-          },
-          function motionCancelled() {
-            // The panel closed or the motion was replaced: nothing to place.
-          },
-        );
+          });
+        }
+        waitForStillness(motion);
       }
 
       function rememberRestingScroll() {
