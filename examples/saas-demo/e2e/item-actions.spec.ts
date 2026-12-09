@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import { settle } from './low-window';
 
 // «Actions on an item», the Pharos pattern composed from Button and
 // DropdownMenu, on the detail of a Taxonomy element. Beside the title (the
@@ -319,11 +320,11 @@ test.describe('Actions on an item, on a desktop', () => {
     await openDetail(page, 'Leaves silence');
     const panel = page.getByRole('complementary', { name: 'Leaves silence' });
     const actions = panel.getByRole('group', { name: 'Actions' });
-    // Wait for the panel's opening motion to end before measuring.
+    // Wait for the panel's opening motion to end before measuring: it can
+    // stand still for its first frames, so wait for it to start, then to end.
     await expect(panel).toBeVisible();
-    await page.evaluate(function settle() {
-      return Promise.all(document.getAnimations().map((animation) => animation.finished));
-    });
+    await expect(panel).not.toHaveAttribute('data-starting-style');
+    await settle(panel);
 
     await expect(actions.getByRole('button')).toHaveText([
       'Edit description',
