@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 import {
+  CLEAR_OF_THE_SHADOW,
   MIN_BODY,
   afterTheFocusIsPlaced,
   expectEdgeShadows,
@@ -85,6 +86,26 @@ async function pinnedInView(page: Page, panel: Panel) {
 
 function scrollTopOf(element: Locator): Promise<number> {
   return element.evaluate((node) => node.scrollTop);
+}
+
+/** Scrolls the form so that the top half of `control` shows above the footer and the rest is under it. */
+async function partlyUnderTheFooter(panel: Panel, control: Locator) {
+  const footerTop = (await panel.footer.boundingBox())!.y;
+  const box = (await control.boundingBox())!;
+  const by = box.y + box.height / 2 - footerTop;
+  await panel.body.evaluate(function scroll(node, distance) {
+    node.scrollTop += distance;
+  }, by);
+  await expect
+    .poll(async () => (await control.boundingBox())!.y + box.height / 2 - footerTop)
+    .toBeCloseTo(0, 0);
+}
+
+/** How far the bottom of `control` is above the footer's top. */
+async function gapAboveTheFooter(panel: Panel, control: Locator): Promise<number> {
+  const footerTop = (await panel.footer.boundingBox())!.y;
+  const box = (await control.boundingBox())!;
+  return footerTop - (box.y + box.height);
 }
 
 /** Tabs from the first field to the action and back, checking each focused control. */
@@ -182,6 +203,47 @@ test.describe(`In a ${LOW.width}×${LOW.height} window`, () => {
     expect(await isOnTop(action)).toBe(false);
     await page.keyboard.press('Shift+Tab');
     await expect(action).toBeFocused();
+    await expect.poll(() => focusInView(page)).toBe(true);
+  });
+
+  // A control the person presses is under the pointer, and the panel leaves
+  // it there: moving the form in the middle of the press would move what is
+  // pressed away from the pointer, and the press would end on something else.
+  // The same control reached with the keyboard is placed clear of the footer.
+  test('a control pressed partly under the footer stays where it is and takes the press; reached with Tab, it is placed clear of the footer', async ({
+    page,
+  }, testInfo) => {
+    const panel = await openNewAction(page);
+    const share = panel.aside.getByRole('checkbox', { name: 'Share it with the person' });
+    await partlyUnderTheFooter(panel, share);
+    const scrolled = await scrollTopOf(panel.body);
+    // On its part in sight, near its top: held as long as a person holds a
+    // click, or tapped on a phone. By coordinates, as a person aims:
+    // Playwright's `click()` would first scroll the checkbox into view itself.
+    const box = (await share.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + 2 };
+    if (testInfo.project.use.hasTouch === true) {
+      await page.touchscreen.tap(point.x, point.y);
+    } else {
+      await page.mouse.move(point.x, point.y);
+      await page.mouse.down();
+      // The panel places a control in the frame after it takes the focus:
+      // a press this long spans several frames.
+      await page.waitForTimeout(120);
+      await page.mouse.up();
+    }
+    await expect(share).toBeChecked();
+    await expect(share).toBeFocused();
+    await afterTheFocusIsPlaced(page);
+    expect(await scrollTopOf(panel.body)).toBe(scrolled);
+
+    // From the field above it, Tab: the panel places it its room above the footer.
+    await panel.aside.getByLabel('Notes').focus();
+    await afterTheFocusIsPlaced(page);
+    await partlyUnderTheFooter(panel, share);
+    await page.keyboard.press('Tab');
+    await expect(share).toBeFocused();
+    await expect.poll(() => gapAboveTheFooter(panel, share)).toBeCloseTo(CLEAR_OF_THE_SHADOW, 0);
     await expect.poll(() => focusInView(page)).toBe(true);
   });
 

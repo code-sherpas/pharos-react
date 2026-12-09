@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePinnedEdges } from '../src/lib/usePinnedEdges';
 import {
   AlertDialog,
@@ -302,6 +302,34 @@ function growEdges(panel: HTMLElement, header: number, footer: number) {
   panel.appendChild(document.createElement('span'));
 }
 
+/**
+ * A pointer presses `target`, as a browser dispatches it: `pointerdown`, the
+ * focus a press gives (`onPress`, at `mousedown`), `pointerup`, `click`, then
+ * what the click does once dispatched (`onClick`: a label focusing its
+ * control, a handler moving the focus).
+ */
+function pressWithAPointer(target: HTMLElement, onPress?: () => void, onClick?: () => void) {
+  fireEvent.pointerDown(target);
+  onPress?.();
+  fireEvent.pointerUp(target);
+  fireEvent.click(target);
+  onClick?.();
+}
+
+/** A key goes down on the focused element (or the page). */
+function keyDown(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+}
+
+/** Two frames and the timers between them: anything the panel would do for a focus is done. */
+async function nextFrames() {
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  await new Promise(function nextTask(resolve) {
+    setTimeout(resolve, 0);
+  });
+}
+
 describe.each([
   ['Dialog', openDialog],
   ['AlertDialog', openAlertDialog],
@@ -518,6 +546,113 @@ describe.each([
     control.focus();
     // Its top 16px below the header: 300 − (90 + 16).
     await waitFor(() => expect(panel.scrollTop).toBe(194));
+  });
+
+  it('leaves a control a pointer presses where it is, partly under the footer', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    panel.scrollTop = 400;
+    panel.dispatchEvent(new Event('scroll'));
+    const control = panel.querySelector('input')!;
+    // 250–270 in the panel, under the footer from 262: Tab would move it.
+    placeControl(panel, control, 650, 20);
+    pressWithAPointer(control, function focusOnPress() {
+      control.focus();
+    });
+    await nextFrames();
+    expect(panel.scrollTop).toBe(400);
+  });
+
+  it('leaves the control where it is when a pointer presses its label', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    panel.scrollTop = 400;
+    panel.dispatchEvent(new Event('scroll'));
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 650, 20);
+    const label = control.closest('label')!;
+    // The label hands its control the focus once its click is dispatched.
+    pressWithAPointer(label, undefined, function focusOnClick() {
+      control.focus();
+    });
+    await nextFrames();
+    expect(panel.scrollTop).toBe(400);
+  });
+
+  it('places a control the keyboard reaches after a pointer pressed it', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    panel.scrollTop = 400;
+    panel.dispatchEvent(new Event('scroll'));
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 650, 20);
+    pressWithAPointer(control, function focusOnPress() {
+      control.focus();
+    });
+    await nextFrames();
+    // Shift+Tab to the footer's button and Tab back: the keyboard's focus.
+    keyDown('Tab');
+    screen.getByRole('button').focus();
+    keyDown('Tab');
+    control.focus();
+    // 670 − (342 − 80 − 16): its bottom 16px above the footer.
+    await waitFor(() => expect(panel.scrollTop).toBe(424));
+  });
+
+  it('places a control a script focuses when a pointer presses another one', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    const control = panel.querySelector('input')!;
+    // A button above the field (the Cancel in the footer would close the panel).
+    const button = document.createElement('button');
+    button.textContent = 'Edit';
+    control.closest('label')!.before(button);
+    button.focus();
+    placeControl(panel, control, 600, 20);
+    // The button's click moves the focus to the field, far below.
+    pressWithAPointer(button, undefined, function focusTheField() {
+      control.focus();
+    });
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
+  });
+
+  it('places a control a script focuses after a press that ended without a click', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    // A touch that turned into a scroll: the browser cancels the press.
+    fireEvent.pointerDown(control);
+    fireEvent.pointerCancel(control);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
+  });
+
+  it('does not move a control a pointer focused when the pinned edges grow', async () => {
+    layout = { header: 74, footer: 64, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    panel.scrollTop = 400;
+    panel.dispatchEvent(new Event('scroll'));
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 650, 20);
+    pressWithAPointer(control, function focusOnPress() {
+      control.focus();
+    });
+    await nextFrames();
+    growEdges(panel, 91, 81);
+    await waitFor(() => expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('81px'));
+    expect(panel.scrollTop).toBe(400);
   });
 
   it('places the next control from where it placed the last, before any scroll event reports it', async () => {

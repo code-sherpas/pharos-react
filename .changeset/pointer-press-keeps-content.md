@@ -1,0 +1,5 @@
+---
+'@code-sherpas/pharos-react': patch
+---
+
+Dialog, AlertDialog, Sheet and SidePanel (both forms): in a low window, while the header and the footer stay pinned and only the content between them scrolls, a control that takes the focus because a pointer pressed it — a click, a tap, or a press on its label — is left where it is, even when part of it is under the header or the footer. It is already in sight under the pointer; before, the panel moved the content to bring it clear of the edges right as the press began (in 6.0.0 when the focus arrived, with the browser's `scrollIntoView`), so what was pressed could slide away from the pointer, the press end on something else and the click be lost. Every other focus is still placed clear of the edges, `--pharos-spacing-4` (16px) from them: the keyboard's (Tab, Shift+Tab), a layer's initial focus when it opens, however it was opened, and a script's `focus()`, including one a click handler makes to move the focus to another control. No API change.
