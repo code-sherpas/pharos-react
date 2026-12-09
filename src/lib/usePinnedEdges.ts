@@ -46,6 +46,17 @@ function toPixels(length: string): number {
   return value * (Number.isFinite(rootFontSize) ? rootFontSize : DEFAULT_ROOT_FONT_SIZE);
 }
 
+/**
+ * Whether the focus that `control` just took comes from pressing `pressed`
+ * with a pointer: the press landed on the control itself (or inside it), or
+ * on a label that holds or names it, whose click hands the control the focus.
+ */
+function isFocusOfThePress(control: HTMLElement, pressed: Element): boolean {
+  if (control.contains(pressed)) return true;
+  const label = pressed.closest('label');
+  return label !== null && (label.contains(control) || label.control === control);
+}
+
 /** Whether pinning the header and the footer would leave the body too little room. */
 function leavesTooLittleRoom(
   panel: HTMLElement,
@@ -70,6 +81,11 @@ function leavesTooLittleRoom(
  *   takes from where the body was, the same in every browser: see
  *   `revealFocusedControl`. When the header or the footer later changes
  *   size, the focused control is revealed again against their new size.
+ *   A control that takes the focus because a pointer pressed it (or its
+ *   label) is left where it is: it is already in sight under the pointer,
+ *   and moving the content in the middle of the press could make the press
+ *   end on something else and lose its click. Any other focus is placed:
+ *   the keyboard's, a layer's initial focus, a script's.
  * - While the content is taller than the panel it carries
  *   `data-pharos-scrollable`; with room to spare the panel looks as it always
  *   did. While some content lies above what it shows it carries
@@ -111,6 +127,14 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       // reported yet when `focusin` arrives.
       let restingScrollTop = panel.scrollTop;
       let pendingReveal = 0;
+      // What a pointer is pressing inside the panel, from its `pointerdown`
+      // until its click has done what it does (null: no press).
+      let pressed: Element | null = null;
+      let pressEnd = 0;
+      // The control whose focus the panel placed: the one it places again
+      // when the edges change size. A control focused by a pointer is never
+      // placed.
+      let placedControl: HTMLElement | null = null;
 
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
@@ -160,7 +184,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
        */
       function revealAgain() {
         const control = focusedControl();
-        if (control === null) return;
+        if (control === null || control !== placedControl || pressed !== null) return;
         const view = panel.getBoundingClientRect();
         const box = control.getBoundingClientRect();
         const inSight = box.bottom > view.top && box.top < view.bottom;
@@ -266,10 +290,44 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       function revealFocusedControl(event: FocusEvent) {
         const target = event.target;
         if (!(target instanceof HTMLElement) || target === panel) return;
+        if (pressed !== null && isFocusOfThePress(target, pressed)) {
+          // Under the pointer, in the middle of its press: moving the content
+          // now would move what is being pressed, and the press could end
+          // elsewhere and lose its click. It is already in sight.
+          cancelPendingReveal();
+          placedControl = null;
+          return;
+        }
         revealAfterTheBrowser(target, restingScrollTop);
       }
 
+      function cancelPendingReveal() {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pendingReveal);
+      }
+
+      /**
+       * A press starts inside the panel. It lasts until its click has been
+       * handled — the focus a label hands its control comes after the click
+       * event — or until it is cancelled, the keyboard is used or another
+       * press starts.
+       */
+      function pressStarts(event: PointerEvent) {
+        window.clearTimeout(pressEnd);
+        pressed = event.target instanceof Element ? event.target : null;
+      }
+
+      function pressEnds() {
+        window.clearTimeout(pressEnd);
+        pressed = null;
+      }
+
+      function pressEndsOnceHandled() {
+        window.clearTimeout(pressEnd);
+        pressEnd = window.setTimeout(pressEnds, 0);
+      }
+
       function revealAfterTheBrowser(control: HTMLElement, from: number) {
+        placedControl = control;
         if (typeof requestAnimationFrame !== 'function') {
           revealInBody(control, from);
           return;
@@ -286,6 +344,13 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       panel.addEventListener('scroll', rememberRestingScroll, { passive: true });
       panel.addEventListener('focusin', revealFocusedControl);
       panel.addEventListener('scroll', markOverflow, { passive: true });
+      // Capture: a press is known before anything inside handles it, and its
+      // end even when a handler stops the event.
+      const page = panel.ownerDocument;
+      panel.addEventListener('pointerdown', pressStarts, { capture: true });
+      page.addEventListener('click', pressEndsOnceHandled, { capture: true });
+      page.addEventListener('pointercancel', pressEnds, { capture: true });
+      page.addEventListener('keydown', pressEnds, { capture: true });
       observeLayout();
       // The focus can move in before this runs (a dialog's initial focus):
       // its `focusin` was missed, and the browser may have scrolled the
@@ -293,10 +358,15 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       const focusedOnOpen = focusedControl();
       if (focusedOnOpen !== null) revealAfterTheBrowser(focusedOnOpen, 0);
       return function stopPinning() {
-        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pendingReveal);
+        cancelPendingReveal();
+        window.clearTimeout(pressEnd);
         panel.removeEventListener('scroll', rememberRestingScroll);
         panel.removeEventListener('focusin', revealFocusedControl);
         panel.removeEventListener('scroll', markOverflow);
+        panel.removeEventListener('pointerdown', pressStarts, { capture: true });
+        page.removeEventListener('click', pressEndsOnceHandled, { capture: true });
+        page.removeEventListener('pointercancel', pressEnds, { capture: true });
+        page.removeEventListener('keydown', pressEnds, { capture: true });
         content.disconnect();
         sizes.disconnect();
         panel.style.removeProperty(HEADER_SIZE);

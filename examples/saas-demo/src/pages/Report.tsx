@@ -36,7 +36,7 @@ interface Action {
   priority: Priority;
 }
 
-const EMPTY_DRAFT = { name: '', priority: 'medium' as Priority, notes: '' };
+const EMPTY_DRAFT = { name: '', priority: 'medium' as Priority, notes: '', shareNotes: false };
 
 /**
  * An assessment report with a coaching plan, and a SidePanel holding the form
@@ -84,7 +84,7 @@ export function ReportPage() {
               The team met four of its six goals this quarter. Delivery is steady, and the review
               cadence held through the release.
             </p>
-            <label className="report-reviewed" htmlFor="report-reviewed">
+            <label className="report-check" htmlFor="report-reviewed">
               <Checkbox
                 id="report-reviewed"
                 checked={reviewed}
@@ -182,6 +182,18 @@ export function ReportPage() {
                 }}
               />
             </div>
+            <label className="report-check" htmlFor="action-share-notes">
+              <Checkbox
+                id="action-share-notes"
+                checked={draft.shareNotes}
+                onCheckedChange={function shareNotes(next) {
+                  setDraft(function withShareNotes(current) {
+                    return { ...current, shareNotes: next === true };
+                  });
+                }}
+              />
+              Share it with the person
+            </label>
             <SidePanelFooter>
               <SidePanelClose render={<Button intent="ghost">Cancel</Button>} />
               <Button type="submit">Save action</Button>
