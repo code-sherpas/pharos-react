@@ -20,6 +20,16 @@ test.beforeEach(async ({ page }) => {
 const LONGEST_VISIBILITY = 'Only the people I invite, one by one, to each of my projects';
 const LONGEST_TIMEZONE = '(GMT-06:00) America/Mexico_City — Central Standard Time (Mexico)';
 
+/**
+ * Scrolls the page so the field sits in the middle of the window: its list
+ * then has less room than it needs on either side, wherever the page was.
+ */
+function centreInTheWindow(field: Locator): Promise<void> {
+  return field.evaluate(function centre(element) {
+    element.scrollIntoView({ block: 'center' });
+  });
+}
+
 /** Whether the surface has more content than it shows: what makes this a low window. */
 function scrollsItsContent(surface: Locator): Promise<boolean> {
   return surface.evaluate(function overflows(element) {
@@ -50,7 +60,10 @@ async function restTheMouseOn(page: Page, option: Locator) {
 async function pressDownUntilHighlighted(page: Page, name: string) {
   for (let presses = 0; presses < 20; presses++) {
     if ((await highlighted(page).textContent()) === name) return;
+    const before = await highlighted(page).textContent();
     await page.keyboard.press('ArrowDown');
+    // Each press moves the highlight on before the next one is judged.
+    await expect(highlighted(page)).not.toHaveText(before ?? '');
   }
   await expect(highlighted(page)).toHaveText(name);
 }
@@ -59,13 +72,17 @@ test('with the mouse resting over the Select’s list, the arrow keys keep the o
   page,
 }) => {
   const trigger = page.getByRole('combobox', { name: 'Profile visibility' });
+  await centreInTheWindow(trigger);
   await trigger.focus();
   await page.keyboard.press('Enter');
   const list = page.locator('[data-pharos-slot="select-content"]');
   await expect(page.getByRole('listbox')).toBeVisible();
   // Where the mouse lands is measured once the list has stopped opening.
   await settle(list);
-  expect(await scrollsItsContent(list), 'the list has more than fits').toBe(true);
+  // Base UI caps the list at the room left once it has placed it.
+  await expect
+    .poll(() => scrollsItsContent(list), { message: 'the list has more than fits' })
+    .toBe(true);
 
   await restTheMouseOn(page, page.getByRole('option', { name: 'Organization' }));
   await pressDownUntilHighlighted(page, LONGEST_VISIBILITY);
@@ -90,21 +107,28 @@ test('with the mouse resting over the Combobox’s list, the arrow keys keep the
   page,
 }) => {
   const input = page.getByRole('combobox', { name: 'Timezone' });
+  await centreInTheWindow(input);
   await input.focus();
   await page.keyboard.press('ArrowDown');
   const list = page.locator('[data-pharos-slot="combobox-content"]');
   await expect(page.getByRole('listbox')).toBeVisible();
   // Where the mouse lands is measured once the list has stopped opening.
   await settle(list);
-  expect(await scrollsItsContent(list), 'the list has more than fits').toBe(true);
+  // Base UI caps the list at the room left once it has placed it.
+  await expect
+    .poll(() => scrollsItsContent(list), { message: 'the list has more than fits' })
+    .toBe(true);
 
   await restTheMouseOn(page, page.getByRole('option', { name: 'Europe/Madrid' }));
   await pressDownUntilHighlighted(page, LONGEST_TIMEZONE);
   await afterTheMadeUpMove(page);
   await expect(highlighted(page)).toHaveText(LONGEST_TIMEZONE);
+  await expect(input).toBeFocused();
 
   // A real move still takes the highlight to the option under the mouse.
   await restTheMouseOn(page, page.getByRole('option', { name: 'Asia/Tokyo' }));
+  // The focus stays in the input throughout (APG combobox).
+  await expect(input).toBeFocused();
 
   await pressDownUntilHighlighted(page, LONGEST_TIMEZONE);
   await afterTheMadeUpMove(page);

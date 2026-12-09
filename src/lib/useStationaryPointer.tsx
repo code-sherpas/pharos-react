@@ -5,9 +5,9 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
  * moves under a mouse that stays still.
  *
  * When a list scrolls under a resting mouse — the arrow keys walk a long menu
- * or listbox, the page scrolls — WebKit sends a `mousemove` (and `pointermove`) to whatever
- * now lies under it, at exactly the same place as the last one, with no
- * movement. Chromium and Firefox send none. Base UI's list navigation (up to
+ * or listbox, the page scrolls — WebKit sends a `mousemove` (and
+ * `pointermove`) to whatever now lies under it, at exactly the same place as
+ * the last one, with no movement. Chromium and Firefox send none. Base UI's list navigation (up to
  * 1.6.0) takes it for a hover and moves the highlight, and the focus, to the
  * item under the mouse: the option reached with the arrows jumps away (ARIA
  * APG: a pointer that has not moved does not change the active item).
