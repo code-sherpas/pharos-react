@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { layerAtTheCorner, layerOf, signIn } from './helpers';
+import { layerOverThePageAtTheCorner, layerOf, signIn } from './helpers';
 
 // The Dialog (centered modal) and — critically — a Select opened from INSIDE
 // it. Same nested-overlay z-index case as the Sheet, in the centered shape:
@@ -32,7 +32,7 @@ test.describe('Invite dialog', () => {
     await expect(panel).toBeVisible();
 
     const panelLayer = await layerOf(panel);
-    expect(await layerAtTheCorner(page)).toBe(panelLayer);
+    expect(await layerOverThePageAtTheCorner(panel)).toBe(panelLayer);
 
     await page.getByRole('combobox', { name: 'Role' }).click();
     const list = page.getByRole('listbox');

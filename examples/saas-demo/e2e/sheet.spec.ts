@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { layerAtTheCorner, layerOf, signIn } from './helpers';
+import { layerOverThePageAtTheCorner, layerOf, signIn } from './helpers';
 
 // The Sheet (modal drawer) and — critically — a Select opened from INSIDE it.
 // The Select's list sits on the popover layer, above the Sheet's modal layer
@@ -32,7 +32,7 @@ test.describe('New project sheet', () => {
     await expect(panel).toBeVisible();
 
     const panelLayer = await layerOf(panel);
-    expect(await layerAtTheCorner(page)).toBe(panelLayer);
+    expect(await layerOverThePageAtTheCorner(panel)).toBe(panelLayer);
 
     await page.getByRole('combobox', { name: 'Visibility' }).click();
     const list = page.getByRole('listbox');

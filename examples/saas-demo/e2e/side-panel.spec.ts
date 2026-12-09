@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { layerAtTheCorner, layerOf, signIn, untilGrown } from './helpers';
+import { layerOverThePageAtTheCorner, layerOf, signIn, untilGrown } from './helpers';
 
 // The SidePanel on the Report page: a form that adds an action to the
 // coaching plan. From the panel breakpoint (64rem) up it sits beside the
@@ -257,7 +257,7 @@ async function expectPageDimmedBy(page: Page, dialog: ReturnType<typeof scoring>
       });
     })
     .toBe(true);
-  expect(await layerAtTheCorner(page)).toBe(await layerOf(dialog));
+  expect(await layerOverThePageAtTheCorner(dialog)).toBe(await layerOf(dialog));
 }
 
 async function openScoring(page: Page) {
