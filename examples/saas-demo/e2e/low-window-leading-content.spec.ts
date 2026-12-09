@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { openSettingsOnceLoaded, signIn } from './helpers';
 import { focusInView, isOnTop, settle } from './low-window';
 
 // A Sheet, a Dialog and an AlertDialog whose content does not start with the
@@ -68,7 +68,7 @@ const LAYERS: LayerSpec[] = [
 
 async function open(page: Page, layer: LayerSpec): Promise<Locator> {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettingsOnceLoaded(page);
   await page.getByRole('button', { name: layer.trigger }).click();
   const panel = page.getByRole(layer.role, { name: layer.name });
   await expect(panel).toBeVisible();

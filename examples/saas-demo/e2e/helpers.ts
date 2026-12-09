@@ -10,6 +10,21 @@ export async function signIn(page: Page, email = 'ada@nimbus.io') {
 }
 
 /**
+ * Goes to Settings and waits until its Billing section is no longer loading,
+ * as a person waits for a page to stop moving before pressing what lies
+ * below. Billing shows «Loading billing…» until the demo backend answers, a
+ * second later, and what replaces it moves everything below it — Export
+ * workspace, Leave Nimbus, … A press that came just then was released over
+ * the page, so the click opened nothing.
+ */
+export async function openSettingsOnceLoaded(page: Page) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const billing = page.getByRole('region', { name: 'Billing', exact: true });
+  await expect(billing).toBeVisible();
+  await expect(billing.getByText('Loading billing…')).toHaveCount(0);
+}
+
+/**
  * The z-index layer an element paints on: its own, or that of the nearest
  * ancestor that sets one (a Select's list takes it from its positioner).
  */
