@@ -25,27 +25,38 @@ export async function openSettingsOnceLoaded(page: Page) {
 }
 
 /**
- * The z-index layer an element paints on: its own, or that of the nearest
- * ancestor that sets one (a Select's list takes it from its positioner).
+ * The z-index layer an element paints on: that of its outermost ancestor
+ * that sets one (a Select's list takes it from its positioner). A z-index
+ * inside a layer only orders what that layer holds — a full-screen Dialog's
+ * pinned header (1) is on the modal layer with its panel.
  */
 export function layerOf(locator: Locator): Promise<number> {
   return locator.evaluate(function readLayer(element) {
+    let layer = 0;
     for (let node: Element | null = element; node !== null; node = node.parentElement) {
       const zIndex = getComputedStyle(node).zIndex;
-      if (zIndex !== 'auto') return Number(zIndex);
+      if (zIndex !== 'auto') layer = Number(zIndex);
     }
-    return 0;
+    return layer;
   });
 }
 
-/** The layer of whatever paints on top at the top-left corner of the viewport. */
-export function layerAtTheCorner(page: Page): Promise<number> {
-  return page.evaluate(function readCornerLayer() {
-    for (let node = document.elementFromPoint(1, 1); node !== null; node = node.parentElement) {
+/**
+ * The layer of what covers the page at its top-left corner, outside `panel`:
+ * the backdrop, when there is one. Where the panel fills the screen (a phone)
+ * the panel is what shows at the corner, and the backdrop lies under it.
+ */
+export function layerOverThePageAtTheCorner(panel: Locator): Promise<number> {
+  return panel.evaluate(function readCoverLayer(panelNode) {
+    const cover = document.elementsFromPoint(1, 1).find(function outsideThePanel(node) {
+      return !panelNode.contains(node);
+    });
+    let layer = 0;
+    for (let node: Element | null = cover ?? null; node !== null; node = node.parentElement) {
       const zIndex = getComputedStyle(node).zIndex;
-      if (zIndex !== 'auto') return Number(zIndex);
+      if (zIndex !== 'auto') layer = Number(zIndex);
     }
-    return 0;
+    return layer;
   });
 }
 
