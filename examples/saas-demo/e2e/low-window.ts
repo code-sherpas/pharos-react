@@ -36,6 +36,10 @@ export const CLEAR_OF_THE_SHADOW = 16;
 
 /** Waits for the layer's opening motion to end. */
 export async function settle(panel: Locator) {
+  // The opening motion starts from a first frame that can stand still at its
+  // starting style (a 0.96 scale) before there is any transition to wait
+  // for (seen in WebKit): wait for it to start, then to end.
+  await expect(panel).not.toHaveAttribute('data-starting-style');
   await panel.evaluate(function waitForMotion(node) {
     return Promise.all(node.getAnimations().map((animation) => animation.finished));
   });
@@ -55,6 +59,9 @@ export function isOnTop(target: Locator): Promise<boolean> {
  * `reached` holds — one turn at a time, as many as it takes. Firefox scrolls
  * one wheel event by about a page at most, whatever its delta, where Chromium
  * and WebKit scroll the whole delta at once: a person turns the wheel again.
+ * In the lowest windows (320×256) that page is the few pixels between the
+ * pinned edges — 30px a turn, measured — so the end can take twenty turns
+ * or more: the wait is long enough for them.
  */
 export async function wheelUntil(page: Page, deltaY: number, reached: () => Promise<boolean>) {
   await expect
@@ -64,7 +71,7 @@ export async function wheelUntil(page: Page, deltaY: number, reached: () => Prom
         await page.mouse.wheel(0, deltaY);
         return reached();
       },
-      { intervals: [250] },
+      { intervals: [250], timeout: 30_000 },
     )
     .toBe(true);
 }
