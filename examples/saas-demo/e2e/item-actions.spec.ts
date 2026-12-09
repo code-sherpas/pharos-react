@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signIn } from './helpers';
-import { settle } from './low-window';
+import { signIn, untilGrown } from './helpers';
 
 // «Actions on an item», the Pharos pattern composed from Button and
 // DropdownMenu, on the detail of a Taxonomy element. Beside the title (the
@@ -65,7 +64,8 @@ function ownView(page: Page, name: string) {
  * The top of each button, rounded: one value per row the buttons sit on. Read
  * with `boundingBox`, not in the page with `evaluateAll`: inside the SidePanel,
  * labelled by its title, that crashes Playwright's Firefox 159 (build 1572,
- * Playwright 1.65; microsoft/playwright#43967, fixed in Playwright 1.66).
+ * Playwright 1.65; microsoft/playwright#43967, Mozilla bug 2090055), until a
+ * Playwright release rolls a Firefox with the fix.
  */
 async function rowsOf(actions: Locator) {
   const tops = new Set<number>();
@@ -288,6 +288,7 @@ test.describe('Actions on an item, on a desktop', () => {
   test('deleting closes the panel, with focus on the parent in the tree', async ({ page }) => {
     await openDetail(page, 'Facilitation');
     const panel = page.getByRole('complementary', { name: 'Facilitation' });
+    await untilGrown(panel);
     await panel.getByRole('button', { name: 'Delete' }).click();
     await page
       .getByRole('alertdialog', { name: 'Delete Facilitation?' })
@@ -309,6 +310,7 @@ test.describe('Actions on an item, on a desktop', () => {
     await item(page, /Craft$/).click();
 
     const panel = page.getByRole('complementary', { name: 'Craft' });
+    await untilGrown(panel);
     await expect(panel.getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveText([
       'Edit description',
       'Delete',
@@ -326,11 +328,8 @@ test.describe('Actions on an item, on a desktop', () => {
     await openDetail(page, 'Leaves silence');
     const panel = page.getByRole('complementary', { name: 'Leaves silence' });
     const actions = panel.getByRole('group', { name: 'Actions' });
-    // Wait for the panel's opening motion to end before measuring: it can
-    // stand still for its first frames, so wait for it to start, then to end.
-    await expect(panel).toBeVisible();
-    await expect(panel).not.toHaveAttribute('data-starting-style');
-    await settle(panel);
+    // Measured once its growth has ended.
+    await untilGrown(panel);
 
     await expect(actions.getByRole('button')).toHaveText([
       'Edit description',

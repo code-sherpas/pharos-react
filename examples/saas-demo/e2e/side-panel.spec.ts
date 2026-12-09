@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { layerAtTheCorner, layerOf, signIn } from './helpers';
+import { layerAtTheCorner, layerOf, signIn, untilGrown } from './helpers';
 
 // The SidePanel on the Report page: a form that adds an action to the
 // coaching plan. From the panel breakpoint (64rem) up it sits beside the
@@ -20,6 +20,12 @@ async function openReport(page: Page) {
 const trigger = (page: Page) => page.getByRole('button', { name: 'Add action' });
 const inlinePanel = (page: Page) => page.getByRole('complementary', { name: 'New action' });
 const modalPanel = (page: Page) => page.getByRole('dialog', { name: 'New action' });
+
+/** Opens the panel beside the report and waits until it has grown. */
+async function openBeside(page: Page) {
+  await trigger(page).click();
+  await untilGrown(inlinePanel(page));
+}
 
 test.describe('SidePanel beside the report (wide screen)', () => {
   test.use({ viewport: WIDE });
@@ -85,7 +91,7 @@ test.describe('SidePanel beside the report (wide screen)', () => {
   test('Escape closes a Select inside it first, then the panel, and focus returns', async ({
     page,
   }) => {
-    await trigger(page).click();
+    await openBeside(page);
     const priority = page.getByRole('combobox', { name: 'Priority' });
     await priority.click();
     await expect(page.getByRole('listbox')).toBeVisible();
@@ -101,14 +107,14 @@ test.describe('SidePanel beside the report (wide screen)', () => {
   });
 
   test('Cancel closes it and returns focus to the trigger', async ({ page }) => {
-    await trigger(page).click();
+    await openBeside(page);
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(inlinePanel(page)).toHaveCount(0);
     await expect(trigger(page)).toBeFocused();
   });
 
   test('saving the form adds the action to the plan beside it', async ({ page }) => {
-    await trigger(page).click();
+    await openBeside(page);
     await page.getByLabel('Action', { exact: true }).fill('Rotate the on-call schedule');
     await page.getByRole('combobox', { name: 'Priority' }).click();
     await page.getByRole('option', { name: 'High' }).click();

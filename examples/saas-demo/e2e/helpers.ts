@@ -50,3 +50,17 @@ export async function answerRequests(page: Page) {
     });
   });
 }
+
+/**
+ * Waits for an inline SidePanel's growth to start and then to end. It grows
+ * from its first frame and what it holds slides in with it; those first
+ * frames can stand still, so Playwright can find a control still there,
+ * press it and release it where it slid from: click inside only once grown.
+ */
+export async function untilGrown(panel: Locator) {
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toHaveAttribute('data-starting-style');
+  await panel.evaluate(function waitForGrowth(node) {
+    return Promise.all(node.getAnimations().map((animation) => animation.finished));
+  });
+}
