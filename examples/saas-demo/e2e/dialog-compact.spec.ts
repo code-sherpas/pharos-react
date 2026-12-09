@@ -72,10 +72,14 @@ test.describe('Dialog on a phone', () => {
     expect(headerBefore.y).toBe(0);
     expect(footerBefore.y + footerBefore.height).toBe(PHONE.height);
 
+    // At the end to within a pixel: Firefox can stop a fraction of a pixel
+    // past the whole-pixel overflow (74.48 for 74), where scrollHeight is
+    // rounded and scrollTop is not.
     await dialog.hover();
     await scrollUntil(page, dialog, 2000, async function atTheEnd() {
-      return (await scrollTop(dialog)) === overflow;
+      return Math.abs((await scrollTop(dialog)) - overflow) < 1;
     });
+    const scrolled = await scrollTop(dialog);
 
     // Header and footer did not move, and are on top of what scrolled.
     await expectUnmoved(header, headerBefore, 'header');
@@ -84,7 +88,7 @@ test.describe('Dialog on a phone', () => {
     expect(await isOnTop(create)).toBe(true);
     // The body moved by what was scrolled, and its first field went under
     // the header.
-    expect((await name.boundingBox())!.y).toBeCloseTo(nameBefore.y - overflow, 0);
+    expect((await name.boundingBox())!.y).toBeCloseTo(nameBefore.y - scrolled, 0);
     expect(await isOnTop(name)).toBe(false);
     await expect(dialog.getByLabel('Notes for reviewers')).toBeInViewport();
 
