@@ -20,7 +20,9 @@
 # Everything else the harness depends on is installed at the exact version
 # pnpm-lock.yaml locks: the copy carries the repository's lockfile, and the
 # install only adds the tarball's entry to it. The script checks that and
-# fails if any other dependency of the harness moved.
+# fails if anything else moved: a direct dependency of the harness, or any
+# package installed at all. Then it compiles the library's own type smoke
+# checks against the tarball, as a consumer's TypeScript reads it.
 
 set -euo pipefail
 
@@ -41,6 +43,14 @@ if [[ ! -f "$repo_root/dist/index.js" ]]; then
   echo "error: the library is not built (no dist/index.js): run \`pnpm build\` first." >&2
   exit 2
 fi
+
+destination=$(realpath -m "$destination")
+case "$destination/" in
+  "$repo_root"/*)
+    echo "error: the destination must be outside the repository ($destination): inside it, pnpm would see the repository's workspace." >&2
+    exit 2
+    ;;
+esac
 
 pack_dir="$destination/pack"
 workspace="$destination/workspace"
@@ -80,8 +90,8 @@ harness_name=$(node -p "require('$consumer/package.json').name")
 # kept as locked, which the check below confirms.
 (cd "$workspace" && pnpm install --no-frozen-lockfile --filter "$harness_name")
 
-# Every other dependency of the harness must be the version pnpm-lock.yaml
-# locks.
+# Nothing else moved: every direct dependency of the harness, and every
+# package installed at all, is the version pnpm-lock.yaml locks.
 node "$steps" check-lockfile "$example" "$repo_root/pnpm-lock.yaml" "$workspace/pnpm-lock.yaml"
 
 # And the library the harness resolves is the tarball's copy, not a link back
@@ -93,4 +103,41 @@ case "$resolved" in
     exit 1
     ;;
 esac
+# The published types, checked as a consumer's TypeScript reads them: the
+# library's own smoke checks of its public surface (tests/dist-types-smoke.ts,
+# what `pnpm verify:dist-types` runs on dist/) and of its stylesheet entry
+# point (tests/types/css-entry-point.ts), compiled here against the tarball,
+# with no bundler types that would declare every `*.css` for it. The surface
+# check imports ../dist/ directly; here it imports what each file is
+# published as, through the package's `exports`.
+types_check="$consumer/.published-types"
+mkdir -p "$types_check"
+sed -e "s#'\.\./dist/index\.js'#'@code-sherpas/pharos-react'#" \
+  -e "s#'\.\./dist/[a-z]*/\([A-Za-z]*\)\.js'#'@code-sherpas/pharos-react/\1'#" \
+  "$repo_root/tests/dist-types-smoke.ts" >"$types_check/dist-types-smoke.ts"
+if grep -q "'\.\./" "$types_check/dist-types-smoke.ts"; then
+  echo "error: tests/dist-types-smoke.ts imports a relative path this script does not map to the package:" >&2
+  grep -n "'\.\./" "$types_check/dist-types-smoke.ts" >&2
+  exit 1
+fi
+cp "$repo_root/tests/types/css-entry-point.ts" "$types_check/"
+cat >"$types_check/tsconfig.json" <<'JSON'
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [],
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["dist-types-smoke.ts", "css-entry-point.ts"]
+}
+JSON
+(cd "$consumer" && pnpm exec tsc -p .published-types/tsconfig.json)
+
 echo "$example installed from $(basename "$tarball") in $consumer"

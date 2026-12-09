@@ -4,11 +4,11 @@ A minimal **Next.js App Router** app that consumes the built Pharos artifact
 (`dist/` + `styles.css` + `pharos-tokens/css`) exactly like an external
 consumer. In the repository it depends on it via `workspace:*`; CI installs the
 tarball `pnpm pack` makes instead — what npm would receive — in a copy of it
-outside the repository (`scripts/packed-consumer.sh`), so a file the `files`
-field leaves out fails it before it is published. Its job is to be the
-**regression net for the per-component `"use client"` boundaries** introduced
-in #80 — a layer the Vite `saas-demo` harness **structurally cannot see** (Vite
-has no server/client boundary).
+outside the repository (`scripts/packed-consumer.sh`), so leaving out of the
+`files` field what this app's build or pages use fails it before it is
+published. Its job is to be the **regression net for the per-component
+`"use client"` boundaries** introduced in #80 — a layer the Vite `saas-demo`
+harness **structurally cannot see** (Vite has no server/client boundary).
 
 ## What it proves
 

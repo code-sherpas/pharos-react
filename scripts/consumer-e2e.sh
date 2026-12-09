@@ -19,9 +19,9 @@
 # It builds what an external consumer installs and installs it as one does:
 # the library's dist/, packed by `pnpm pack` into the tarball npm would
 # receive, and the demo, copied outside the repository with that tarball
-# installed in place of `workspace:*` (scripts/packed-consumer.sh). So a file
-# the `files` field of package.json leaves out fails the flows here, before it
-# is published. The demo is typechecked and built against the tarball, and
+# installed in place of `workspace:*` (scripts/packed-consumer.sh). So leaving
+# out of the `files` field of package.json what a consumer's build, types or
+# pages use fails here, before it is published. The demo is typechecked and built against the tarball, and
 # Playwright serves the built demo (vite preview), as CI does. Through Docker,
 # the builds and installs live in memory for the run: the host's own dist/
 # and node_modules are never touched. When a flow fails, the report is left
