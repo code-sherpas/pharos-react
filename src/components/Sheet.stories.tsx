@@ -10,7 +10,7 @@ import {
   SheetFooter,
   SheetClose,
 } from './Sheet';
-import { expectRevealedAboveFooter } from '../../stories/support/focusRoom';
+import { afterTheFocusIsPlaced, expectRevealedAboveFooter } from '../../stories/support/focusRoom';
 import { Button } from './Button';
 import { Badge } from './Badge';
 import { Checkbox } from './Checkbox';
@@ -194,6 +194,9 @@ function cornersSeen(element: Element): boolean {
  * just inside each edge is the header (the footer), never the scrolling text.
  */
 async function expectEdgesFlush(panel: HTMLElement, header: HTMLElement, footer: HTMLElement) {
+  // Not before the panel has placed the focused control, in the frame after
+  // the focus moved: a scroll made before that frame is replaced.
+  await afterTheFocusIsPlaced();
   panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
   await waitFor(() => {
     const box = panel.getBoundingClientRect();
@@ -650,6 +653,9 @@ async function expectPinnedWithRoom(
   footer: HTMLElement,
   room: number,
 ) {
+  // Not before the panel has placed the focused control, in the frame after
+  // the focus moved: a scroll made before that frame is replaced.
+  await afterTheFocusIsPlaced();
   panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
   const title = header.querySelector('h1, h2, h3, h4, h5, h6')!;
   const action = footer.lastElementChild!;

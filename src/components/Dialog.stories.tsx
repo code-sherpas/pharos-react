@@ -11,7 +11,7 @@ import {
   DialogClose,
 } from './Dialog';
 import { Badge } from './Badge';
-import { expectRevealedAboveFooter } from '../../stories/support/focusRoom';
+import { afterTheFocusIsPlaced, expectRevealedAboveFooter } from '../../stories/support/focusRoom';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Input } from './Input';
@@ -208,6 +208,9 @@ function cornersSeen(element: Element): boolean {
  * just inside each edge is the header (the footer), never the scrolling text.
  */
 async function expectEdgesFlush(panel: HTMLElement, header: HTMLElement, footer: HTMLElement) {
+  // Not before the panel has placed the focused control, in the frame after
+  // the focus moved: a scroll made before that frame is replaced.
+  await afterTheFocusIsPlaced();
   panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
   await waitFor(() => {
     const box = panel.getBoundingClientRect();
@@ -309,6 +312,10 @@ export const LowWindowHalfway: Story = {
     // The focus first goes to the checkbox at the end; then the person scrolls back up.
     const agree = page.getByRole('checkbox', { name: 'I have read the terms of the pilot' });
     await waitFor(() => expect(agree).toHaveFocus());
+    // The panel places the focused control in the frame after the focus
+    // moved; scrolling before that frame would be undone (WebKit can paint it
+    // late here).
+    await afterTheFocusIsPlaced();
 
     dialog.scrollTop = 0;
     await waitFor(() => expect(dialog).toHaveAttribute('data-pharos-overflow-bottom'));
@@ -493,6 +500,9 @@ async function expectPinnedWithRoom(
   footer: HTMLElement,
   room: number,
 ) {
+  // Not before the panel has placed the focused control, in the frame after
+  // the focus moved: a scroll made before that frame is replaced.
+  await afterTheFocusIsPlaced();
   panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
   const title = header.querySelector('h1, h2, h3, h4, h5, h6')!;
   const action = footer.lastElementChild!;
