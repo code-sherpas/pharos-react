@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { openSettingsOnceLoaded, signIn } from './helpers';
 import { isOnTop, overflowOf, scrollPanelBy, settle } from './low-window';
 import {
   KEYBOARD,
@@ -67,7 +67,7 @@ interface Layer {
 
 async function openExport(page: Page, side: Side): Promise<Layer> {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettingsOnceLoaded(page);
   await page.getByRole('radio', { name: SIDE_LABELS[side] }).click();
   await page.getByRole('button', { name: 'Export workspace' }).click();
   const panel = page.getByRole('dialog', { name: 'Export the workspace' });
@@ -360,7 +360,7 @@ test.describe('An upright iPhone at 200 % zoom, with the system’s areas reserv
     page,
   }) => {
     await signIn(page);
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettingsOnceLoaded(page);
     await page.getByRole('button', { name: 'Leave Nimbus' }).click();
     const confirm = page.getByRole('alertdialog', { name: 'Leave Nimbus?' });
     await settle(confirm);
@@ -433,7 +433,7 @@ test.describe('Floating lists on an iPhone at 200 % zoom, with the system’s ar
   test.beforeEach(async ({ page }) => {
     await reserveSystemAreas(page, ZOOMED.insets);
     await signIn(page);
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettingsOnceLoaded(page);
   });
 
   test('a Select opened near the bottom keeps its whole list clear of the home bar', async ({
@@ -488,7 +488,7 @@ test.describe('An iPhone at 200 % zoom with the on-screen keyboard open', () => 
     await page.addInitScript(installOnScreenKeyboard);
     await reserveSystemAreas(page, ZOOMED.insets);
     await signIn(page);
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettingsOnceLoaded(page);
     const input = page.getByRole('combobox', { name: 'Timezone' });
     await input.evaluate((node) => node.scrollIntoView({ block: 'start' }));
     // Typing in it is what opens the keyboard.

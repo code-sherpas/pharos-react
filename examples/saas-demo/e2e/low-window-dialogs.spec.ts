@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { openSettingsOnceLoaded, signIn } from './helpers';
 import {
   expectEdgeShadows,
   expectUnmoved,
@@ -50,7 +50,7 @@ async function openNewPillar(page: Page) {
 
 async function openLeave(page: Page) {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettingsOnceLoaded(page);
   await page.getByRole('button', { name: 'Leave Nimbus' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Leave Nimbus?' });
   await expect(confirm).toBeVisible();
@@ -192,6 +192,7 @@ for (const size of LOW_WINDOWS.slice(0, 2)) {
       const drafts = panel.getByRole('checkbox', { name: 'Also delete the drafts only I can see' });
       expect(await isOnTop(drafts)).toBe(false);
       // From «Stay in Nimbus», Shift+Tab goes back to it: revealed clear of the footer.
+      await expect(panel.getByRole('button', { name: 'Stay in Nimbus' })).toBeFocused();
       await page.keyboard.press('Shift+Tab');
       await expect(drafts).toBeFocused();
       await expect.poll(() => focusInView(page)).toBe(true);

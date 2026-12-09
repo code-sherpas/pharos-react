@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { openSettingsOnceLoaded, signIn } from './helpers';
 import {
   MIN_BODY,
   expectEdgeShadows,
@@ -53,7 +53,7 @@ interface Layer {
 
 async function openExport(page: Page, side: Side): Promise<Layer> {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettingsOnceLoaded(page);
   await page.getByRole('radio', { name: SIDE_LABELS[side] }).click();
   await page.getByRole('button', { name: 'Export workspace' }).click();
   const sheet = page.getByRole('dialog', { name: 'Export the workspace' });

@@ -34,7 +34,10 @@ export const FOCUS_RING = 4;
  */
 export const CLEAR_OF_THE_SHADOW = 16;
 
-/** Waits for the layer's opening motion to end. */
+/**
+ * Waits for the layer's opening motion to end, and for the focus it moves in
+ * to be placed.
+ */
 export async function settle(panel: Locator) {
   // The opening motion starts from a first frame that can stand still at its
   // starting style (a 0.96 scale) before there is any transition to wait
@@ -42,6 +45,31 @@ export async function settle(panel: Locator) {
   await expect(panel).not.toHaveAttribute('data-starting-style');
   await panel.evaluate(function waitForMotion(node) {
     return Promise.all(node.getAnimations().map((animation) => animation.finished));
+  });
+  // Base UI moves the initial focus in the first frame after the layer
+  // opens, and the panel places that control in the frame after (Pharos's
+  // contract: a script scrolls the body after that frame). The wait above can
+  // return before then — the motion may not exist yet when it asks — so a
+  // flow that scrolled the body next had it scrolled back to the control, and
+  // a key pressed with the focus still on the panel wrapped: Shift+Tab to the
+  // last action. Two frames asked for now run after both.
+  await afterTheFocusIsPlaced(panel.page());
+}
+
+/**
+ * Two frames: what a focus that has just moved asks of the panel — placing
+ * the control, in the next frame — is done by then. A script that scrolls
+ * the body sooner has its scroll replaced.
+ */
+export function afterTheFocusIsPlaced(page: Page): Promise<void> {
+  return page.evaluate(function waitTwoFrames() {
+    return new Promise<void>(function twoFrames(resolve) {
+      requestAnimationFrame(function firstFrame() {
+        requestAnimationFrame(function secondFrame() {
+          resolve();
+        });
+      });
+    });
   });
 }
 

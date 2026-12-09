@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
 import {
   MIN_BODY,
+  afterTheFocusIsPlaced,
   expectEdgeShadows,
   expectUnmoved,
   focusInView,
@@ -174,9 +175,13 @@ test.describe(`In a ${LOW.width}×${LOW.height} window`, () => {
     // Scrolled to the end, the first field sits under the header: Shift+Tab
     // from the second field brings it back clear of it.
     await panel.aside.getByRole('combobox').focus();
+    // After the panel has placed it: a scroll in the same frame is replaced.
+    await afterTheFocusIsPlaced(page);
     await panel.body.evaluate((node) => (node.scrollTop = node.scrollHeight));
+    const action = panel.aside.getByLabel('Action');
+    expect(await isOnTop(action)).toBe(false);
     await page.keyboard.press('Shift+Tab');
-    await expect(panel.aside.getByLabel('Action')).toBeFocused();
+    await expect(action).toBeFocused();
     await expect.poll(() => focusInView(page)).toBe(true);
   });
 
