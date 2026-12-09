@@ -298,7 +298,11 @@ test.describe('Team page, confirming a removal on a narrow screen', () => {
     await page.getByRole('menuitem', { name: 'Remove from team' }).click();
     const confirm = page.getByRole('alertdialog', { name: `Remove ${member} from the team?` });
     await expect(confirm).toBeVisible();
-    // Measure once the open transition (a 0.96 scale) has finished.
+    // Measure once the open transition (a 0.96 scale) has finished. It starts
+    // from its first frame, which can stand still at 0.96 before there is any
+    // transition to wait for (seen in mobile WebKit): wait for it to start,
+    // then to end.
+    await expect(confirm).not.toHaveAttribute('data-starting-style');
     await confirm.evaluate(function transitionsFinished(node) {
       return Promise.all(node.getAnimations().map((animation) => animation.finished));
     });
