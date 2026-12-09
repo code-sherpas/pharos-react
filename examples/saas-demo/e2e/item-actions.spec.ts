@@ -61,12 +61,18 @@ function ownView(page: Page, name: string) {
   };
 }
 
-/** The top of each button, rounded: one value per row the buttons sit on. */
+/**
+ * The top of each button, rounded: one value per row the buttons sit on. Read
+ * with `boundingBox`, not in the page with `evaluateAll`: inside the SidePanel,
+ * labelled by its title, that crashes Playwright's Firefox 159 (build 1572,
+ * Playwright 1.65; microsoft/playwright#43967, fixed in Playwright 1.66).
+ */
 async function rowsOf(actions: Locator) {
-  const tops = await actions.getByRole('button').evaluateAll(function readTops(buttons) {
-    return buttons.map((button) => Math.round(button.getBoundingClientRect().top));
-  });
-  return new Set(tops).size;
+  const tops = new Set<number>();
+  for (const button of await actions.getByRole('button').all()) {
+    tops.add(Math.round((await button.boundingBox())!.y));
+  }
+  return tops.size;
 }
 
 test.describe('Actions on an item, on a phone (375 px)', () => {

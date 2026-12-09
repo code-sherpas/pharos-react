@@ -31,8 +31,15 @@ async function openTheEditDialog(page: Page, behaviour: 'Paraphrases' | 'Leaves 
   await settle(panel);
   await recordLiveRegionsAsTheyAreInserted(page);
   await panel.getByRole('button', { name: 'Edit description' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit description' });
+  // Found by its role and checked to be labelled by its title, rather than
+  // by `name`: Playwright's Firefox 159 (build 1572, Playwright 1.65) crashes
+  // when an element's aria-labelledby is read both by a name lookup and by the
+  // page, as the axe scan below does (microsoft/playwright#43967, Mozilla bug
+  // 2090055; fixed in the Firefox of Playwright 1.66).
+  const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  const title = dialog.getByRole('heading', { name: 'Edit description' });
+  await expect(dialog).toHaveAttribute('aria-labelledby', (await title.getAttribute('id'))!);
   return dialog;
 }
 
