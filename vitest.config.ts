@@ -30,7 +30,13 @@ function captureEngine(browser: VisualEngine) {
       ...(browser === 'chromium' ? { launchOptions: { channel: 'chromium' } } : {}),
       contextOptions: CAPTURE_PAGE,
     }),
-    ...(browser === 'firefox' ? { fileParallelism: false } : {}),
+    // One stories file at a time, except in WebKit. Firefox's pages share
+    // one window: a file beside another lost the focus or kept a stale hover
+    // mid-capture. In Chromium, a capture taken while another file rendered
+    // beside it came out with the edges of text and borders anti-aliased a
+    // shade differently (SidePanel › LowWindowInline, 6 of 14 full runs; 0 of
+    // 6 with one file at a time).
+    ...(browser === 'webkit' ? {} : { fileParallelism: false }),
   };
 }
 

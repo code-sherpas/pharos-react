@@ -411,9 +411,13 @@ engine has its own references, never compared with another engine's.
   in it. Each script refuses a container that does not carry the Chromium,
   WebKit and Firefox builds the installed `playwright` expects.
   `--browser <engine>` (`chromium`, `webkit` or `firefox`) runs one engine;
-  with none, the three run. Firefox runs one stories file at a time: its pages
-  share one window, so a file running beside another can lose the focus or
-  keep a stale hover mid-capture.
+  with none, the three run. Chromium and Firefox run one stories file at a
+  time. Firefox's pages share one window, so a file running beside another
+  can lose the focus or keep a stale hover mid-capture. In Chromium, a
+  capture taken while another file renders beside it can come out with the
+  edges of text and borders anti-aliased a shade differently (seen in
+  `SidePanel › LowWindowInline`, about one full run in two, never with one
+  file at a time).
 - **A Playwright bump moves the three engines at once.** Bumping `playwright`
   in the lockfile — by hand or by Dependabot — moves the image of every one
   of those checks, and with it the three engines; nothing else names the
