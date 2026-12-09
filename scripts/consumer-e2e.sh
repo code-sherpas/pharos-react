@@ -16,11 +16,16 @@
 # --project, which would take the file for another profile's name):
 #   pnpm test:e2e e2e/dialog.spec.ts --project=desktop-firefox
 #
-# It builds what an external consumer installs — the library's dist/, then the
-# demo against it — and Playwright serves the built demo (vite preview), as
-# CI does. Through Docker, both builds live in memory for the run: the host's
-# own dist/ and node_modules are never touched. When a flow fails, the
-# report is left in examples/saas-demo/playwright-report/.
+# It builds what an external consumer installs and installs it as one does:
+# the library's dist/, packed by `pnpm pack` into the tarball npm would
+# receive, and the demo, copied outside the repository with that tarball
+# installed in place of `workspace:*` (scripts/packed-consumer.sh). So a file
+# the `files` field of package.json leaves out fails the flows here, before it
+# is published. The demo is typechecked and built against the tarball, and
+# Playwright serves the built demo (vite preview), as CI does. Through Docker,
+# the builds and installs live in memory for the run: the host's own dist/
+# and node_modules are never touched. When a flow fails, the report is left
+# in examples/saas-demo/playwright-report/.
 #
 # CI runs each profile as its own check (.github/workflows/ci.yml, job
 # `consumer-e2e`), calling this script with --in-container --project=<name>.
@@ -46,8 +51,13 @@ done
 # The container must carry the exact browser builds the demo's playwright
 # drives: a different image would run other engines than CI.
 check_pinned_versions() {
-  local installed
-  installed=$(cd examples/saas-demo && node -p "require('playwright/package.json').version")
+  local demo=$1 playwright_dir installed
+  # The playwright the demo's @playwright/test runs: installed next to it.
+  playwright_dir=$(cd "$demo" && node -p "
+    const path = require('path');
+    const test = path.dirname(require.resolve('@playwright/test/package.json'));
+    path.dirname(require.resolve('playwright/package.json', { paths: [test] }))")
+  installed=$(node -p "require('$playwright_dir/package.json').version")
   if [[ "$installed" != "$PLAYWRIGHT_VERSION" ]]; then
     echo "error: examples/saas-demo has playwright $installed but pnpm-lock.yaml pins $PLAYWRIGHT_VERSION for the library." >&2
     exit 1
@@ -56,9 +66,9 @@ check_pinned_versions() {
   for engine in "${ENGINES[@]}"; do
     # playwright-core is playwright's dependency, installed next to it, and
     # it does not export browsers.json: read the file from there.
-    revision=$(cd examples/saas-demo && ENGINE="$engine" node -p "
+    revision=$(ENGINE="$engine" node -p "
       const path = require('path');
-      const core = path.join(path.dirname(require.resolve('playwright/package.json')), '..', 'playwright-core');
+      const core = path.join('$playwright_dir', '..', 'playwright-core');
       const { browsers } = JSON.parse(require('fs').readFileSync(path.join(core, 'browsers.json'), 'utf8'));
       browsers.find(function isEngine(browser) { return browser.name === process.env.ENGINE; }).revision")
     if [[ ! -d "${PLAYWRIGHT_BROWSERS_PATH:-/ms-playwright}/$engine-$revision" ]]; then
@@ -78,15 +88,22 @@ run_in_container() {
   # shellcheck source=scripts/container-pnpm.sh
   source "$repo_root/scripts/container-pnpm.sh"
   put_pinned_pnpm_on_path "$repo_root"
-  # The library and the demo: the other examples/ apps play no part here.
-  pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react --filter @examples/saas-demo
-  check_pinned_versions
-  # What an external consumer installs: dist/ (with the published types
-  # checked), then the demo built against it.
+  # The library alone: the demo is installed from its tarball below.
+  pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react
+  # dist/, with the published types checked, then the tarball `pnpm pack`
+  # makes of it installed in a copy of the demo outside the repository.
   pnpm build
-  pnpm --filter @examples/saas-demo build
-  cd examples/saas-demo
-  pnpm exec playwright test "${playwright_args[@]}"
+  local packed=/tmp/packed-consumer
+  bash scripts/packed-consumer.sh examples/saas-demo "$packed"
+  local demo="$packed/workspace/examples/saas-demo"
+  check_pinned_versions "$demo"
+  cd "$demo"
+  # The published types too: the demo and its flows compile against them.
+  pnpm typecheck
+  pnpm build
+  # The report where it always was, in the repository's examples/saas-demo.
+  PLAYWRIGHT_HTML_OUTPUT_DIR="$repo_root/examples/saas-demo/playwright-report" \
+    pnpm exec playwright test "${playwright_args[@]}"
 }
 
 run_through_docker() {
@@ -95,12 +112,12 @@ run_through_docker() {
     exit 2
   fi
   # The mount points must exist, or Docker creates them on the host as root.
-  mkdir -p "$repo_root/dist" "$repo_root/examples/saas-demo/node_modules" \
-    "$repo_root/examples/saas-demo/dist"
+  mkdir -p "$repo_root/dist"
   # As in scripts/visual-tests.sh: the repository is mounted as is and the
-  # container runs as the host user. node_modules, pnpm's store and both
-  # builds live in memory (tmpfs) for the run, so the host's own install and
-  # dist/ are never touched and nothing but the report is left behind.
+  # container runs as the host user. node_modules, pnpm's store, dist/, the
+  # tarball and the demo's copy (under /tmp) live in memory (tmpfs) for the
+  # run, so the host's own install and dist/ are never touched and nothing
+  # but the report is left behind.
   docker run --rm --init --ipc=host \
     --name "pharos-react-consumer-e2e-$$" \
     --user "$(id -u):$(id -g)" \
@@ -108,9 +125,7 @@ run_through_docker() {
     -e HOME=/tmp/home \
     -e npm_config_store_dir=/tmp/pnpm-store \
     --tmpfs /work/node_modules:rw,exec,mode=1777,size=4g \
-    --tmpfs /work/examples/saas-demo/node_modules:rw,exec,mode=1777,size=1g \
     --tmpfs /work/dist:rw,mode=1777,size=1g \
-    --tmpfs /work/examples/saas-demo/dist:rw,mode=1777,size=1g \
     --tmpfs /tmp:rw,exec,mode=1777,size=4g \
     -v "$repo_root:/work" \
     -w /work \

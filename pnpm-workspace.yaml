@@ -2,7 +2,9 @@
 # examples/. The root stays the published package; example apps are private and
 # depend on it via `workspace:*`, which resolves to the built `dist/` through the
 # package `exports` map — i.e. they consume Pharos exactly like an external
-# consumer. See AGENTS.md → "Consumer harness".
+# consumer. Their CI checks go one step further and install the tarball
+# `pnpm pack` makes instead, in a copy outside this workspace
+# (scripts/packed-consumer.sh). See AGENTS.md → "Consumer harness".
 packages:
   - '.'
   - 'examples/*'
