@@ -637,6 +637,41 @@ describe.each([
     await waitFor(() => expect(panel.scrollTop).toBe(374));
   });
 
+  it('places a control a label elsewhere names, once the label is pressed', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    control.id = 'owner-field';
+    // A label above the field that names it, the field far below.
+    const label = document.createElement('label');
+    label.htmlFor = 'owner-field';
+    label.textContent = 'Owner (below)';
+    control.closest('label')!.before(label);
+    placeControl(panel, control, 600, 20);
+    pressWithAPointer(label, undefined, function focusOnClick() {
+      control.focus();
+    });
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
+  });
+
+  it('places a control a script focuses after a press released without a click', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    placeControl(panel, control, 600, 20);
+    // A mouse pressed the field and came up elsewhere (or a right click):
+    // no click follows.
+    fireEvent.pointerDown(control);
+    fireEvent.pointerUp(document.body);
+    await nextFrames();
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
+  });
+
   it('does not move a control a pointer focused when the pinned edges grow', async () => {
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();

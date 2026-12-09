@@ -99,7 +99,8 @@ const SHEET_EDGES: PinnedEdgeSlots = {
  * On every side the header and the footer are pinned, like Dialog's: when the
  * content is taller than the panel (a low window) only what lies between them
  * scrolls, so the title and the actions stay in view, and a control that takes
- * the focus is kept clear of them (WCAG 2.4.11). A Sheet without a header or a
+ * the focus is kept clear of them (WCAG 2.4.11), unless a pointer pressed it:
+ * that one stays where it is, so the press is not lost. A Sheet without a header or a
  * footer looks as it always did.
  *
  * While it scrolls, a shadow marks each side past which content remains —

@@ -45,7 +45,8 @@ import styles from './SidePanel.module.css';
  *
  * Low window (both modes): `SidePanelHeader` stays at the top and
  * `SidePanelFooter` at the bottom, and only what lies between them scrolls;
- * a control that takes the focus is kept clear of them (WCAG 2.4.11). Inline,
+ * a control that takes the focus is kept clear of them (WCAG 2.4.11), unless
+ * a pointer pressed it: that one stays where it is. Inline,
  * the scrolling element is the panel's body (`data-pharos-slot="side-panel-body"`),
  * as tall as the viewport below where it starts and sticky to its top while
  * the page beside it scrolls; it carries `data-pharos-scrollable` while it

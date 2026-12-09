@@ -48,13 +48,16 @@ function toPixels(length: string): number {
 
 /**
  * Whether the focus that `control` just took comes from pressing `pressed`
- * with a pointer: the press landed on the control itself (or inside it), or
- * on a label that holds or names it, whose click hands the control the focus.
+ * with a pointer, on the control itself or right beside it: the press landed
+ * on the control (or inside it), or on a label that holds it, whose click
+ * hands it the focus. A label that names a control elsewhere (`for`) hands
+ * the focus to something that may be out of sight, and only once its click
+ * is over: that focus is placed, as a script's would be.
  */
 function isFocusOfThePress(control: HTMLElement, pressed: Element): boolean {
   if (control.contains(pressed)) return true;
   const label = pressed.closest('label');
-  return label !== null && (label.contains(control) || label.control === control);
+  return label !== null && label.contains(control);
 }
 
 /** Whether pinning the header and the footer would leave the body too little room. */
@@ -81,8 +84,8 @@ function leavesTooLittleRoom(
  *   takes from where the body was, the same in every browser: see
  *   `revealFocusedControl`. When the header or the footer later changes
  *   size, the focused control is revealed again against their new size.
- *   A control that takes the focus because a pointer pressed it (or its
- *   label) is left where it is: it is already in sight under the pointer,
+ *   A control that takes the focus because a pointer pressed it (or the
+ *   label that holds it) is left where it is: it is already in sight under the pointer,
  *   and moving the content in the middle of the press could make the press
  *   end on something else and lose its click. Any other focus is placed:
  *   the keyboard's, a layer's initial focus, a script's.
@@ -128,8 +131,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       let restingScrollTop = panel.scrollTop;
       let pendingReveal = 0;
       // What a pointer is pressing inside the panel, from its `pointerdown`
-      // until its click has done what it does (null: no press).
+      // until its release has done what it does (null: no press), and with
+      // which kind of pointer.
       let pressed: Element | null = null;
+      let pressedWith = '';
       let pressEnd = 0;
       // The control whose focus the panel placed: the one it places again
       // when the edges change size. A control focused by a pointer is never
@@ -306,14 +311,24 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       }
 
       /**
-       * A press starts inside the panel. It lasts until its click has been
-       * handled — the focus a label hands its control comes after the click
-       * event — or until it is cancelled, the keyboard is used or another
-       * press starts.
+       * A press starts inside the panel. It lasts until what its release
+       * does has been handled — the click, and the focus a label hands its
+       * control after the click event — or until it is cancelled, the
+       * keyboard is used or another press starts. A mouse or a pen gives the
+       * focus as it goes down and clicks as it comes up, in the same task as
+       * `pointerup`; a finger gives both after it lifts, so a touch lasts
+       * until its click (or `contextmenu`, for a long press).
        */
       function pressStarts(event: PointerEvent) {
         window.clearTimeout(pressEnd);
         pressed = event.target instanceof Element ? event.target : null;
+        pressedWith = event.pointerType;
+      }
+
+      function pressIsReleased(event: PointerEvent) {
+        if (pressed !== null && pressedWith !== 'touch' && event.pointerType !== 'touch') {
+          pressEndsOnceHandled();
+        }
       }
 
       function pressEnds() {
@@ -348,7 +363,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       // end even when a handler stops the event.
       const page = panel.ownerDocument;
       panel.addEventListener('pointerdown', pressStarts, { capture: true });
+      page.addEventListener('pointerup', pressIsReleased, { capture: true });
       page.addEventListener('click', pressEndsOnceHandled, { capture: true });
+      page.addEventListener('auxclick', pressEndsOnceHandled, { capture: true });
+      page.addEventListener('contextmenu', pressEndsOnceHandled, { capture: true });
       page.addEventListener('pointercancel', pressEnds, { capture: true });
       page.addEventListener('keydown', pressEnds, { capture: true });
       observeLayout();
@@ -364,7 +382,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         panel.removeEventListener('focusin', revealFocusedControl);
         panel.removeEventListener('scroll', markOverflow);
         panel.removeEventListener('pointerdown', pressStarts, { capture: true });
+        page.removeEventListener('pointerup', pressIsReleased, { capture: true });
         page.removeEventListener('click', pressEndsOnceHandled, { capture: true });
+        page.removeEventListener('auxclick', pressEndsOnceHandled, { capture: true });
+        page.removeEventListener('contextmenu', pressEndsOnceHandled, { capture: true });
         page.removeEventListener('pointercancel', pressEnds, { capture: true });
         page.removeEventListener('keydown', pressEnds, { capture: true });
         content.disconnect();
