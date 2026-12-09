@@ -3,14 +3,14 @@ import { expect } from 'storybook/test';
 /**
  * The room a panel with pinned edges (Dialog, AlertDialog, Sheet, SidePanel)
  * keeps between a control that takes the focus and its pinned header or
- * footer, in CSS pixels: `--pharos-spacing-2`, the control's focus ring and
- * `--pharos-spacing-1` of air.
+ * footer, in CSS pixels: `--pharos-spacing-4`, the reach of the edge shadow
+ * cast under (over) them and the control's focus ring, which stays clear of it.
  */
 function focusRoom(): number {
   // Read without touching the DOM: the check runs inside `waitFor`, which runs
   // it again on every DOM change.
   const root = getComputedStyle(document.documentElement);
-  const token = root.getPropertyValue('--pharos-spacing-2').trim();
+  const token = root.getPropertyValue('--pharos-spacing-4').trim();
   const value = parseFloat(token);
   return token.endsWith('rem') ? value * parseFloat(root.fontSize) : value;
 }

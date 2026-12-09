@@ -264,14 +264,20 @@ async function openInlineSidePanel() {
 }
 
 /**
+ * The room the CSS keeps between a focused control and a pinned edge:
+ * `--pharos-spacing-4`, 16px (the edge shadow's reach and the focus ring).
+ */
+const ROOM = 16;
+
+/**
  * Lays out what jsdom cannot: the panel at the top of the window, its
- * scroll-padding as the CSS gives it (each pinned edge plus 8px of room), and
+ * scroll-padding as the CSS gives it (each pinned edge plus {@link ROOM}), and
  * `control` `offsetTop` px down its content, `height` tall, moving as the body
  * scrolls.
  */
 function placeControl(panel: HTMLElement, control: HTMLElement, offsetTop: number, height: number) {
-  panel.style.scrollPaddingTop = `${layout.header + 8}px`;
-  panel.style.scrollPaddingBottom = `${layout.footer + 8}px`;
+  panel.style.scrollPaddingTop = `${layout.header + ROOM}px`;
+  panel.style.scrollPaddingBottom = `${layout.footer + ROOM}px`;
   panel.getBoundingClientRect = function panelBox() {
     return {
       top: 0,
@@ -291,8 +297,8 @@ function placeControl(panel: HTMLElement, control: HTMLElement, offsetTop: numbe
 /** The pinned edges change size, as their scrolling look does, and the panel measures them. */
 function growEdges(panel: HTMLElement, header: number, footer: number) {
   layout = { ...layout, header, footer };
-  panel.style.scrollPaddingTop = `${header + 8}px`;
-  panel.style.scrollPaddingBottom = `${footer + 8}px`;
+  panel.style.scrollPaddingTop = `${header + ROOM}px`;
+  panel.style.scrollPaddingBottom = `${footer + ROOM}px`;
   panel.appendChild(document.createElement('span'));
 }
 
@@ -391,8 +397,8 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
-    // 620 − (342 − 80 − 8): its bottom 8px above the footer.
-    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    // 620 − (342 − 80 − 16): its bottom 16px above the footer.
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
   });
 
   it('leaves a control already in view where it is, from where the body rested, whatever the browser scrolled', async () => {
@@ -428,6 +434,19 @@ describe.each([
     await waitFor(() => expect(panel.scrollTop).toBe(768 - (342 - 80 - 2)));
   });
 
+  it('shares the room there is evenly when it is less than the room on both sides', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    const control = panel.querySelector('input')!;
+    // 150px in a 172px body: 22px to share, 11px above and 11px below
+    // instead of 16px and 6px.
+    placeControl(panel, control, 600, 150);
+    control.focus();
+    await waitFor(() => expect(panel.scrollTop).toBe(750 - (342 - 80 - 11)));
+  });
+
   it('shows the top of a control taller than the body', async () => {
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
@@ -436,7 +455,7 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 200);
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(600 - (90 + 8)));
+    await waitFor(() => expect(panel.scrollTop).toBe(600 - (90 + ROOM)));
   });
 
   it('leaves the content where it was when a control in the pinned footer takes the focus', async () => {
@@ -464,11 +483,11 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - 8)));
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - ROOM)));
     // The edges take their scrolling look: a rule and more room.
     growEdges(panel, 91, 81);
     await waitFor(() => expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('81px'));
-    expect(panel.scrollTop).toBe(620 - (342 - 81 - 8));
+    expect(panel.scrollTop).toBe(620 - (342 - 81 - ROOM));
   });
 
   it('does not pull the body back to a focused control the person scrolled away from', async () => {
@@ -479,7 +498,7 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - 8)));
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - ROOM)));
     panel.scrollTop = 0;
     growEdges(panel, 91, 81);
     await waitFor(() => expect(panel.style.getPropertyValue('--pinned-footer-size')).toBe('81px'));
@@ -497,8 +516,8 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 300, 20);
     control.focus();
-    // Its top 8px below the header: 300 − (90 + 8).
-    await waitFor(() => expect(panel.scrollTop).toBe(202));
+    // Its top 16px below the header: 300 − (90 + 16).
+    await waitFor(() => expect(panel.scrollTop).toBe(194));
   });
 
   it('places the next control from where it placed the last, before any scroll event reports it', async () => {
@@ -509,7 +528,7 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
     // The focus moves on at once (a key held down): a control already in
     // view where the body now rests stays there.
     const next = document.createElement('button');
@@ -519,7 +538,7 @@ describe.each([
     next.focus();
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
-    expect(panel.scrollTop).toBe(366);
+    expect(panel.scrollTop).toBe(374);
   });
 
   it('moves only the body, nothing around it, when the edges grow', async () => {
@@ -530,11 +549,11 @@ describe.each([
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - 8)));
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 64 - ROOM)));
     const scrollIntoView = vi.fn();
     control.scrollIntoView = scrollIntoView;
     growEdges(panel, 91, 81);
-    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 81 - 8)));
+    await waitFor(() => expect(panel.scrollTop).toBe(620 - (342 - 81 - ROOM)));
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
@@ -558,7 +577,7 @@ describe.each([
       return { top, bottom: top + height, left: 0, right: 96, width: 96, height } as DOMRect;
     };
     control.focus();
-    await waitFor(() => expect(panel.scrollTop).toBe(366));
+    await waitFor(() => expect(panel.scrollTop).toBe(374));
   });
 
   it('unpinned, brings a control in the footer into view, as the whole panel scrolls', async () => {

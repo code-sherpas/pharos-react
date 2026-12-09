@@ -172,10 +172,11 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       /**
        * Scrolls the body, from `from`, as little as it takes to bring the
        * whole of `control` between the pinned edges, with their room (the
-       * scroll-padding beyond the edges' size) around it. A control that fits
-       * between the edges but not with all that room gets as much of it as
-       * there is, shared above and below; one taller than the body shows its
-       * top. The body's position is computed here and rounded to a whole
+       * scroll-padding beyond the edges' size, `spacing.4` in the layers'
+       * CSS: the edge shadow's reach and the focus ring) around it. A control
+       * that fits between the edges but not with all that room gets as much
+       * of it as there is, shared above and below; one taller than the body
+       * shows its top. The body's position is computed here and rounded to a whole
        * pixel, rather than left to `scrollIntoView`, which each browser
        * rounds and places its own way; it is computed in the panel's own
        * pixels, so a panel still scaled by its opening animation lands the
@@ -258,10 +259,9 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
        * browser's scroll and before the paint: from where the body rested
        * before the focus moved, as little as it takes to bring the whole
        * control into the body, clear of the edges and of their shadows (see
-       * `revealInBody`). The
-       * same focus then lands in the same place in every browser. A script
-       * that wants the body elsewhere sets it after that frame: a scroll it
-       * makes in the same frame as the focus is replaced.
+       * `revealInBody`). The same focus then lands in the same place in every
+       * browser. A script that wants the body elsewhere sets it after that
+       * frame: a scroll it makes in the same frame as the focus is replaced.
        */
       function revealFocusedControl(event: FocusEvent) {
         const target = event.target;
