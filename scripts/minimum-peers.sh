@@ -6,11 +6,11 @@
 # else is tested with the versions pnpm-lock.yaml locks, today's. This
 # installs the library with the lowest ones instead — exactly the lowest
 # version each range admits (scripts/minimum-peers.mjs), and the type
-# packages of that React major — so the unit tests and the story tests can run
+# packages of that React minor — so the unit tests and the story tests can run
 # against what a consumer at the bottom of the range has. The consumer harness
 # does the same through scripts/packed-consumer.sh --minimum-peers.
 #
-#   bash scripts/minimum-peers.sh unit [vitest args]   # the unit tests (pnpm test:minimum-peers)
+#   bash scripts/minimum-peers.sh unit [vitest args]   # build, typecheck and unit tests (pnpm test:minimum-peers)
 #   bash scripts/minimum-peers.sh copy <destination>   # just the copy, for the story tests
 #
 # It works on a copy of the library outside the repository, with its own
@@ -71,7 +71,10 @@ case "$command" in
     copy=$(mktemp -d "${TMPDIR:-/tmp}/pharos-minimum-peers.XXXXXX")
     trap 'rm -rf "$copy"' EXIT
     copy_with_minimum_peers "$copy"
-    (cd "$copy" && pnpm exec vitest run --project unit "$@")
+    # The library builds (with its published-types checks) and its sources
+    # and tests compile against the lowest React's types; then the unit tests
+    # run against the lowest peers.
+    (cd "$copy" && pnpm build && pnpm exec tsc --noEmit && pnpm exec vitest run --project unit "$@")
     ;;
   *) usage ;;
 esac

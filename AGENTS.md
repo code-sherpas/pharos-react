@@ -315,8 +315,8 @@ What `peerDependencies` promises is tested at both ends: everything runs with
 the versions `pnpm-lock.yaml` locks (the latest, which Dependabot moves), and
 the layers below run once more with the **lowest** version each peer range
 admits — React and React DOM 19.0.0, `@base-ui/react` 1.6.0,
-`@code-sherpas/pharos-tokens` 1.4.1 today, and the type packages of that React
-major.
+`@code-sherpas/pharos-tokens` 1.4.1 today, and `@types/react` and
+`@types/react-dom` of that React minor (`~19.0.0`).
 
 - **Derived, not written twice.** `scripts/minimum-peers.mjs` takes each
   lowest version from the ranges in `peerDependencies` (`semver.minVersion`),
@@ -329,19 +329,23 @@ major.
   them in its packed copy (`scripts/packed-consumer.sh --minimum-peers`). The
   repository's own `package.json`, lockfile and `node_modules` are never
   touched. After each install, the script fails unless every peer resolved to
-  its lowest version and to no other, and, for the harness, unless every other
-  direct dependency kept its locked version.
-- **Which layers, and why.** The unit tests (`unit tests with minimum peers`),
+  its lowest version and to no other, and the type packages to that minor;
+  for the harness, also unless every other direct dependency kept its locked
+  version.
+- **Which layers, and why.** The library's build with its published-types
+  checks, its typecheck and the unit tests (`unit tests with minimum peers`),
   every story's `play` and axe in the three engines (`story accessibility
 (axe) … with minimum peers`) and the harness flows in the five profiles
-  (`consumer harness (playwright e2e) … with minimum peers`): together they
-  cover behaviour, accessibility, composition and the published types against
-  the oldest supported peers. **Not the visual tests**: their references would
+  (`consumer harness (playwright e2e) … with minimum peers`, whose packed
+  copy also typechecks the demo and the tarball's types): together they cover
+  behaviour, accessibility, composition and the types against the oldest
+  supported peers. **Not the visual tests**: their references would
   have to be kept once more per engine (some 560 PNGs) for what they guard —
   the CSS and the tokens — which does not depend on the React or Base UI
   version; a Base UI change that moves the layout shows in the stories' and
   the harness's assertions.
-- **Commands.** `pnpm test:minimum-peers` (unit, on the host),
+- **Commands.** `pnpm test:minimum-peers` (build, typecheck and unit, on the
+  host),
   `pnpm test:storybook --minimum-peers [--browser <engine>]` and
   `pnpm test:e2e --minimum-peers [--project=<profile>]` (in the pinned
   container).

@@ -133,7 +133,7 @@ importers:
   examples/next-rsc:
     dependencies:
       '@base-ui/react':
-        specifier: ^1.5.0
+        specifier: ^1.6.0
         version: 1.6.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@code-sherpas/pharos-react':
         specifier: workspace:*
@@ -170,7 +170,7 @@ importers:
   examples/saas-demo:
     dependencies:
       '@base-ui/react':
-        specifier: ^1.5.0
+        specifier: ^1.6.0
         version: 1.6.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@code-sherpas/pharos-react':
         specifier: workspace:*

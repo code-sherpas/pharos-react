@@ -23,9 +23,10 @@ import { createRequire } from 'node:module';
 // package.json, wherever the script is run from.
 const semver = createRequire(new URL('../package.json', import.meta.url))('semver');
 
-// The type packages that follow React's major. They are not peers — a consumer
-// brings its own — but a consumer on React 19.0 compiles against that major's
-// types, so the published types are checked against them too.
+// The type packages that follow React's version. They are not peers — a
+// consumer brings its own — but a consumer on React 19.0 compiles against
+// React 19.0's types, so the library and the published types are checked
+// against them too.
 const TYPES_OF = { react: '@types/react', 'react-dom': '@types/react-dom' };
 
 function fail(message) {
@@ -53,11 +54,14 @@ function minimumPeers(libraryManifestPath) {
   return minimum;
 }
 
-// The type packages of the lowest React major: `^19` for React 19.0.0.
+// The type packages of the lowest React minor: `~19.0.0` for React 19.0.0,
+// the newest types of that minor (they are patched apart from React itself).
 function minimumTypes(minimum) {
   const types = {};
   for (const [name, typesName] of Object.entries(TYPES_OF)) {
-    if (minimum[name]) types[typesName] = `^${semver.major(minimum[name])}`;
+    if (minimum[name]) {
+      types[typesName] = `~${semver.major(minimum[name])}.${semver.minor(minimum[name])}.0`;
+    }
   }
   return types;
 }
@@ -117,6 +121,12 @@ function checkInstalled(libraryManifestPath, workspacePath) {
     const versions = [...(installed.get(name) ?? [])];
     if (versions.length !== 1 || versions[0] !== version) {
       wrong.push(`${name}: wanted only ${version}, installed ${versions.join(', ') || 'none'}`);
+    }
+  }
+  for (const [name, range] of Object.entries(minimumTypes(minimum))) {
+    const versions = [...(installed.get(name) ?? [])];
+    if (versions.length === 0 || !versions.every((version) => semver.satisfies(version, range))) {
+      wrong.push(`${name}: wanted only ${range}, installed ${versions.join(', ') || 'none'}`);
     }
   }
   if (wrong.length > 0) {
