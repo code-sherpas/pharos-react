@@ -158,12 +158,7 @@ ToastProvider.displayName = 'ToastProvider';
 
 /** Where on the screen the toasts appear. Logical: `start` is left in LTR. */
 export type ToasterPosition =
-  | 'top-start'
-  | 'top-center'
-  | 'top-end'
-  | 'bottom-start'
-  | 'bottom-center'
-  | 'bottom-end';
+  'top-start' | 'top-center' | 'top-end' | 'bottom-start' | 'bottom-center' | 'bottom-end';
 
 export interface ToasterProps extends Omit<
   ComponentProps<typeof BaseToast.Viewport>,

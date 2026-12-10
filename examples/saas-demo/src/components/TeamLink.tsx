@@ -2,9 +2,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type MouseEvent } from 'reac
 
 /** Where inside Team the person is: the list, a member's page, or a member's projects. */
 export type TeamView =
-  | { kind: 'list' }
-  | { kind: 'member'; memberId: string }
-  | { kind: 'projects'; memberId: string };
+  { kind: 'list' } | { kind: 'member'; memberId: string } | { kind: 'projects'; memberId: string };
 
 /** The address a view would have, so each link has a real `href`. */
 export function hrefOf(view: TeamView): string {
