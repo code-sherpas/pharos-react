@@ -53,8 +53,8 @@ jobs:
   # derived from `peerDependencies` (scripts/minimum-peers.mjs), so they move
   # only when that declaration moves — never with a Dependabot bump. They run
   # in a copy of the library outside the checkout (scripts/minimum-peers.sh).
-  # Not required until it gives the same result in three complete runs in a
-  # row; release.yml and `pnpm test` stay as they are.
+  # Required by main's ruleset since 2026-12-10, like every check here;
+  # release.yml and `pnpm test` stay as they are.
   unit-minimum-peers:
     name: unit tests with minimum peers
     runs-on: ubuntu-latest
@@ -88,15 +88,13 @@ jobs:
   # test:storybook`. Separate from `pnpm test` (unit/jsdom) so the release
   # workflow stays browser-free.
   #
-  # Chromium's check keeps the name main's ruleset requires, `story
-  # accessibility (axe)`. WebKit's and Firefox's run on every change without
-  # blocking the merge; the ruleset starts requiring them once they give the
-  # same result in three complete runs in a row.
+  # Chromium's check is `story accessibility (axe)`; WebKit's and Firefox's
+  # add `on <engine>`. Main's ruleset requires the three since 2026-12-10.
   #
   # Each engine runs a second time with the lowest versions of the peers
   # Pharos declares instead of the locked ones (`--minimum-peers`: React
   # 19.0.0 and Base UI 1.6.0 today, scripts/minimum-peers.sh), as its own
-  # check, `… with minimum peers`, not required until stable either.
+  # check, `… with minimum peers`, required too.
   #
   # A required check that is skipped counts as passed, so this job must never
   # be skipped: it runs even when the image job failed (`!cancelled()`) and
@@ -196,10 +194,8 @@ jobs:
   # run each story's `play` and axe in the same container.
   #
   #
-  # Chromium's check keeps the name main's ruleset requires, `visual tests`.
-  # WebKit's and Firefox's run on every change without blocking the merge;
-  # the ruleset starts requiring them once they give the same result in three
-  # complete runs in a row.
+  # Chromium's check is `visual tests`; WebKit's and Firefox's add
+  # `on <engine>`. Main's ruleset requires the three since 2026-12-10.
   #
   # A required check that is skipped counts as passed, so this job must never
   # be skipped: it runs even when `pinned container image` failed (`!cancelled()`)
@@ -276,16 +272,14 @@ jobs:
   # scripts/consumer-e2e.sh as `pnpm test:e2e`. Separate from `pnpm test`;
   # release.yml stays browser-free.
   #
-  # Desktop Chrome's check keeps the name main's ruleset requires, `consumer
-  # harness (playwright e2e)`. The other four run on every change without
-  # blocking the merge; the ruleset starts requiring them once they give the
-  # same result in three complete runs in a row.
+  # Desktop Chrome's check is `consumer harness (playwright e2e)`; the other
+  # four add `on <profile>`. Main's ruleset requires the five since 2026-12-10.
   #
   # Each profile runs a second time with the demo installed with the lowest
   # versions of the peers Pharos declares instead of the locked ones
   # (`--minimum-peers`: React 19.0.0 and Base UI 1.6.0 today,
   # scripts/packed-consumer.sh), as its own check, `… with minimum peers`,
-  # not required until stable either.
+  # required too.
   #
   # A required check that is skipped counts as passed, so this job must never
   # be skipped: it runs even when the image job failed (`!cancelled()`) and
