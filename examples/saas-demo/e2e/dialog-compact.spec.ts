@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { expectUnmoved, scrollUntil } from './low-window';
+import { expectUnmoved, scrollUntil, settle } from './low-window';
 
 // A Dialog with a form taller than a phone («New pillar» on the Taxonomy
 // page). Below `breakpoint.compact` (40rem) it fills the screen with its
@@ -18,10 +18,10 @@ async function openNewPillar(page: Page) {
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'New pillar' });
   await expect(dialog).toBeVisible();
-  // Wait for the opening motion to end before measuring.
-  await dialog.evaluate(function settle(node) {
-    return Promise.all(node.getAnimations().map((animation) => animation.finished));
-  });
+  // Measured once the opening motion has started and ended: asked before it
+  // starts, there is nothing to wait for, and WebKit measured the panel at its
+  // starting scale (491.52 = 0.96 × 512).
+  await settle(dialog);
   return {
     trigger,
     dialog,
