@@ -315,17 +315,26 @@ export interface Point {
  * Has the mouse Playwright drives in WebKit report how far each move went, as
  * Safari's does. Call it before the page loads.
  *
- * Safari gives every mouse move its movement (`movementX` / `movementY`, from
- * the event's delta on macOS), and the made-up move it sends when the content
- * moves under a still mouse has none. Playwright's WebKit reports none for
- * every move, real ones included (measured 2026-12-10 in the pinned
- * container, in desktop-safari and iphone; Chromium and Firefox report it).
+ * Safari gives every mouse move its movement (`movementX` / `movementY`: on
+ * macOS WebKit builds each mouse event with the NSEvent's delta,
+ * Source/WebKit/Shared/mac/WebEventFactory.mm), and the made-up move it sends
+ * when the content moves under a still mouse has none. Playwright's WebKit
+ * reports none for every move, real ones included (measured 2026-12-10 in the
+ * pinned container, in desktop-safari and iphone; Chromium and Firefox report
+ * it): the events Playwright injects carry no delta.
  * Base UI 1.7 and later ignores a move with no movement in WebKit — how it
  * tells Safari's made-up move from a real one (mui/base-ui#5265) — so without
  * this no move of Playwright's mouse would highlight an option in WebKit, and
  * a flow could not tell a real move from the made-up one. The movement given
  * is the distance from the previous move of the same kind: a made-up move,
  * at the same place, still has none.
+ *
+ * Each new document starts counting from the top-left corner, where
+ * Playwright's mouse starts, though the mouse may be elsewhere by then: a
+ * made-up move that came before any real one in that document would count as
+ * real. That can only fail a flow, never pass one; the flows that use this
+ * make a real move first. A flow in WebKit that needs the mouse to highlight
+ * an option calls this too.
  */
 export async function moveTheMouseAsSafariDoes(page: Page, browserName: string): Promise<void> {
   if (browserName !== 'webkit') return;
