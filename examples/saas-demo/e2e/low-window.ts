@@ -311,6 +311,43 @@ export interface Point {
   y: number;
 }
 
+/**
+ * Has the mouse Playwright drives in WebKit report how far each move went, as
+ * Safari's does. Call it before the page loads.
+ *
+ * Safari gives every mouse move its movement (`movementX` / `movementY`, from
+ * the event's delta on macOS), and the made-up move it sends when the content
+ * moves under a still mouse has none. Playwright's WebKit reports none for
+ * every move, real ones included (measured 2026-12-10 in the pinned
+ * container, in desktop-safari and iphone; Chromium and Firefox report it).
+ * Base UI 1.7 and later ignores a move with no movement in WebKit — how it
+ * tells Safari's made-up move from a real one (mui/base-ui#5265) — so without
+ * this no move of Playwright's mouse would highlight an option in WebKit, and
+ * a flow could not tell a real move from the made-up one. The movement given
+ * is the distance from the previous move of the same kind: a made-up move,
+ * at the same place, still has none.
+ */
+export async function moveTheMouseAsSafariDoes(page: Page, browserName: string): Promise<void> {
+  if (browserName !== 'webkit') return;
+  await page.addInitScript(function reportTheMovement() {
+    // Playwright's mouse starts at the top-left corner of the window.
+    const lastPlace = new Map<string, { x: number; y: number }>([
+      ['mousemove', { x: 0, y: 0 }],
+      ['pointermove', { x: 0, y: 0 }],
+    ]);
+    // On the window, in the capture phase: before React and Pharos read it.
+    function giveTheMovement(event: Event) {
+      const move = event as MouseEvent;
+      const last = lastPlace.get(move.type)!;
+      Object.defineProperty(move, 'movementX', { value: move.clientX - last.x });
+      Object.defineProperty(move, 'movementY', { value: move.clientY - last.y });
+      lastPlace.set(move.type, { x: move.clientX, y: move.clientY });
+    }
+    window.addEventListener('mousemove', giveTheMovement, true);
+    window.addEventListener('pointermove', giveTheMovement, true);
+  });
+}
+
 export async function middleOf(surface: Locator): Promise<Point> {
   const box = (await surface.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };

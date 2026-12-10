@@ -1,17 +1,25 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { afterTheMadeUpMove, middleOf, settle, type Point } from './low-window';
+import {
+  afterTheMadeUpMove,
+  middleOf,
+  moveTheMouseAsSafariDoes,
+  settle,
+  type Point,
+} from './low-window';
 
 // In the WCAG 1.4.10 / 400 % zoom window (320×256) the Settings page's Select
 // (Profile visibility) and Combobox (Timezone) have more options than fit, so
 // their lists scroll. A mouse resting over the list while the arrow keys walk
 // it does not take the option they reached: only a real move of the mouse
 // does. Safari sends a made-up `mousemove`, with no movement, to whatever the
-// scroll brings under a still mouse; Base UI (up to 1.6) took it for a hover.
+// scroll brings under a still mouse; Base UI 1.6 took it for a hover (Pharos's
+// guard, src/lib/useStationaryPointer.tsx, stops it), 1.7 and later ignore it.
 
 test.use({ viewport: { width: 320, height: 256 } });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, browserName }) => {
+  await moveTheMouseAsSafariDoes(page, browserName);
   await signIn(page);
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();

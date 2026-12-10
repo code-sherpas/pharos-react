@@ -1,6 +1,13 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { afterTheMadeUpMove, hasMouseWheel, middleOf, type Point, wheelUntil } from './low-window';
+import {
+  afterTheMadeUpMove,
+  hasMouseWheel,
+  middleOf,
+  moveTheMouseAsSafariDoes,
+  type Point,
+  wheelUntil,
+} from './low-window';
 
 /** Why the flows about the wheel itself do not run on the iPhone. */
 const NO_WHEEL = 'a phone has no mouse wheel, and Playwright cannot turn one in mobile WebKit';
@@ -73,7 +80,8 @@ for (const window of LOW_WINDOWS) {
   test.describe(`In a ${window.width}×${window.height} window`, () => {
     test.use({ viewport: window });
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, browserName }) => {
+      await moveTheMouseAsSafariDoes(page, browserName);
       await signIn(page);
     });
 
