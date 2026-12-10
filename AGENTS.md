@@ -137,6 +137,10 @@ Edit it there, never here._
   regression net (`examples/saas-demo`), in five profiles (Chrome, Safari and
   Firefox on a desktop, an emulated iPhone and Android phone) in the pinned
   Playwright container, one CI check per profile (see _Consumer harness_)
+- Minimum peers: the unit tests, the story tests (three engines) and the
+  harness (five profiles) run a second time with the lowest versions of the
+  peers `package.json` declares — React 19.0.0 and Base UI 1.6.0 today — one
+  CI check per variant (see _Minimum peers_)
 - Changesets
 
 ## Philosophy
@@ -296,6 +300,57 @@ build-time framework dependency. Whether the consumer uses Tailwind v3 / v4
 ```bash
 pnpm add @code-sherpas/pharos-react @code-sherpas/pharos-tokens
 ```
+
+The peers and the lowest versions Pharos works with (`peerDependencies`):
+`react` and `react-dom` 19 or later, `@base-ui/react` 1.6.0 or later within
+1.x, and `@code-sherpas/pharos-tokens` 1.4.1 or later within 1.x. React 19 is
+the floor because components take `ref` as an ordinary prop, which React 18
+does not pass; Base UI 1.6.0 because 1.4 and 1.5 break the focus and
+`aria-expanded` of dialogs and menus. Both are tested (see _Minimum peers_).
+Narrowing a peer range is a major change (`.changeset/README.md`).
+
+## Minimum peers
+
+What `peerDependencies` promises is tested at both ends: everything runs with
+the versions `pnpm-lock.yaml` locks (the latest, which Dependabot moves), and
+the layers below run once more with the **lowest** version each peer range
+admits — React and React DOM 19.0.0, `@base-ui/react` 1.6.0,
+`@code-sherpas/pharos-tokens` 1.4.1 today, and the type packages of that React
+major.
+
+- **Derived, not written twice.** `scripts/minimum-peers.mjs` takes each
+  lowest version from the ranges in `peerDependencies` (`semver.minVersion`),
+  so they move only when the declaration moves. Dependabot's bumps move the
+  locked versions and the `devDependencies`, which are the top of the range;
+  the lowest versions are never written into a `package.json` or lockfile,
+  so no bump changes them.
+- **Installed apart.** The unit and story tests run in a copy of the library
+  outside the repository (`scripts/minimum-peers.sh`); the harness installs
+  them in its packed copy (`scripts/packed-consumer.sh --minimum-peers`). The
+  repository's own `package.json`, lockfile and `node_modules` are never
+  touched. After each install, the script fails unless every peer resolved to
+  its lowest version and to no other, and, for the harness, unless every other
+  direct dependency kept its locked version.
+- **Which layers, and why.** The unit tests (`unit tests with minimum peers`),
+  every story's `play` and axe in the three engines (`story accessibility
+(axe) … with minimum peers`) and the harness flows in the five profiles
+  (`consumer harness (playwright e2e) … with minimum peers`): together they
+  cover behaviour, accessibility, composition and the published types against
+  the oldest supported peers. **Not the visual tests**: their references would
+  have to be kept once more per engine (some 560 PNGs) for what they guard —
+  the CSS and the tokens — which does not depend on the React or Base UI
+  version; a Base UI change that moves the layout shows in the stories' and
+  the harness's assertions.
+- **Commands.** `pnpm test:minimum-peers` (unit, on the host),
+  `pnpm test:storybook --minimum-peers [--browser <engine>]` and
+  `pnpm test:e2e --minimum-peers [--project=<profile>]` (in the pinned
+  container).
+- **One check per variant**, `fail-fast: false`; the new checks do not block
+  the merge until they give the same result in three complete runs in a row.
+  None of them is part of `pnpm test` nor of `release.yml`.
+- **When one fails only with the lowest versions**, it is fixed in Pharos with
+  a test, or — when it cannot reasonably be — raising the lowest version is
+  proposed to the maintainers: consumers notice it, and it is a major change.
 
 ## Consumer harness (`examples/saas-demo`)
 
@@ -610,6 +665,10 @@ This repo has `.mcp.json` with: `context7`, `github`, `shadcn`, `notion`.
 
 - `pnpm build` — compile the library to `dist/` and run `verify:dist-types`.
 - `pnpm test` — Vitest (jsdom) unit suite.
+- `pnpm test:minimum-peers` — the unit suite with the lowest peers
+  `package.json` declares, in a copy outside the repository; `pnpm
+test:storybook --minimum-peers` and `pnpm test:e2e --minimum-peers` do the
+  same for the stories and the harness (see _Minimum peers_).
 - `pnpm test:storybook` — every story's `play` and axe in Chromium, WebKit and
   Firefox, in the pinned Playwright container (needs Docker);
   `--browser <engine>` runs one engine.

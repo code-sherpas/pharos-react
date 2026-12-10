@@ -29,8 +29,8 @@
 # in examples/saas-demo/playwright-report/.
 #
 # With --minimum-peers, the demo is installed with the lowest versions of the
-# peers Pharos declares instead of the locked ones — React 18.0.0 and Base UI
-# 1.4.1 today (scripts/packed-consumer.sh --minimum-peers) — so the flows
+# peers Pharos declares instead of the locked ones — React 19.0.0 and Base UI
+# 1.6.0 today (scripts/packed-consumer.sh --minimum-peers) — so the flows
 # prove the bottom of the range `peerDependencies` promises.
 #
 # CI runs each profile as its own check (.github/workflows/ci.yml, job

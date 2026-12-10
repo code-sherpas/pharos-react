@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Pharos declares the lowest versions of its peers it works with
-# (`peerDependencies` in package.json: react and react-dom >=18,
-# @base-ui/react ^1.4.1, @code-sherpas/pharos-tokens ^1.4.1), and everything
+# (`peerDependencies` in package.json: react and react-dom >=19,
+# @base-ui/react ^1.6.0, @code-sherpas/pharos-tokens ^1.4.1), and everything
 # else is tested with the versions pnpm-lock.yaml locks, today's. This
 # installs the library with the lowest ones instead — exactly the lowest
 # version each range admits (scripts/minimum-peers.mjs), and the type

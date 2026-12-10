@@ -21,7 +21,7 @@
 # `story-tests`), calling this script with --in-container --browser <engine>,
 # and once more per engine with --minimum-peers: the stories run in a copy of
 # the library installed with the lowest versions of the peers it declares —
-# React 18.0.0 and Base UI 1.4.1 today — instead of the locked ones
+# React 19.0.0 and Base UI 1.6.0 today — instead of the locked ones
 # (scripts/minimum-peers.sh).
 
 set -euo pipefail

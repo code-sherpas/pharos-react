@@ -28,6 +28,18 @@ pnpm add @code-sherpas/pharos-react @code-sherpas/pharos-tokens
 `@code-sherpas/pharos-tokens` is a peer dependency and must be installed
 explicitly alongside this package.
 
+Requirements (peer dependencies), each tested at its lowest version too:
+
+| Package                       | Version                    |
+| ----------------------------- | -------------------------- |
+| `react`, `react-dom`          | 19 or later                |
+| `@base-ui/react`              | 1.6.0 or later, within 1.x |
+| `@code-sherpas/pharos-tokens` | 1.4.1 or later, within 1.x |
+
+React 18 is not supported: components take `ref` as an ordinary prop, which
+only React 19 passes on. Base UI 1.4 and 1.5 break the focus and
+`aria-expanded` of dialogs and menus.
+
 ## Usage
 
 ```ts
@@ -126,6 +138,8 @@ A story says how it is captured with its `visual` parameter:
 7. `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm format:check`.
    `pnpm test:storybook`, `pnpm test:visual` and `pnpm test:e2e` (Docker) — and
    `pnpm test:visual:update` when the change is meant to look different.
+   `pnpm test:minimum-peers`, and `--minimum-peers` on the story and harness
+   commands, run them with the lowest peer versions above.
 8. `pnpm changeset` — declare the type of change (patch / minor / major).
 9. Open a PR.
 
