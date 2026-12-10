@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Suspense } from 'react';
-import { act } from '@testing-library/react';
+import { act, Suspense, use } from 'react';
 import { hydrateRoot, type Root } from 'react-dom/client';
-// The web-streams renderer, which every React version Pharos supports
-// publishes under this name (React 18's and 19.0's `react-dom/server`, in
-// Node, has only the Node-streams one).
+// The web-streams renderer, under the name every React version Pharos
+// supports publishes it: React 19.0's `react-dom/server`, in Node, has only
+// the Node-streams one.
 import { renderToReadableStream } from 'react-dom/server.browser';
 import {
   SidePanel,
@@ -37,13 +36,9 @@ function viewport(wide: boolean) {
 let onServer = true;
 const neverArrives = new Promise<never>(function pending() {});
 
-/**
- * On the server, the page's data is still on its way; in the browser, it never
- * renders by itself. It suspends by throwing the pending promise, which every
- * React version Pharos supports understands (`use` is React 19's only).
- */
+/** On the server, the page's data is still on its way; in the browser, it never renders by itself. */
 function Page() {
-  if (onServer) throw neverArrives;
+  if (onServer) use(neverArrives);
   return <p>Page rendered in the browser</p>;
 }
 

@@ -24,7 +24,7 @@ import { createRequire } from 'node:module';
 const semver = createRequire(new URL('../package.json', import.meta.url))('semver');
 
 // The type packages that follow React's major. They are not peers — a consumer
-// brings its own — but a consumer on React 18 compiles against React 18's
+// brings its own — but a consumer on React 19.0 compiles against that major's
 // types, so the published types are checked against them too.
 const TYPES_OF = { react: '@types/react', 'react-dom': '@types/react-dom' };
 
@@ -53,7 +53,7 @@ function minimumPeers(libraryManifestPath) {
   return minimum;
 }
 
-// The type packages of the lowest React major: `^18` for React 18.0.0.
+// The type packages of the lowest React major: `^19` for React 19.0.0.
 function minimumTypes(minimum) {
   const types = {};
   for (const [name, typesName] of Object.entries(TYPES_OF)) {
@@ -92,7 +92,7 @@ function dependOnMinimum(libraryManifestPath, manifestPath) {
 
 // Every `name@version` installed under a workspace: pnpm keeps each one in a
 // directory of its own in node_modules/.pnpm, named after it and the peers it
-// was resolved with (`@base-ui+react@1.4.1_react@18.0.0…`). Only what was
+// was resolved with (`@base-ui+react@1.6.0_react@19.0.0…`). Only what was
 // installed is there, unlike the lockfile, which also keeps the importers an
 // install filtered out.
 function installedVersions(workspacePath) {

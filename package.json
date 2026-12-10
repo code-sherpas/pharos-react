@@ -160,6 +160,7 @@
     "build-storybook": "storybook build",
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
+    "test:minimum-peers": "bash scripts/minimum-peers.sh unit",
     "test:storybook": "bash scripts/story-tests.sh",
     "test:visual": "bash scripts/visual-tests.sh",
     "test:visual:update": "bash scripts/visual-tests.sh --update",
@@ -180,17 +181,17 @@
     "*.{ts,tsx,js,mjs,cjs,json,md,mdx,css,yml,yaml}": "prettier --write"
   },
   "peerDependencies": {
-    "@base-ui/react": "^1.4.1",
+    "@base-ui/react": "^1.6.0",
     "@code-sherpas/pharos-tokens": "^1.4.1",
-    "react": ">=18",
-    "react-dom": ">=18"
+    "react": ">=19",
+    "react-dom": ">=19"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1"
   },
   "devDependencies": {
-    "@base-ui/react": "^1.4.1",
+    "@base-ui/react": "^1.6.0",
     "@changesets/cli": "^3.0.3",
     "@code-sherpas/pharos-tokens": "^1.4.1",
     "@fontsource/inter": "^5.2.8",
