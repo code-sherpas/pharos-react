@@ -53,8 +53,8 @@ jobs:
   # derived from `peerDependencies` (scripts/minimum-peers.mjs), so they move
   # only when that declaration moves — never with a Dependabot bump. They run
   # in a copy of the library outside the checkout (scripts/minimum-peers.sh).
-  # Required by main's ruleset since 2026-12-10, like every check here;
-  # release.yml and `pnpm test` stay as they are.
+  # Required by main's ruleset since 2026-12-10; release.yml and `pnpm test`
+  # stay as they are.
   unit-minimum-peers:
     name: unit tests with minimum peers
     runs-on: ubuntu-latest
