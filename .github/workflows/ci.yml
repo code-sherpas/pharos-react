@@ -47,7 +47,8 @@ jobs:
       - name: Test
         run: pnpm test
 
-  # The unit tests again, with the lowest versions of the peers Pharos
+  # The build (with its published-types checks), the typecheck and the unit
+  # tests again, with the lowest versions of the peers Pharos
   # declares instead of the locked ones: React 19.0.0 and Base UI 1.6.0 today,
   # derived from `peerDependencies` (scripts/minimum-peers.mjs), so they move
   # only when that declaration moves — never with a Dependabot bump. They run
@@ -74,7 +75,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react
 
-      - name: Unit tests with the lowest declared peers
+      - name: Build, typecheck and unit tests with the lowest declared peers
         run: bash scripts/minimum-peers.sh unit
 
   # Every story's interaction (`play`) and accessibility check (axe), in each
