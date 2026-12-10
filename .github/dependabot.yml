@@ -12,6 +12,12 @@ updates:
     # tests included — a dependency bump can change what a story renders).
     schedule:
       interval: 'weekly'
+    # Room for the groups plus the ungrouped pull requests: the production
+    # dependencies' bumps (no group takes them) and the majors. With the
+    # default of 5, run 48599477651 (2026-12-10) prepared four pull requests
+    # (the `playwright` group among them) beside the two open ones and
+    # opened none: «The open pull request limit has been exceeded».
+    open-pull-requests-limit: 10
     # Match pnpm's `minimum-release-age` (7 days, .npmrc): do not propose a
     # version pnpm itself would refuse to resolve. Own-org packages are exempt
     # in both places, so a fresh pharos-tokens still arrives the day it ships.
