@@ -56,10 +56,10 @@ updates:
       # while this group has an open pull request, Dependabot marks every
       # dependency this group matches as handled before any other group runs,
       # so `playwright` skipped them «as already handled by a previous group»,
-      # and refreshing or recreating that pull request keeps them, since it
-      # updates the dependencies the pull request already lists that the group
-      # still contains (dependabot-core, group_update_all_versions.rb and
-      # refresh_group_update_pull_request.rb). A group without `patterns`
+      # and refreshing or recreating that pull request keeps them, since a
+      # refresh updates every dependency the group contains, whatever other
+      # group also matches it (dependabot-core, group_update_all_versions.rb,
+      # group_update_creation.rb). A group without `patterns`
       # never yields to a more specific one either. Excluded, they are not in
       # this group at all.
       dev-dependencies:
