@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+// `act` from Testing Library: React exports its own only from 18.3.
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
-import { act } from 'react';
 import userEvent from '@testing-library/user-event';
 import {
   Alert,

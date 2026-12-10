@@ -166,6 +166,14 @@ afterEach(() => {
   while (restore.length > 0) restore.pop()!();
 });
 
+/**
+ * The one button each panel below puts in its footer, by its name: Base UI
+ * 1.4 also gives its focus guards the button role.
+ */
+function footerButton() {
+  return screen.getByRole('button', { name: /^(Cancel|Stay)$/ });
+}
+
 function openDialog() {
   render(
     <Dialog defaultOpen>
@@ -474,7 +482,7 @@ describe.each([
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
     // The focus starts elsewhere (the field itself, or Cancel): move it away first.
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
@@ -486,7 +494,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     // The person left the body 400px down, with the field in view; the
     // browser then scrolls it its own way for the focus (Chromium and
     // Firefox centre the control, before `focusin`).
@@ -507,7 +515,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     // 168px in a 172px body: 2px of room above and below.
     placeControl(panel, control, 600, 168);
@@ -519,7 +527,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     // 150px in a 172px body: 22px to share, 11px above and 11px below
     // instead of 16px and 6px.
@@ -532,7 +540,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 200);
     control.focus();
@@ -551,7 +559,7 @@ describe.each([
       panel.scrollTop = 400;
     }
     document.addEventListener('focusin', browserScrollsForTheFocus, { capture: true });
-    screen.getByRole('button').focus();
+    footerButton().focus();
     document.removeEventListener('focusin', browserScrollsForTheFocus, { capture: true });
     await waitFor(() => expect(panel.scrollTop).toBe(120));
   });
@@ -560,7 +568,7 @@ describe.each([
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
@@ -575,7 +583,7 @@ describe.each([
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
@@ -590,7 +598,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     // The person left the body 400px down; Shift+Tab reaches a field above it.
     panel.scrollTop = 400;
     panel.dispatchEvent(new Event('scroll'));
@@ -605,7 +613,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     panel.scrollTop = 400;
     panel.dispatchEvent(new Event('scroll'));
     const control = panel.querySelector('input')!;
@@ -622,7 +630,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     panel.scrollTop = 400;
     panel.dispatchEvent(new Event('scroll'));
     const control = panel.querySelector('input')!;
@@ -640,7 +648,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     panel.scrollTop = 400;
     panel.dispatchEvent(new Event('scroll'));
     const control = panel.querySelector('input')!;
@@ -651,7 +659,7 @@ describe.each([
     await nextFrames();
     // Shift+Tab to the footer's button and Tab back: the keyboard's focus.
     keyDown('Tab');
-    screen.getByRole('button').focus();
+    footerButton().focus();
     keyDown('Tab');
     control.focus();
     // 670 − (342 − 80 − 16): its bottom 16px above the footer.
@@ -680,7 +688,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     // A touch that turned into a scroll: the browser cancels the press.
@@ -694,7 +702,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     control.id = 'owner-field';
     // A label above the field that names it, the field far below.
@@ -713,7 +721,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     // A mouse pressed the field and came up elsewhere (or a right click):
@@ -729,7 +737,7 @@ describe.each([
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     panel.scrollTop = 400;
     panel.dispatchEvent(new Event('scroll'));
     const control = panel.querySelector('input')!;
@@ -747,7 +755,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
@@ -768,7 +776,7 @@ describe.each([
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     control.focus();
@@ -784,7 +792,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     // Drawn at 96 %, as `scale(0.96)` does: the boxes shrink, the layout does not.
@@ -807,7 +815,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     let moving = true;
@@ -834,7 +842,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     const { motion, endMotion } = openingMotion();
@@ -855,7 +863,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     const first = openingMotion();
@@ -889,7 +897,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     let moving = true;
@@ -903,7 +911,7 @@ describe.each([
     control.focus();
     await waitFor(() => expect(panel.scrollTop).toBe(372));
     // On to the footer's button, which never moves the content.
-    screen.getByRole('button').focus();
+    footerButton().focus();
     await act(nextFrames);
     moving = false;
     await act(async function theSlideEnds() {
@@ -917,7 +925,7 @@ describe.each([
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
-    screen.getByRole('button').focus();
+    footerButton().focus();
     const control = panel.querySelector('input')!;
     placeControl(panel, control, 600, 20);
     let moving = true;
@@ -943,7 +951,7 @@ describe.each([
     layout = { header: 145, footer: 129, content: 290, panel: 208 };
     const panel = await open();
     await waitFor(() => expect(panel).toHaveAttribute('data-pharos-unpinned'));
-    const control = screen.getByRole('button');
+    const control = footerButton();
     placeControl(panel, control, 250, 20);
     // Unpinned, the CSS gives no scroll padding.
     panel.style.scrollPaddingTop = '0px';
