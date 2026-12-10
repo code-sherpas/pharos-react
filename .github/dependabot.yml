@@ -39,7 +39,8 @@ updates:
       # of their own: when a story renders differently there, the engines are
       # the cause, and the `update-visual-references` label regenerates the
       # references of the three engines in the new image (AGENTS.md, Visual
-      # tests). Listed before dev-dependencies, so they land here.
+      # tests). dev-dependencies below excludes them by name: being listed
+      # first is not enough (see the comment there).
       playwright:
         patterns:
           - 'playwright'
@@ -50,8 +51,22 @@ updates:
       # reviewed on its own. This keeps the dependabot-auto-merge workflow
       # working: the group is dev-only + non-major, so it still matches its
       # `dependency-type == direct:development && update-type != major` gate.
+      # It excludes the Playwright packages, which belong to the `playwright`
+      # group. The documented «first group it matches» does not hold here:
+      # while this group has an open pull request, Dependabot marks every
+      # dependency this group matches as handled before any other group runs,
+      # so `playwright` skipped them «as already handled by a previous group»,
+      # and refreshing or recreating that pull request keeps them, since it
+      # updates the dependencies the pull request already lists that the group
+      # still contains (dependabot-core, group_update_all_versions.rb and
+      # refresh_group_update_pull_request.rb). A group without `patterns`
+      # never yields to a more specific one either. Excluded, they are not in
+      # this group at all.
       dev-dependencies:
         dependency-type: 'development'
+        exclude-patterns:
+          - 'playwright'
+          - '@playwright/test'
         update-types:
           - 'minor'
           - 'patch'
