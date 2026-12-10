@@ -309,6 +309,21 @@ does not pass; Base UI 1.6.0 because 1.4 and 1.5 break the focus and
 `aria-expanded` of dialogs and menus. Both are tested (see _Minimum peers_).
 Narrowing a peer range is a major change (`.changeset/README.md`).
 
+## Required checks
+
+Since 2026-12-10, main's ruleset («Default branch protection») requires all
+25 checks CI and CodeQL report, and the merge queue waits for every one on its
+build: `lint + typecheck + build + test`, `rsc consumer (next build)`,
+`Analyze (actions)`, `Analyze (javascript-typescript)`, `pinned container
+image`, the story tests in the three engines and the visual tests in the
+three engines (see _Story tests_ and _Visual tests_), the harness flows in the
+five profiles (see _Consumer harness_), and the nine `… with minimum peers`
+checks (see _Minimum peers_).
+
+A check added from now on runs on every change without blocking the merge
+until it gives the same result in three complete runs in a row; then the
+ruleset requires it, and this list names it.
+
 ## Minimum peers
 
 What `peerDependencies` promises is tested at both ends: everything runs with
@@ -349,9 +364,9 @@ admits — React and React DOM 19.0.0, `@base-ui/react` 1.6.0,
   `pnpm test:storybook --minimum-peers [--browser <engine>]` and
   `pnpm test:e2e --minimum-peers [--project=<profile>]` (in the pinned
   container).
-- **One check per variant**, `fail-fast: false`; the new checks do not block
-  the merge until they give the same result in three complete runs in a row.
-  None of them is part of `pnpm test` nor of `release.yml`.
+- **One check per variant**, `fail-fast: false`; main's ruleset requires
+  every one (see _Required checks_). None of them is part of `pnpm test` nor
+  of `release.yml`.
 - **When one fails only with the lowest versions**, it is fixed in Pharos with
   a test, or — when it cannot reasonably be — raising the lowest version is
   proposed to the maintainers: consumers notice it, and it is a major change.
@@ -411,11 +426,9 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
 - **One check per profile.** CI runs the `consumer-e2e` job once per profile,
   without cancelling the others when one fails, so a change that breaks one
   profile fails only that profile's check: `consumer harness (playwright e2e)`
-  (desktop Chrome, the name main's ruleset requires), and `consumer harness
-(playwright e2e) on desktop-safari`, `… on desktop-firefox`, `… on iphone`
-  and `… on android`. The four new checks run on every change without
-  blocking the merge until they give the same result in three complete runs
-  in a row; then the ruleset requires them.
+  (desktop Chrome), and `consumer harness (playwright e2e) on desktop-safari`,
+  `… on desktop-firefox`, `… on iphone` and `… on android`. Main's ruleset
+  requires the five (see _Required checks_).
 - **A flow is skipped only in a profile that cannot emulate what it needs**,
   and never fails there. Today:
   - the safe areas are reserved with Chromium's safe-area override (CDP), so
@@ -465,10 +478,8 @@ src/components/Dialog.stories.tsx` runs one engine and one file.
 - **One check per engine.** CI runs the `story-tests` job once per engine,
   without cancelling the others when one fails, so a change that breaks one
   engine fails only that engine's check: `story accessibility (axe)`
-  (Chromium, the name main's ruleset requires), `story accessibility (axe) on
-webkit` and `story accessibility (axe) on firefox`. The WebKit and Firefox
-  checks run on every change without blocking the merge until they give the
-  same result in three complete runs in a row; then the ruleset requires them.
+  (Chromium), `story accessibility (axe) on webkit` and `story accessibility
+(axe) on firefox`. Main's ruleset requires the three (see _Required checks_).
 - **What differs between engines is the engine's, not the test's.** A `play`
   asserts what a person sees and can do, in a way that holds in every engine:
   for instance, a point probed with `elementFromPoint` lies inside the
@@ -522,10 +533,10 @@ engine has its own references, never compared with another engine's.
   «Update branch», or recreate it (`@dependabot recreate`, which drops the
   commit) and add the label again.
 - **One check per engine.** CI's `visual-tests` job runs once per engine with
-  `fail-fast: false`: `visual tests` (Chromium, the name main's ruleset
-  requires), `visual tests on webkit` and `visual tests on firefox` (not
-  required until they give the same result in three complete runs in a row).
-  A change that looks different in one engine fails only that engine's check.
+  `fail-fast: false`: `visual tests` (Chromium), `visual tests on webkit` and
+  `visual tests on firefox`, the three required by main's ruleset (see
+  _Required checks_). A change that looks different in one engine fails only
+  that engine's check.
 - **The `visual` parameter** (`tests/visual/parameters.ts`): `modes` maps a
   name to `{ width, reducedMotion?, direction? }` and replaces the default
   `base` mode (1200 × 900), so a story that adds a mode names `base` too;
