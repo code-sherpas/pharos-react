@@ -7,7 +7,7 @@
 # receives. Not from the workspace link to the repository's dist/, which
 # would also see every file `files` leaves out.
 #
-#   bash scripts/packed-consumer.sh <example> <destination>
+#   bash scripts/packed-consumer.sh [--minimum-peers] <example> <destination>
 #   bash scripts/packed-consumer.sh examples/saas-demo /tmp/packed-consumer
 #
 # The library must be built first (`pnpm build`), and pnpm must be on PATH.
@@ -23,14 +23,29 @@
 # fails if anything else moved: a direct dependency of the harness, or any
 # package installed at all. Then it compiles the library's own type smoke
 # checks against the tarball, as a consumer's TypeScript reads it.
+#
+# With --minimum-peers, the harness depends instead on the lowest versions of
+# the peers Pharos declares (react and react-dom, @base-ui/react,
+# @code-sherpas/pharos-tokens, and the type packages of that React major —
+# scripts/minimum-peers.mjs), as a consumer at the bottom of the range has
+# them. Those, and what they need, move away from pnpm-lock.yaml; the script
+# checks that every other direct dependency of the harness did not, and that
+# each peer resolved to its lowest version and to no other, so the library
+# from the tarball runs against them too.
 
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 steps="$repo_root/scripts/packed-consumer.mjs"
+minimum_steps="$repo_root/scripts/minimum-peers.mjs"
 
+minimum_peers=false
+if [[ "${1:-}" == --minimum-peers ]]; then
+  minimum_peers=true
+  shift
+fi
 if [[ $# -ne 2 ]]; then
-  echo "usage: bash scripts/packed-consumer.sh <example, e.g. examples/saas-demo> <destination>" >&2
+  echo "usage: bash scripts/packed-consumer.sh [--minimum-peers] <example, e.g. examples/saas-demo> <destination>" >&2
   exit 2
 fi
 example=${1%/}
@@ -84,15 +99,28 @@ tar -C "$repo_root/$example" \
 
 # The library from the tarball instead of `workspace:*`.
 node "$steps" use-tarball "$consumer/package.json" "$tarball"
+# The peers at their lowest declared versions, instead of the locked ones.
+if [[ "$minimum_peers" == true ]]; then
+  node "$minimum_steps" apply "$repo_root/package.json" "$consumer/package.json"
+fi
 
 harness_name=$(node -p "require('$consumer/package.json').name")
-# Not frozen: the lockfile gains the tarball's entry. Every other entry is
-# kept as locked, which the check below confirms.
+# Not frozen: the lockfile gains the tarball's entry (and, with
+# --minimum-peers, the lowest peers'). Every other entry is kept as locked,
+# which the checks below confirm.
 (cd "$workspace" && pnpm install --no-frozen-lockfile --filter "$harness_name")
 
-# Nothing else moved: every direct dependency of the harness, and every
-# package installed at all, is the version pnpm-lock.yaml locks.
-node "$steps" check-lockfile "$example" "$repo_root/pnpm-lock.yaml" "$workspace/pnpm-lock.yaml"
+if [[ "$minimum_peers" == true ]]; then
+  # Every direct dependency of the harness but the peers is the version
+  # pnpm-lock.yaml locks, and every peer is its lowest version, alone.
+  node "$steps" check-direct "$example" "$repo_root/pnpm-lock.yaml" "$workspace/pnpm-lock.yaml" \
+    "$(node "$minimum_steps" versions "$repo_root/package.json")"
+  node "$minimum_steps" check "$repo_root/package.json" "$workspace"
+else
+  # Nothing else moved: every direct dependency of the harness, and every
+  # package installed at all, is the version pnpm-lock.yaml locks.
+  node "$steps" check-lockfile "$example" "$repo_root/pnpm-lock.yaml" "$workspace/pnpm-lock.yaml"
+fi
 
 # And the library the harness resolves is the tarball's copy, not a link back
 # to the repository.

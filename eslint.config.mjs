@@ -64,6 +64,10 @@ export default [
             'scripts/*.mjs',
             'examples/next-rsc/*.mjs',
           ],
+          // How many files may take the default project (8 unless said): the
+          // ones above are 9 since scripts/minimum-peers.mjs. Each is small,
+          // so the slower lint the option's name warns about is negligible.
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
         },
         tsconfigRootDir: import.meta.dirname,
       },

@@ -10,6 +10,7 @@
 #
 #   bash scripts/story-tests.sh                    # the three engines (pnpm test:storybook)
 #   bash scripts/story-tests.sh --browser webkit   # one engine: chromium, webkit or firefox
+#   bash scripts/story-tests.sh --minimum-peers    # with the lowest peers Pharos declares
 #
 # Anything else is passed on to Vitest, e.g. one stories file:
 #   pnpm test:storybook --browser firefox src/components/Dialog.stories.tsx
@@ -17,7 +18,11 @@
 # Each engine is a Vitest project of its own — `storybook (chromium)`,
 # `storybook (webkit)`, `storybook (firefox)` (vitest.config.ts) — and CI
 # runs each one as its own check (.github/workflows/ci.yml, job
-# `story-tests`), calling this script with --in-container --browser <engine>.
+# `story-tests`), calling this script with --in-container --browser <engine>,
+# and once more per engine with --minimum-peers: the stories run in a copy of
+# the library installed with the lowest versions of the peers it declares —
+# React 18.0.0 and Base UI 1.4.1 today — instead of the locked ones
+# (scripts/minimum-peers.sh).
 
 set -euo pipefail
 
@@ -29,6 +34,7 @@ PLAYWRIGHT_VERSION=${IMAGE#mcr.microsoft.com/playwright:v}
 PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION%-noble}
 
 in_container=false
+minimum_peers=false
 engines=()
 vitest_extra=()
 expect_browser=false
@@ -40,6 +46,7 @@ for arg in "$@"; do
   fi
   case "$arg" in
     --in-container) in_container=true ;;
+    --minimum-peers) minimum_peers=true ;;
     --browser) expect_browser=true ;;
     --browser=*) engines+=("${arg#--browser=}") ;;
     *) vitest_extra+=("$arg") ;;
@@ -93,6 +100,12 @@ run_in_container() {
   put_pinned_pnpm_on_path "$repo_root"
   # Only the library's own dependencies: the examples/ apps play no part here.
   pnpm install --frozen-lockfile --filter @code-sherpas/pharos-react
+  if [[ "$minimum_peers" == true ]]; then
+    # A copy of the library with the lowest peers, run from there.
+    local copy=/tmp/minimum-peers
+    bash scripts/minimum-peers.sh copy "$copy"
+    cd "$copy"
+  fi
   check_pinned_versions
   local vitest_args=(run "${vitest_extra[@]}")
   local engine
@@ -108,6 +121,9 @@ run_through_docker() {
     exit 2
   fi
   local inner=(bash scripts/story-tests.sh --in-container)
+  if [[ "$minimum_peers" == true ]]; then
+    inner+=(--minimum-peers)
+  fi
   local engine
   for engine in "${engines[@]}"; do
     inner+=(--browser "$engine")

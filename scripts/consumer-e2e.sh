@@ -11,6 +11,7 @@
 #
 #   bash scripts/consumer-e2e.sh                       # the five profiles (pnpm test:e2e)
 #   bash scripts/consumer-e2e.sh --project=iphone      # one profile
+#   bash scripts/consumer-e2e.sh --minimum-peers       # with the lowest peers Pharos declares
 #
 # Anything else is passed on to Playwright, e.g. one spec file (before
 # --project, which would take the file for another profile's name):
@@ -27,8 +28,14 @@
 # and node_modules are never touched. When a flow fails, the report is left
 # in examples/saas-demo/playwright-report/.
 #
+# With --minimum-peers, the demo is installed with the lowest versions of the
+# peers Pharos declares instead of the locked ones — React 18.0.0 and Base UI
+# 1.4.1 today (scripts/packed-consumer.sh --minimum-peers) — so the flows
+# prove the bottom of the range `peerDependencies` promises.
+#
 # CI runs each profile as its own check (.github/workflows/ci.yml, job
-# `consumer-e2e`), calling this script with --in-container --project=<name>.
+# `consumer-e2e`), calling this script with --in-container --project=<name>,
+# and once more per profile with --minimum-peers.
 
 set -euo pipefail
 
@@ -40,10 +47,12 @@ PLAYWRIGHT_VERSION=${IMAGE#mcr.microsoft.com/playwright:v}
 PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION%-noble}
 
 in_container=false
+minimum_peers=()
 playwright_args=()
 for arg in "$@"; do
   case "$arg" in
     --in-container) in_container=true ;;
+    --minimum-peers) minimum_peers=(--minimum-peers) ;;
     *) playwright_args+=("$arg") ;;
   esac
 done
@@ -94,7 +103,7 @@ run_in_container() {
   # makes of it installed in a copy of the demo outside the repository.
   pnpm build
   local packed=/tmp/packed-consumer
-  bash scripts/packed-consumer.sh examples/saas-demo "$packed"
+  bash scripts/packed-consumer.sh "${minimum_peers[@]}" examples/saas-demo "$packed"
   local demo="$packed/workspace/examples/saas-demo"
   check_pinned_versions "$demo"
   cd "$demo"
@@ -130,7 +139,7 @@ run_through_docker() {
     -v "$repo_root:/work" \
     -w /work \
     "$IMAGE" \
-    bash scripts/consumer-e2e.sh --in-container "${playwright_args[@]}"
+    bash scripts/consumer-e2e.sh --in-container "${minimum_peers[@]}" "${playwright_args[@]}"
 }
 
 if [[ "$in_container" == true ]]; then
