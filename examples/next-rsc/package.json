@@ -14,7 +14,7 @@
     "@base-ui/react": "^1.6.0",
     "@code-sherpas/pharos-react": "workspace:*",
     "@code-sherpas/pharos-tokens": "^1.4.1",
-    "next": "^15.5.28",
+    "next": "^16.5.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },
