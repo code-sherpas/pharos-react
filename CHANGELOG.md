@@ -1,5 +1,41 @@
 # @code-sherpas/pharos-react
 
+## 7.0.0
+
+### Major Changes
+
+- b9b7be5: The lowest versions of its peers Pharos works with are now React 19 and Base UI 1.6: `peerDependencies` asks for `react` and `react-dom` `>=19` (it said `>=18`) and `@base-ui/react` `^1.6.0` (it said `^1.4.1`). Pharos is now also tested with exactly those lowest versions, not only with the latest.
+
+  Why:
+
+  - **React 18 never worked.** Pharos components take `ref` as an ordinary prop, which only React 19 passes to a function component. On React 18 the ref is dropped, so:
+    - a consumer's ref to Button, IconButton, Input, Textarea, Spinner, Avatar, the Dialog panel, ScrollArea or the AlertDialog Cancel stays `null`;
+    - the components' own behaviour breaks too:
+      - an AlertDialog does not start on Cancel;
+      - a multi-select Combobox opens its list away from its chips;
+      - an inline SidePanel does not take the focus;
+      - DropdownMenu and Popover overflow a low window;
+    - a server-streamed page behind an open SidePanel renders on the client instead of hydrating.
+  - **Base UI 1.4 and 1.5 break accessibility.**
+    - With 1.4.1, an opening dialog moves the focus to its first control even after it was already moved inside.
+    - With 1.5.0, a menu's trigger keeps `aria-expanded="false"` while its menu is open, so a screen reader announces it closed (WCAG 4.1.2).
+    - With 1.5.0, closing a menu opened with the keyboard by pressing Escape does not return the focus to its trigger (WCAG 2.4.3).
+    - Base UI 1.6.0 fixes all three.
+
+  What to do: use React 19 and React DOM 19 (any 19.x or later), and `@base-ui/react` 1.6.0 or later. Nothing else changes: no component, prop or style moved, and with those versions everything works as before.
+
+### Patch Changes
+
+- 4dab699: Dialog, AlertDialog, Sheet and SidePanel (both forms): in a low window, while the header and the footer stay pinned and only the content between them scrolls, a control that takes the focus from the keyboard, from the panel opening or from a script now lands in the same place in every browser, wholly between them and exactly `--pharos-spacing-4` (16px) away from them: the room 6.0.0 gave a focused control so that its focus ring stays clear of the edge shadow, now the same in Chromium, WebKit and Firefox. A control that fits between them but not with all that room gets what room there is, shared above and below; one taller than the content area shows its top. A control in the pinned header or footer, always in view, no longer moves the content.
+
+  Before, in 6.0.0, each browser revealed the control its own way: Chromium and Firefox centred it in the content, or stopped at its end, Firefox rounding the position its own way; Safari aligned it to the room, but when the panel had not finished measuring itself as it took the focus, against a header and footer smaller than they ended up, so closer to them than the room; and Safari scrolled the content when the focus went to a button in the pinned footer. Now the panel places the control itself in the next frame, after the browser's own scroll and before the paint, from where the content was before the focus moved; and again when the header or the footer change size while the control is in sight, moving only the content between them; and once more when the panel's opening motion ends, if the control was placed while it still moved and nothing has moved it since (Safari measures a running slide or scale afresh at every read, so a Sheet sliding up from the bottom could leave its initial focus up to 3px short of the room). When the panel itself gets shorter (an on-screen keyboard), the focused field is still kept clear of the header and the footer by the browser, as before. A script that focuses a control inside such a panel and wants the content elsewhere sets that scroll after the next frame: a scroll it makes in the same frame as the focus is replaced.
+
+  Deliberate visual change, no API change.
+
+- 306cdb5: Select and Combobox: with the mouse resting over a list that scrolls, the option reached with the arrow keys keeps the highlight (and, in a Select, the focus) in Safari too. Before, when the options scrolled under the still mouse, Safari sent a `mousemove` to the option now under it and the highlight jumped there, so Enter chose that option instead of the one reached with the keys. Now the mouse takes the highlight only when it really moves, as in Chrome and Firefox, and as the DropdownMenu already does. The option's own `onMouseMove` still gets every move. No API change.
+- 1051c48: DropdownMenu: with the mouse resting over a menu that scrolls, the option reached with the arrow keys keeps the highlight and the focus in Safari too. Before, when the rows scrolled under the still mouse, Safari sent a `mousemove` to the row now under it and the highlight jumped there, so Enter chose that row instead of the one reached with the keys. Now the mouse takes the highlight only when it really moves, as in Chrome and Firefox. The row's own `onMouseMove` still gets every move. No API change.
+- a4b4345: Dialog, AlertDialog, Sheet and SidePanel (both forms): in a low window, while the header and the footer stay pinned and only the content between them scrolls, a control that takes the focus because a pointer pressed it — a click, a tap, or a press on the label that holds it — is left where it is, even when part of it is under the header or the footer. It is already in sight under the pointer; before, the panel moved the content to bring it clear of the edges right as the press began (in 6.0.0 when the focus arrived, with the browser's `scrollIntoView`), so what was pressed could slide away from the pointer, the press end on something else and the click be lost. Every other focus is still placed clear of the edges, `--pharos-spacing-4` (16px) from them: the keyboard's (Tab, Shift+Tab), a layer's initial focus when it opens, however it was opened, and a script's `focus()`, including one a click handler makes to move the focus to another control, and the focus a label hands to a control it names elsewhere (`for`), which may be out of sight. No API change.
+
 ## 6.0.0
 
 ### Major Changes
