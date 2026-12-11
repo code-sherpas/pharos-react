@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import { settle } from './low-window';
 import {
   KEYBOARD,
   KEYBOARD_TURNED,
@@ -29,9 +30,10 @@ async function openNewPillar(page: Page, { simulateKeyboard = true } = {}) {
   await page.getByRole('button', { name: 'New pillar' }).click();
   const dialog = page.getByRole('dialog', { name: 'New pillar' });
   await expect(dialog).toBeVisible();
-  await dialog.evaluate(function settle(node) {
-    return Promise.all(node.getAnimations().map((animation) => animation.finished));
-  });
+  // Measured once the opening motion has started and ended: asked before it
+  // starts, there is nothing to wait for, and WebKit measured the panel at its
+  // starting scale.
+  await settle(dialog);
   return {
     dialog,
     header: dialog.locator('[data-pharos-slot="dialog-header"]'),
