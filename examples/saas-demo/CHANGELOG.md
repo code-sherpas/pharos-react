@@ -1,5 +1,12 @@
 # @examples/saas-demo
 
+## 0.0.47
+
+### Patch Changes
+
+- Updated dependencies [bd94bec]
+  - @code-sherpas/pharos-react@7.1.0
+
 ## 0.0.46
 
 ### Patch Changes

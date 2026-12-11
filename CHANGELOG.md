@@ -1,5 +1,11 @@
 # @code-sherpas/pharos-react
 
+## 7.1.0
+
+### Minor Changes
+
+- bd94bec: Dialog, AlertDialog, Sheet and SidePanel: their padding is public, as CSS custom properties that Pharos only reads — `--pharos-dialog-padding-inline` and `--pharos-dialog-padding-block`, and the same for `alert-dialog`, `sheet` and `side-panel` (SidePanel in both forms). Unset, they are `spacing.6`, as before. Set them on the panel (`className` or `style`) or on an ancestor such as `:root`, to a spacing token: `var(--pharos-spacing-4)` for a phone's full-screen form, `0px` for content that paints itself to the edges. Pharos never declares them, so your declaration wins in any cascade layer, with no `!important`. The panel's padding, its pinned header and footer, the room before a header or after a footer, and the edge shadows all derive from that one value plus the system's area on each edge, so they always span exactly the panel's width. Until now a panel given another padding through its `className` had edge shadows wider than itself (since 6.0.0) and scrolled sideways: 8 px with 16 px of padding, 24 px with none. Setting the panel's `padding` itself is not supported: use the properties. No visual change for a layer that keeps the default padding.
+
 ## 7.0.1
 
 ### Patch Changes
