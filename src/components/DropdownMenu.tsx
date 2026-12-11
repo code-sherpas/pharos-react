@@ -5,6 +5,7 @@ import { Menu } from '@base-ui/react/menu';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import { StationaryPointerLayer, useHighlightOnRealMovesOnly } from '../lib/useStationaryPointer';
+import { usePopupRef } from '../lib/usePopupRef';
 import styles from './DropdownMenu.module.css';
 
 /**
@@ -94,8 +95,10 @@ export function DropdownMenuContent({
   sideOffset = 8,
   className,
   children,
+  ref,
   ...rest
 }: DropdownMenuContentProps) {
+  const [popup, setPopupRef] = usePopupRef(ref);
   const collisionPadding = useSafeAreaCollisionPadding();
   return (
     <Menu.Portal>
@@ -110,8 +113,9 @@ export function DropdownMenuContent({
           data-pharos-slot="dropdown-menu-content"
           className={cn(styles.content, className)}
           {...rest}
+          ref={setPopupRef}
         >
-          <StationaryPointerLayer>{children}</StationaryPointerLayer>
+          <StationaryPointerLayer layer={popup}>{children}</StationaryPointerLayer>
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>

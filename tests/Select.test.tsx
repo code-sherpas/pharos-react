@@ -369,6 +369,20 @@ describe('Select with the mouse resting over the listbox', () => {
     expect(option('Public')).toHaveFocus();
   });
 
+  // A busy Safari can send its made-up move before the frame that carries the
+  // `scroll` event of the scroll that brought it.
+  it('keeps the option when the options scrolled under a mouse the listbox never saw move, before the scroll event', async () => {
+    const user = userEvent.setup();
+    renderOptions();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(option('Public')).toHaveFocus());
+
+    screen.getByRole('listbox').scrollTop = 40;
+    moveTo(option('Organization'), 40, 60);
+    expect(option('Public')).toHaveFocus();
+  });
+
   it('takes a first move with movement as real, even after the page scrolled', async () => {
     const user = userEvent.setup();
     renderOptions();

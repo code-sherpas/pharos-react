@@ -306,6 +306,20 @@ describe('Combobox with the mouse resting over the list', () => {
     expect(result('Cherry')).toHaveAttribute('data-highlighted');
   });
 
+  // A busy Safari can send its made-up move before the frame that carries the
+  // `scroll` event of the scroll that brought it.
+  it('keeps the result when the list scrolled under a mouse it never saw move, before the scroll event', async () => {
+    const user = userEvent.setup();
+    renderResults();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(result('Cherry')).toHaveAttribute('data-highlighted'));
+
+    screen.getByRole('listbox').scrollTop = 40;
+    moveTo(result('Apricot'), 40, 60);
+    expect(result('Cherry')).toHaveAttribute('data-highlighted');
+  });
+
   it('takes a first move with movement as real, even after the page scrolled', async () => {
     const user = userEvent.setup();
     renderResults();

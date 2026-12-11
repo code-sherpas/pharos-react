@@ -289,3 +289,57 @@ export const LowWindow: Story = {
     });
   },
 };
+
+/** The mouse rests where the menu opens and has not moved since: the menu
+ * never saw it. The keys move the focus down the options, the menu scrolls
+ * them under the still mouse, and Safari sends a `mousemove` with no movement
+ * to the option now under it — on a busy machine before the `scroll` event,
+ * which waits for the next frame. That move does not take the option the
+ * keys reached; only a real move of the mouse does (ARIA APG menu). The play
+ * function sends Safari's move itself, right after the scroll, in every
+ * engine: the order a busy Safari gives. */
+export const MouseRestingWhereItOpens: Story = {
+  parameters: {
+    layout: 'fullscreen',
+    // A behaviour, not a look: LowWindow captures the scrolled menu.
+    visual: { disable: true },
+  },
+  render: LowWindow.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    canvas.getByRole('button', { name: 'Move to project' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const first = await page.findByRole('menuitem', { name: 'Project 1' });
+    await waitFor(() => expect(first).toHaveFocus());
+    const menu = page.getByRole('menu');
+    await expect(menu.scrollTop).toBe(0);
+    const box = menu.getBoundingClientRect();
+    const mouse = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+
+    const reached = page.getByRole('menuitem', { name: 'Project 30' });
+    // The keys' step, and the scroll it brings, in one go: WebKit brings a
+    // focused option into view later than `focus()` returns.
+    reached.focus({ preventScroll: true });
+    reached.scrollIntoView({ block: 'nearest' });
+    const scrolled = menu.scrollTop;
+    sendSafarisMadeUpMove(mouse);
+    await expect(scrolled).toBeGreaterThan(0);
+
+    await nextFrame();
+    await nextFrame();
+    await expect(reached).toHaveFocus();
+    await expect(reached).toHaveAttribute('data-highlighted');
+  },
+};
+
+/** What Safari sends to whatever lies under a mouse that stays still, once
+ * the content under it has moved: no movement, at the place it rests. */
+function sendSafarisMadeUpMove(at: { x: number; y: number }) {
+  const under = document.elementFromPoint(at.x, at.y);
+  if (under === null) throw new Error(`nothing under the mouse at ${at.x},${at.y}`);
+  const where = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y };
+  under.dispatchEvent(new PointerEvent('pointerover', where));
+  under.dispatchEvent(new PointerEvent('pointermove', where));
+  under.dispatchEvent(new MouseEvent('mousemove', where));
+}
