@@ -1,5 +1,0 @@
----
-'@code-sherpas/pharos-react': patch
----
-
-DropdownMenu, Select and Combobox: with the mouse resting where the menu or the list opens, and not moved since, the option reached with the arrow keys keeps the highlight (and, in a menu or a Select, the focus) in Safari also when Safari is busy. Before, a busy Safari could send its `mousemove` for the option the scroll brought under the still mouse before the frame that carries the `scroll` event; Pharos only knew the list had scrolled from that event, took the move for a real one, and the highlight and the focus jumped to the option under the mouse, so Enter chose that option. Now Pharos also reads where the list and the page are scrolled to, compared with where they were when it opened, so it knows the content moved before the event arrives. With `@base-ui/react` 1.7 or later Base UI already ignores that move in Safari; this fixes it for 1.6, which the peer range still admits. A real move of the mouse still takes the highlight. No API change.
