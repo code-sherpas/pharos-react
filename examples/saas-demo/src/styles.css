@@ -530,3 +530,51 @@ body {
   font-size: var(--pharos-font-size-xs, 0.75rem);
   color: var(--pharos-color-neutral-600);
 }
+
+/* ---- Padding of the layers (the public custom properties) ----
+ * On a phone, where the dialog and the panel fill the screen, the report
+ * keeps 16 px of room around their content instead of Pharos's 24 px — as a
+ * product whose help texts need the room at 320 px would. The recording
+ * paints itself to the edges and keeps its own room around its text. The
+ * properties are only read by Pharos, so declaring them here wins wherever
+ * this stylesheet loads. */
+.report-scoring-dialog[data-pharos-mode='fullscreen'],
+.report-panel[data-pharos-mode='modal'] {
+  --pharos-dialog-padding-inline: var(--pharos-spacing-4);
+  --pharos-dialog-padding-block: var(--pharos-spacing-4);
+  --pharos-side-panel-padding-inline: var(--pharos-spacing-4);
+  --pharos-side-panel-padding-block: var(--pharos-spacing-4);
+}
+
+.recording-viewer {
+  --pharos-dialog-padding-inline: 0px;
+  --pharos-dialog-padding-block: 0px;
+}
+
+.recording-viewer-room {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pharos-spacing-1);
+  padding: var(--pharos-spacing-4);
+}
+
+[data-pharos-slot='dialog-footer'] > .recording-viewer-room {
+  align-items: flex-end;
+}
+
+.recording-player {
+  flex: none;
+  aspect-ratio: 16 / 9;
+  background-color: var(--pharos-color-neutral-900);
+}
+
+.recording-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pharos-spacing-2);
+  margin: 0;
+  padding: 0 var(--pharos-spacing-4) 0 var(--pharos-spacing-10);
+  line-height: 1.5;
+}

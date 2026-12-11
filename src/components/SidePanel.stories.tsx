@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -11,6 +12,10 @@ import {
   SidePanelClose,
 } from './SidePanel';
 import { expectRevealedAboveFooter } from '../../stories/support/focusRoom';
+import {
+  expectPaddingWithoutScrollingSideways,
+  resolvedPixels,
+} from '../../stories/support/layerPadding';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Input } from './Input';
@@ -293,5 +298,63 @@ export const LowWindowInline: Story = {
     await expect(isSeen(page.getByRole('heading', { name: 'New action' }))).toBe(true);
     await expect(isSeen(page.getByRole('button', { name: 'Add the action' }))).toBe(true);
     await expect(isSeen(page.getByText(ACTION_GUIDANCE[0]!))).toBe(false);
+  },
+};
+
+/**
+ * SidePanel's padding is public: `--pharos-side-panel-padding-inline` and
+ * `--pharos-side-panel-padding-block`, `spacing.6` when unset, in both forms
+ * (`phone` captures the modal one). Here both are `spacing.4`; the pinned
+ * header and footer and the edge shadows follow it, so the body spans
+ * exactly the panel's width and never scrolls sideways.
+ */
+export const OwnPadding: Story = {
+  render: () => (
+    <SidePanel defaultOpen>
+      <div style={{ display: 'flex', minHeight: '24rem' }}>
+        <Report />
+        <SidePanelContent
+          style={
+            {
+              '--pharos-side-panel-padding-inline': 'var(--pharos-spacing-4)',
+              '--pharos-side-panel-padding-block': 'var(--pharos-spacing-4)',
+            } as CSSProperties
+          }
+        >
+          <SidePanelHeader>
+            <SidePanelTitle>New action</SidePanelTitle>
+            <SidePanelDescription>Add a step to the coaching plan.</SidePanelDescription>
+          </SidePanelHeader>
+          <p style={{ margin: 0 }}>Write the onboarding guide.</p>
+          <SidePanelFooter>
+            <SidePanelClose render={<Button intent="ghost">Cancel</Button>} />
+            <SidePanelClose render={<Button>Save</Button>} />
+          </SidePanelFooter>
+        </SidePanelContent>
+      </div>
+    </SidePanel>
+  ),
+  parameters: {
+    visual: { modes: { base: { width: 1200 }, phone: { width: 375 } } },
+  },
+  play: async ({ canvasElement }) => {
+    const room = resolvedPixels('var(--pharos-spacing-4)');
+    const page = within(canvasElement.ownerDocument.body);
+    // Inline beside the report on a wide screen; the modal Sheet on a phone.
+    const panel = await waitFor(function theOpenPanel() {
+      const found =
+        page.queryByRole('complementary', { name: 'New action' }) ??
+        page.queryByRole('dialog', { name: 'New action' });
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    if (panel.dataset.pharosMode === 'inline') {
+      await waitFor(() => expect(panel).not.toHaveAttribute('data-starting-style'));
+      const body = panel.querySelector<HTMLElement>('[data-pharos-slot="side-panel-body"]')!;
+      await expectPaddingWithoutScrollingSideways(body, { inline: room, block: room });
+      return;
+    }
+    await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+    await expectPaddingWithoutScrollingSideways(panel, { inline: room, block: room });
   },
 };

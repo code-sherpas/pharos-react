@@ -27,6 +27,7 @@ import {
   SidePanelTrigger,
   Textarea,
 } from '@code-sherpas/pharos-react';
+import { RecordingDialog } from '../components/RecordingDialog';
 
 const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
 type Priority = keyof typeof PRIORITIES;
@@ -102,7 +103,7 @@ export function ReportPage() {
                   </Button>
                 }
               />
-              <DialogContent>
+              <DialogContent className="report-scoring-dialog">
                 <DialogHeader>
                   <DialogTitle>How it was scored</DialogTitle>
                   <DialogDescription>
@@ -115,6 +116,7 @@ export function ReportPage() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            <RecordingDialog />
           </Card>
           <Card className="report-card">
             <h2>Coaching plan</h2>
@@ -128,7 +130,7 @@ export function ReportPage() {
           </Card>
         </main>
 
-        <SidePanelContent>
+        <SidePanelContent className="report-panel">
           <form className="report-form" onSubmit={addAction} noValidate>
             <SidePanelHeader>
               <SidePanelTitle>New action</SidePanelTitle>

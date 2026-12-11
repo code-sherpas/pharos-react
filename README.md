@@ -62,6 +62,22 @@ there — an iPhone's home bar and island — when your app fills the screen:
 Without `viewport-fit=cover` the browser keeps the page itself out of those
 areas.
 
+A layer's padding — `Dialog`, `AlertDialog`, `Sheet`, `SidePanel` — is set
+with its public custom properties, never with `padding`: the pinned header and
+footer and the edge shadows derive from the same value, so the panel never
+scrolls sideways.
+
+```css
+/* 16 px of room on a phone's full-screen dialog; spacing.6 (24 px) when unset. */
+.my-dialog[data-pharos-mode='fullscreen'] {
+  --pharos-dialog-padding-inline: var(--pharos-spacing-4);
+  --pharos-dialog-padding-block: var(--pharos-spacing-4);
+}
+```
+
+The same for `--pharos-alert-dialog-padding-*`, `--pharos-sheet-padding-*` and
+`--pharos-side-panel-padding-*`.
+
 ## Rules for consumers
 
 See [the rules for consumers](https://app.notion.com/p/4071751eee1081239c1efa6a8fdde525) in Notion (Programa Pharos), where Pharos keeps its documentation (decision D27).

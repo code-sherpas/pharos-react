@@ -49,13 +49,16 @@
  * box, which is what a sticky box is held within. Negative margins give back
  * the strip's height and the panel's gap (`spacing.4`), so they take no room
  * and nothing in the panel moves; negative inline margins cancel the panel's
- * padding (`spacing.6` plus the system's area on that side), so the shadow
- * spans the panel's full width, like the header and the footer. */
+ * padding on each side (`--layer-inset-left` / `-right`: the layer's padding
+ * plus the system's area there, the very sum the panel's padding is), so the
+ * shadow spans the panel's full width, like the header and the footer, and
+ * whatever padding the layer has, never more: wider, it would make the panel
+ * scroll sideways. */
 .inLayer {
   position: sticky;
   flex: none;
-  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right, 0px)));
-  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left, 0px)));
+  margin-right: calc(-1 * var(--layer-inset-right));
+  margin-left: calc(-1 * var(--layer-inset-left));
 }
 
 .inLayer.top {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
@@ -12,6 +13,10 @@ import {
 } from './Dialog';
 import { Badge } from './Badge';
 import { afterTheFocusIsPlaced, expectRevealedAboveFooter } from '../../stories/support/focusRoom';
+import {
+  expectPaddingWithoutScrollingSideways,
+  resolvedPixels,
+} from '../../stories/support/layerPadding';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Input } from './Input';
@@ -598,5 +603,114 @@ export const LowWindowWrappedInFormWithHiddenInputs: Story = {
     });
 
     await expectPinnedWithRoom(dialog, header, footer, 24);
+  },
+};
+
+/**
+ * The panel's padding is public: `--pharos-dialog-padding-inline` and
+ * `--pharos-dialog-padding-block`, `spacing.6` when unset. Here both are
+ * `spacing.4`, as a product may want on a phone's full-screen form (`phone`,
+ * where 24px leaves a field's help text too little room at 320px). The pinned
+ * header, the pinned footer and the edge shadows derive from the same value,
+ * so they span exactly the panel's width and it never scrolls sideways.
+ */
+export const OwnPadding: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogTrigger render={<Button>Join the pilot</Button>} />
+      <DialogContent
+        style={
+          {
+            '--pharos-dialog-padding-inline': 'var(--pharos-spacing-4)',
+            '--pharos-dialog-padding-block': 'var(--pharos-spacing-4)',
+          } as CSSProperties
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>Join the pilot programme</DialogTitle>
+          <DialogDescription>Read the terms before your workspace joins.</DialogDescription>
+        </DialogHeader>
+        {PILOT_TERMS.map(function term(text) {
+          return (
+            <p key={text} style={{ margin: 0, lineHeight: 1.6 }}>
+              {text}
+            </p>
+          );
+        })}
+        <DialogFooter>
+          <DialogClose render={<Button intent="ghost">Not now</Button>} />
+          <Button>Join the pilot</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+  parameters: {
+    visual: { modes: { base: { width: 1200 }, phone: { width: 375 } } },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: 'Join the pilot programme' });
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    const room = resolvedPixels('var(--pharos-spacing-4)');
+    await expectPaddingWithoutScrollingSideways(dialog, { inline: room, block: room });
+  },
+};
+
+/**
+ * With no padding at all (`0`), for content that paints itself to the
+ * panel's edges, such as a recording viewer: the player spans the whole
+ * width, and so do the header, the footer and the edge shadows — still no
+ * wider than the panel. The viewer keeps its own room around its title and
+ * actions.
+ */
+export const NoPadding: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogTrigger render={<Button>Watch the recording</Button>} />
+      <DialogContent
+        style={
+          {
+            '--pharos-dialog-padding-inline': '0px',
+            '--pharos-dialog-padding-block': '0px',
+          } as CSSProperties
+        }
+      >
+        <DialogHeader>
+          <div style={{ padding: 'var(--pharos-spacing-4)' }}>
+            <DialogTitle>Weekly review, 4 December</DialogTitle>
+          </div>
+        </DialogHeader>
+        <div
+          data-testid="player"
+          style={{ aspectRatio: '16 / 9', backgroundColor: 'var(--pharos-color-neutral-900)' }}
+        />
+        {PILOT_TERMS.map(function line(text) {
+          return (
+            <p key={text} style={{ margin: 0, paddingInline: 'var(--pharos-spacing-4)' }}>
+              {text}
+            </p>
+          );
+        })}
+        <DialogFooter>
+          <div style={{ padding: 'var(--pharos-spacing-4)' }}>
+            <DialogClose render={<Button intent="ghost">Close</Button>} />
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+  parameters: {
+    visual: { modes: { base: { width: 1200 }, phone: { width: 375 } } },
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('dialog', { name: 'Weekly review, 4 December' });
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    await expectPaddingWithoutScrollingSideways(dialog, { inline: 0, block: 0 });
+    // The player reaches both sides of the panel.
+    const player = page.getByTestId('player').getBoundingClientRect();
+    const box = dialog.getBoundingClientRect();
+    await expect(Math.abs(player.left - box.left)).toBeLessThan(0.5);
+    await expect(Math.abs(player.right - box.right)).toBeLessThan(0.5);
   },
 };
