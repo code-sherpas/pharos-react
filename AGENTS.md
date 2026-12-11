@@ -429,6 +429,20 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
   (desktop Chrome), and `consumer harness (playwright e2e) on desktop-safari`,
   `… on desktop-firefox`, `… on iphone` and `… on android`. Main's ruleset
   requires the five (see _Required checks_).
+- **A flaky flow fails the check.** In CI (`CI` set, as `pnpm test:e2e`
+  sets it) a flow that fails is run once more (`retries: 1`), and one that
+  passes only on that retry — Playwright calls it flaky — still fails its
+  profile's check (`failOnFlakyTests`, Playwright 1.52 and later); so does
+  the Next.js consumer's smoke in `rsc consumer (next build)`. An
+  intermittent failure is a defect that went unseen while the retry turned
+  it green. The record: the job's log lists the failed attempt with its
+  message (and any diagnostic the assertion carries) and ends in `1 flaky`;
+  the run's `playwright-report-<profile>[-minimum-peers]` artifact (or
+  `playwright-report-next-rsc`) is the HTML report, with both attempts and
+  the retry's trace. What to do: fix it as a reported error (the [Fixing
+  Reported Errors](https://github.com/code-sherpas/software-development-standards/blob/main/fixing-reported-errors.md)
+  standard) — reproduce it, find its cause, fix it where the rule is owned —
+  never by raising `retries`, skipping the flow or loosening its assertion.
 - **A flow is skipped only in a profile that cannot emulate what it needs**,
   and never fails there. Today:
   - the safe areas are reserved with Chromium's safe-area override (CDP), so
@@ -499,6 +513,11 @@ src/components/Dialog.stories.tsx` runs one engine and one file.
   for instance, a point probed with `elementFromPoint` lies inside the
   element's rounded corners, since Firefox's hit testing follows the curve and
   Chromium's does not.
+- **No retries.** Neither the story nor the visual projects retry a test
+  (Vitest's `retry` is left at its default, 0), so a story that fails once
+  fails its check, and the job's log carries the message. Do not add
+  `retry` to make an intermittent story pass: fix it as a reported error, as
+  a flaky flow of the harness is (see _Consumer harness_).
 
 ## Visual tests
 

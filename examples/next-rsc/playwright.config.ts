@@ -18,7 +18,11 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: isCI,
+  // A test that fails is tried once more, so the report shows both attempts,
+  // but one that passes only on the retry (flaky) still fails the check, as
+  // in examples/saas-demo.
   retries: isCI ? 1 : 0,
+  failOnFlakyTests: isCI,
   reporter: isCI ? [['html', { open: 'never' }], ['list']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
