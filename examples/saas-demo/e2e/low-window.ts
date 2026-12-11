@@ -330,3 +330,56 @@ export async function afterTheMadeUpMove(page: Page) {
   });
   await page.waitForTimeout(300);
 }
+
+/**
+ * Starts writing down, in the page, what the keys, the scroll, the mouse and
+ * the focus did, in order, so a flow that fails can say why
+ * ({@link sayWhatHappened}). «With the mouse resting where the account menu
+ * opens» fails in CI on the iPhone at 1038×485 in about one job in six (Sign
+ * out loses the focus) and has never failed on a workstation: this is how its
+ * next failure says which event took the focus.
+ */
+export function writeDownWhatHappens(page: Page): Promise<void> {
+  return page.evaluate(function startTheRecord() {
+    const record: string[] = [];
+    (window as unknown as { pharosE2eRecord: string[] }).pharosE2eRecord = record;
+    const start = performance.now();
+    function nameOf(node: EventTarget | null): string {
+      if (!(node instanceof Element)) return String(node);
+      const role = node.getAttribute('role') ?? node.nodeName.toLowerCase();
+      return `${role}«${node.textContent.trim().slice(0, 16)}»`;
+    }
+    function writeDown(event: Event) {
+      const at = Math.round(performance.now() - start);
+      const key = event instanceof KeyboardEvent ? ` ${event.key}` : '';
+      const where =
+        event instanceof MouseEvent
+          ? ` at ${event.clientX},${event.clientY} moved ${event.movementX},${event.movementY}`
+          : '';
+      const towards =
+        event instanceof MouseEvent && event.type === 'pointerleave'
+          ? ` → ${nameOf(event.relatedTarget)}`
+          : '';
+      record.push(`${at} ${event.type}${key} ${nameOf(event.target)}${where}${towards}`);
+    }
+    for (const type of [
+      'keydown',
+      'scroll',
+      'focusin',
+      'pointerover',
+      'pointerleave',
+      'pointermove',
+      'mousemove',
+    ]) {
+      document.addEventListener(type, writeDown, true);
+    }
+  });
+}
+
+/** What {@link writeDownWhatHappens} wrote down, one event a line. */
+export function sayWhatHappened(page: Page): Promise<string> {
+  return page.evaluate(function readTheRecord() {
+    const record = (window as unknown as { pharosE2eRecord?: string[] }).pharosE2eRecord;
+    return record === undefined ? 'nothing was written down' : record.join('\n');
+  });
+}
