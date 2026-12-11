@@ -264,6 +264,20 @@ describe('DropdownMenu', () => {
       await waitFor(() => expect(item('Beta')).toHaveFocus());
     });
 
+    // A busy Safari can send its made-up move before the frame that carries
+    // the `scroll` event of the scroll that brought it.
+    it('keeps the option when the content scrolled under a mouse the menu never saw move, before the scroll event', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      screen.getByRole('menu').scrollTop = 40;
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      expect(item('Delta')).toHaveFocus();
+    });
+
     it('takes a first move with movement as real, even after the page scrolled', async () => {
       const user = userEvent.setup();
       renderLongMenu();

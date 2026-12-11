@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 /**
  * Tells a real move of the mouse from the one Safari makes up when the content
@@ -21,6 +21,11 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
  * made-up one, and it gives the place. A move with movement is real, in any
  * browser: opening a layer can scroll the page, and Chrome's or Firefox's
  * first real move over it must still highlight.
+ *
+ * Whether the container scrolled is read from where it is scrolled to, not
+ * only from its `scroll` event: the event waits for the next frame, and a busy
+ * Safari can send its made-up move before that frame (seen in CI: the move
+ * 37 ms before the `scroll` event of the scroll that brought it).
  */
 export interface StationaryPointer {
   /** Whether this `mousemove` came from content moving under a still mouse. */
@@ -30,6 +35,42 @@ export interface StationaryPointer {
 interface PointerPlace {
   readonly x: number;
   readonly y: number;
+}
+
+interface ScrollOffset {
+  readonly top: number;
+  readonly left: number;
+}
+
+/** Where an element is scrolled to. */
+function scrollOffsetOf(element: Element): ScrollOffset {
+  return { top: element.scrollTop, left: element.scrollLeft };
+}
+
+/**
+ * Where the layer, everything in it and everything that holds it — the page
+ * included — are scrolled to as it opens.
+ */
+function scrollOffsetsAround(layer: Element): Map<Element, ScrollOffset> {
+  const offsets = new Map<Element, ScrollOffset>();
+  for (const element of layer.querySelectorAll('*')) {
+    offsets.set(element, scrollOffsetOf(element));
+  }
+  for (let element: Element | null = layer; element !== null; element = element.parentElement) {
+    offsets.set(element, scrollOffsetOf(element));
+  }
+  return offsets;
+}
+
+/** Whether `element`, or what holds it, is scrolled elsewhere than it was. */
+function scrolledSince(element: Element, offsets: ReadonlyMap<Element, ScrollOffset>): boolean {
+  for (let node: Element | null = element; node !== null; node = node.parentElement) {
+    const then = offsets.get(node);
+    if (then === undefined) continue;
+    const now = scrollOffsetOf(node);
+    if (now.top !== then.top || now.left !== then.left) return true;
+  }
+  return false;
 }
 
 /** Whether the browser reports no movement for this move (or none at all). */
@@ -47,10 +88,16 @@ const StationaryPointerContext = createContext<StationaryPointer>(NEVER_STATIONA
 
 /**
  * Follows the mouse for the items below it. Render it inside the layer's popup,
- * which is mounted only while the layer is open.
+ * which is mounted only while the layer is open, and hand it that popup.
  */
-export function StationaryPointerLayer({ children }: { children: ReactNode }) {
-  const stationaryPointer = useStationaryPointer();
+export function StationaryPointerLayer({
+  layer,
+  children,
+}: {
+  layer: HTMLElement | null;
+  children: ReactNode;
+}) {
+  const stationaryPointer = useStationaryPointer(layer);
   return (
     <StationaryPointerContext.Provider value={stationaryPointer}>
       {children}
@@ -90,25 +137,36 @@ export function useHighlightOnRealMovesOnly<Move extends BaseUIMouseMove>(
  * Follows the mouse while the component that calls it is mounted — render it
  * inside the layer's popup, so it follows only while the layer is open — and
  * judges each `mousemove` before the layer's items see it (a capture listener
- * on the document runs before React's).
+ * on the document runs before React's). `layer` is that popup: where it and
+ * what holds it are scrolled to as it opens is what a scroll is measured from.
  */
-export function useStationaryPointer(): StationaryPointer {
+export function useStationaryPointer(layer: HTMLElement | null): StationaryPointer {
   const stationaryMoves = useMemo(function createStationaryMoves() {
     return new WeakSet<Event>();
   }, []);
+  // Where everything was scrolled to as the layer opened, for a scroll whose
+  // event has not come yet.
+  const offsetsAtOpen = useRef<ReadonlyMap<Element, ScrollOffset>>(new Map());
+
+  useEffect(
+    function noteWhereEverythingIsScrolled() {
+      offsetsAtOpen.current = layer === null ? new Map() : scrollOffsetsAround(layer);
+    },
+    [layer],
+  );
 
   useEffect(
     function followThePointer() {
       let place: PointerPlace | null = null;
-      // What scrolled while the mouse's place was still unknown.
+      // What scrolled while the mouse's place was still unknown, by its event.
       const scrolledWhilePlaceUnknown = new Set<EventTarget>();
 
       function scrolledUnder(target: EventTarget | null): boolean {
-        if (!(target instanceof Node)) return false;
+        if (!(target instanceof Element)) return false;
         for (const scrolled of scrolledWhilePlaceUnknown) {
           if (scrolled instanceof Node && scrolled.contains(target)) return true;
         }
-        return false;
+        return scrolledSince(target, offsetsAtOpen.current);
       }
 
       function judgeMove(event: MouseEvent) {

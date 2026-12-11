@@ -6,6 +6,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import { StationaryPointerLayer, useHighlightOnRealMovesOnly } from '../lib/useStationaryPointer';
+import { usePopupRef } from '../lib/usePopupRef';
 import styles from './Select.module.css';
 
 /**
@@ -238,8 +239,10 @@ export function SelectContent({
   alignOffset = 0,
   className,
   children,
+  ref,
   ...rest
 }: SelectContentProps) {
+  const [popup, setPopupRef] = usePopupRef(ref);
   const collisionPadding = useSafeAreaCollisionPadding();
   return (
     <BaseSelect.Portal>
@@ -256,8 +259,9 @@ export function SelectContent({
           data-pharos-slot="select-content"
           className={cn(styles.content, className)}
           {...rest}
+          ref={setPopupRef}
         >
-          <StationaryPointerLayer>
+          <StationaryPointerLayer layer={popup}>
             <BaseSelect.List>{children}</BaseSelect.List>
           </StationaryPointerLayer>
         </BaseSelect.Popup>

@@ -14,6 +14,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../lib/cn';
 import { useSafeAreaCollisionPadding } from '../lib/useSafeAreaCollisionPadding';
 import { StationaryPointerLayer, useHighlightOnRealMovesOnly } from '../lib/useStationaryPointer';
+import { usePopupRef } from '../lib/usePopupRef';
 import styles from './Combobox.module.css';
 
 /**
@@ -357,8 +358,10 @@ export function ComboboxContent({
   alignOffset = 0,
   className,
   children,
+  ref,
   ...rest
 }: ComboboxContentProps) {
+  const [popup, setPopupRef] = usePopupRef(ref);
   const anchorContext = useContext(ComboboxAnchorContext);
   // Anchor to the chips control box in multi-select (see
   // ComboboxAnchorContext); single-select leaves this undefined so Base UI
@@ -380,8 +383,9 @@ export function ComboboxContent({
           data-pharos-slot="combobox-content"
           className={cn(styles.content, className)}
           {...rest}
+          ref={setPopupRef}
         >
-          <StationaryPointerLayer>{children}</StationaryPointerLayer>
+          <StationaryPointerLayer layer={popup}>{children}</StationaryPointerLayer>
         </BaseCombobox.Popup>
       </BaseCombobox.Positioner>
     </BaseCombobox.Portal>
