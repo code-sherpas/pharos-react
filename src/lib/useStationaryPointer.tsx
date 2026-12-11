@@ -12,8 +12,9 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'r
  * item under the mouse: the option reached with the arrows jumps away (ARIA
  * APG: a pointer that has not moved does not change the active item).
  *
- * WebKit's own `movementX` / `movementY` cannot tell the two apart (Playwright's
- * WebKit reports 0 for real moves too), so the pointer's place does: a move is
+ * The pointer's place tells the two apart, not WebKit's own `movementX` /
+ * `movementY` (Playwright 1.61.1's WebKit reported 0 for real moves too; Base UI
+ * 1.7 and later, which relies on it, makes this guard redundant): a move is
  * real when the mouse is somewhere other than where the last mouse event put
  * it. Before any mouse event since the layer opened, its place is unknown; then
  * a move with no movement onto an item whose container scrolled since is the

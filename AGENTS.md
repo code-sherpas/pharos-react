@@ -440,7 +440,10 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
   - Playwright cannot turn a mouse wheel in mobile WebKit, and a phone has
     none: the two flows about the wheel itself (`e2e/low-window.spec.ts`)
     skip `iphone`, and the flows that only need the content scrolled
-    (`scrollUntil`) scroll it there as a swipe leaves it.
+    (`scrollUntil`) scroll it there as a swipe leaves it;
+  - only WebKit makes up a mouse move when content scrolls under a still
+    mouse, so the contract of that move (`e2e/webkit-mouse.spec.ts`) runs in
+    `desktop-safari` and `iphone` only.
 
   The simulated on-screen keyboard (`e2e/on-screen-keyboard.ts`) runs in
   every profile. Any other skip is a decision to take with the maintainers,
@@ -459,9 +462,10 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
   Base UI 1.7 and later tells the move WebKit makes up when content scrolls
   under a still mouse from a real one by `movementX` / `movementY` alone
   (mui/base-ui#5265): the made-up one, at the same place, has none. Safari
-  gives every real move its movement; Playwright's WebKit does in 1.65.2 (the
-  version the lockfile pins), and 1.61.1 gave none to any move, so no real
-  move highlighted an option there (measured 2026-12-11 in the pinned
+  gives every real move its movement (the event's delta,
+  `Source/WebKit/Shared/mac/WebEventFactory.mm`); Playwright's WebKit does in
+  1.65.2 (the version the lockfile pins), and 1.61.1 gave none to any move, so
+  no real move highlighted an option there (measured 2026-12-11 in the pinned
   container). `e2e/webkit-mouse.spec.ts` holds Playwright's WebKit to it, so a
   release that goes back fails there first rather than in the flows that
   depend on it.
