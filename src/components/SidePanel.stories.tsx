@@ -311,8 +311,9 @@ export const LowWindowInline: Story = {
 export const OwnPadding: Story = {
   render: () => (
     <SidePanel defaultOpen>
+      {/* Only the panel: what it narrows is not what this story is about. */}
       <div style={{ display: 'flex', minHeight: '24rem' }}>
-        <Report />
+        <div style={{ flex: 1 }} />
         <SidePanelContent
           style={
             {
