@@ -335,9 +335,12 @@ export async function afterTheMadeUpMove(page: Page) {
  * Starts writing down, in the page, what the keys, the scroll, the mouse and
  * the focus did, in order, so a flow that fails can say why
  * ({@link sayWhatHappened}). «With the mouse resting where the account menu
- * opens» fails in CI on the iPhone at 1038×485 in about one job in six (Sign
- * out loses the focus) and has never failed on a workstation: this is how its
- * next failure says which event took the focus.
+ * opens» failed in CI on the iPhone at 1038×485 in about one job in six (Sign
+ * out lost the focus), never on a workstation; its record showed why: a busy
+ * Safari sent its made-up move before the `scroll` event of the scroll that
+ * brought it, and Pharos's guard waited for that event (now it reads the
+ * scroll position too). The record stays, so a next failure says which event
+ * took the focus.
  */
 export function writeDownWhatHappens(page: Page): Promise<void> {
   return page.evaluate(function startTheRecord() {
