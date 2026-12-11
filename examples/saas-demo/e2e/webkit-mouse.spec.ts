@@ -75,7 +75,7 @@ test('a real move of the mouse reports a movement, the one made up under a still
   expect(real.length, 'the real move reached the page').toBeGreaterThan(0);
   expect(real.every(hasMovement), 'every real move reports a movement').toBe(true);
 
-  // The arrow keys scroll the list under the still mouse.
+  // End scrolls the list under the still mouse.
   await page.keyboard.press('End');
   await afterTheMadeUpMove(page);
   const madeUp = (await movesSoFar(page)).slice(real.length);
