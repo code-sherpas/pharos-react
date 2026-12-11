@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
@@ -11,6 +12,10 @@ import {
   SheetClose,
 } from './Sheet';
 import { afterTheFocusIsPlaced, expectRevealedAboveFooter } from '../../stories/support/focusRoom';
+import {
+  expectPaddingWithoutScrollingSideways,
+  resolvedPixels,
+} from '../../stories/support/layerPadding';
 import { Button } from './Button';
 import { Badge } from './Badge';
 import { Checkbox } from './Checkbox';
@@ -749,4 +754,44 @@ export const LowWindowWrappedInForm: Story = {
   ),
   parameters: { visual: { modes: { 'landscape-phone': { width: 844 } } } },
   play: playPinnedInForm(24),
+};
+
+/**
+ * The Sheet's padding is public: `--pharos-sheet-padding-inline` and
+ * `--pharos-sheet-padding-block`, `spacing.6` when unset. Here both are
+ * `spacing.4`; the pinned header and footer and the edge shadows follow it,
+ * so they span exactly the panel's width and it never scrolls sideways.
+ */
+export const OwnPadding: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetTrigger render={<Button intent="secondary">Open</Button>} />
+      <SheetContent
+        side="right"
+        style={
+          {
+            '--pharos-sheet-padding-inline': 'var(--pharos-spacing-4)',
+            '--pharos-sheet-padding-block': 'var(--pharos-spacing-4)',
+          } as CSSProperties
+        }
+      >
+        <SheetHeader>
+          <SheetTitle>Edit profile</SheetTitle>
+          <SheetDescription>Make changes to your profile here.</SheetDescription>
+        </SheetHeader>
+        <p>Panel body content goes here.</p>
+        <SheetFooter>
+          <SheetClose render={<Button intent="ghost">Cancel</Button>} />
+          <SheetClose render={<Button>Save</Button>} />
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const sheet = await page.findByRole('dialog', { name: 'Edit profile' });
+    await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
+    const room = resolvedPixels('var(--pharos-spacing-4)');
+    await expectPaddingWithoutScrollingSideways(sheet, { inline: room, block: room });
+  },
 };

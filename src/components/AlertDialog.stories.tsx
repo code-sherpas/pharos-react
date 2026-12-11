@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import {
@@ -14,6 +14,10 @@ import {
 } from './AlertDialog';
 import { Badge } from './Badge';
 import { afterTheFocusIsPlaced } from '../../stories/support/focusRoom';
+import {
+  expectPaddingWithoutScrollingSideways,
+  resolvedPixels,
+} from '../../stories/support/layerPadding';
 import { Button } from './Button';
 
 /**
@@ -462,3 +466,43 @@ function cornersSeen(element: Element): boolean {
     return seen !== null && (seen === element || element.contains(seen));
   });
 }
+
+/**
+ * AlertDialog's padding is public too: `--pharos-alert-dialog-padding-inline`
+ * and `--pharos-alert-dialog-padding-block`, `spacing.6` when unset. Here
+ * both are `spacing.4`; the header, the footer and the edge shadows follow
+ * it, so the panel never scrolls sideways.
+ */
+export const OwnPadding: Story = {
+  render: () => (
+    <AlertDialog defaultOpen>
+      <AlertDialogTrigger render={<Button intent="destructive">Delete project</Button>} />
+      <AlertDialogContent
+        style={
+          {
+            '--pharos-alert-dialog-padding-inline': 'var(--pharos-spacing-4)',
+            '--pharos-alert-dialog-padding-block': 'var(--pharos-spacing-4)',
+          } as CSSProperties
+        }
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete project?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently removes the project and all of its data.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction intent="destructive">Delete</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await page.findByRole('alertdialog', { name: 'Delete project?' });
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    const room = resolvedPixels('var(--pharos-spacing-4)');
+    await expectPaddingWithoutScrollingSideways(dialog, { inline: room, block: room });
+  },
+};

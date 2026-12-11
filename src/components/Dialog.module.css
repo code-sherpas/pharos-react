@@ -115,10 +115,16 @@
   --layer-safe-right: 0px;
   --layer-safe-bottom: 0px;
   --layer-safe-left: 0px;
-  padding: calc(var(--pharos-spacing-6) + var(--layer-safe-top))
-    calc(var(--pharos-spacing-6) + var(--layer-safe-right))
-    calc(var(--pharos-spacing-6) + var(--layer-safe-bottom))
-    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
+  /* Its padding, the one source every full-width part derives from (see
+   * «Padding» below). */
+  --layer-padding-inline: var(--pharos-dialog-padding-inline, var(--pharos-spacing-6));
+  --layer-padding-block: var(--pharos-dialog-padding-block, var(--pharos-spacing-6));
+  --layer-inset-top: calc(var(--layer-padding-block) + var(--layer-safe-top));
+  --layer-inset-right: calc(var(--layer-padding-inline) + var(--layer-safe-right));
+  --layer-inset-bottom: calc(var(--layer-padding-block) + var(--layer-safe-bottom));
+  --layer-inset-left: calc(var(--layer-padding-inline) + var(--layer-safe-left));
+  padding: var(--layer-inset-top) var(--layer-inset-right) var(--layer-inset-bottom)
+    var(--layer-inset-left);
 
   background-color: var(--pharos-color-base-white);
   border-radius: var(--pharos-radius-lg);
@@ -139,6 +145,28 @@
 .content[data-ending-style] {
   opacity: 0;
   transform: translate(-50%, -50%) scale(0.96);
+}
+
+/* === Padding ===
+ * The panel's padding is public: `--pharos-dialog-padding-inline` and
+ * `--pharos-dialog-padding-block` (`--pharos-alert-dialog-padding-*` for
+ * AlertDialog), `spacing.6` when unset. A consumer sets them on the panel
+ * (its `className` or `style`) or on an ancestor such as `:root`, to a
+ * spacing token — `spacing.4` on a phone's full-screen form, 0 for a viewer
+ * that paints itself to the edges. Pharos only reads them and never declares
+ * them, so a declaration of the consumer's wins in any cascade layer.
+ * Everything that reaches the panel's edges derives from that one value plus
+ * the system's area on each edge (`--layer-inset-*`): the panel's padding, the
+ * pinned header and footer (which cancel it with negative margins), the room
+ * that replaces it before a header or after a footer, and the edge shadows.
+ * So none of them can be wider than the panel, and the panel never scrolls
+ * sideways. Setting the panel's `padding` itself is not supported: the parts
+ * that span its width would no longer match it. */
+
+/* AlertDialog shares the panel and takes its own padding. */
+.content[data-pharos-slot='alert-dialog-content'] {
+  --layer-padding-inline: var(--pharos-alert-dialog-padding-inline, var(--pharos-spacing-6));
+  --layer-padding-block: var(--pharos-alert-dialog-padding-block, var(--pharos-spacing-6));
 }
 
 /* === Pinned header and footer (every form) ===
@@ -225,7 +253,9 @@
   )::after {
   content: '';
   flex: none;
-  height: calc(var(--pharos-spacing-6) - var(--pharos-spacing-4) + var(--layer-spacer-safe, 0px));
+  height: calc(
+    max(0px, var(--layer-padding-block) - var(--pharos-spacing-4)) + var(--layer-spacer-safe, 0px)
+  );
 }
 
 /* Before the header the room grows by the top edge's safe area; after the
@@ -245,11 +275,10 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right)));
-  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left)));
-  padding: calc(var(--pharos-spacing-4) + var(--layer-safe-top))
-    calc(var(--pharos-spacing-6) + var(--layer-safe-right)) 0
-    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
+  margin-right: calc(-1 * var(--layer-inset-right));
+  margin-left: calc(-1 * var(--layer-inset-left));
+  padding: calc(var(--pharos-spacing-4) + var(--layer-safe-top)) var(--layer-inset-right) 0
+    var(--layer-inset-left);
   background-color: var(--pharos-color-base-white);
 }
 
@@ -277,7 +306,7 @@
   > .header:nth-child(
     1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
   ) {
-  padding-top: calc(var(--pharos-spacing-6) + var(--layer-safe-top));
+  padding-top: var(--layer-inset-top);
 }
 
 /* Where the gap above a header that does not come first is known to be the
@@ -306,11 +335,10 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin-right: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-right)));
-  margin-left: calc(-1 * (var(--pharos-spacing-6) + var(--layer-safe-left)));
-  padding: 0 calc(var(--pharos-spacing-6) + var(--layer-safe-right))
-    calc(var(--pharos-spacing-4) + var(--layer-safe-bottom))
-    calc(var(--pharos-spacing-6) + var(--layer-safe-left));
+  margin-right: calc(-1 * var(--layer-inset-right));
+  margin-left: calc(-1 * var(--layer-inset-left));
+  padding: 0 var(--layer-inset-right) calc(var(--pharos-spacing-4) + var(--layer-safe-bottom))
+    var(--layer-inset-left);
   background-color: var(--pharos-color-base-white);
 }
 
@@ -335,7 +363,7 @@
   > .footer:nth-last-child(
     1 of :not(input[type='hidden'], [hidden], script, style, template, [data-pharos-edge])
   ) {
-  padding-bottom: calc(var(--pharos-spacing-6) + var(--layer-safe-bottom));
+  padding-bottom: var(--layer-inset-bottom);
 }
 
 /* The same for a footer before something else, at the bottom edge. */
@@ -376,8 +404,8 @@
  * edge (inside its padding's system area) where there is none, or where
  * nothing is pinned. Offsets are from the panel's content box. */
 .content {
-  --layer-edge-top: calc(-1 * var(--pharos-spacing-6));
-  --layer-edge-bottom: calc(-1 * var(--pharos-spacing-6));
+  --layer-edge-top: calc(-1 * var(--layer-padding-block));
+  --layer-edge-bottom: calc(-1 * var(--layer-padding-block));
 }
 
 .content:has(.header) {
