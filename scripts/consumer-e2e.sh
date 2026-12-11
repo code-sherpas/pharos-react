@@ -91,7 +91,8 @@ check_pinned_versions() {
 run_in_container() {
   cd "$repo_root"
   export HUSKY=0 npm_config_update_notifier=false
-  # As CI: the built demo served with `vite preview`, one retry, no `.only`.
+  # As CI: the built demo served with `vite preview`, one retry that does not
+  # turn a flaky flow green, no `.only`.
   export CI=${CI:-true}
   # On PATH, because Playwright starts the demo's server with `pnpm preview`.
   # shellcheck source=scripts/container-pnpm.sh

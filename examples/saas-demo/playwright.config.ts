@@ -39,7 +39,13 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: isCI,
+  // In CI a flow that fails is tried once more, so the report shows both
+  // attempts — the failure with its message and trace, and the retry — but
+  // a flow that passes only on that retry (flaky) still fails the check:
+  // an intermittent failure is a failure to fix, not to hide (AGENTS.md,
+  // _Consumer harness_).
   retries: isCI ? 1 : 0,
+  failOnFlakyTests: isCI,
   reporter: isCI ? [['html', { open: 'never' }], ['list']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
