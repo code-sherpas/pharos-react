@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signIn, untilGrown } from './helpers';
+import { settle } from './low-window';
 
 // «Actions on an item», the Pharos pattern composed from Button and
 // DropdownMenu, on the detail of a Taxonomy element. Beside the title (the
@@ -218,7 +219,10 @@ test.describe('Actions on an item, on a phone (375 px)', () => {
     await ownView(page, 'Leaves silence')
       .actions.getByRole('button', { name: 'More actions' })
       .click();
-    await expect(page.getByRole('menu')).toBeVisible();
+    // axe judges what a person sees: the menu once its opening fade has
+    // ended. Run while it fades in, it measures the items' text blended with
+    // the page (seen in Firefox in CI: 2.57:1 at about 45 % opacity).
+    await settle(page.getByRole('menu'));
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
