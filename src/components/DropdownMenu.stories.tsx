@@ -11,6 +11,7 @@ import {
 } from './DropdownMenu';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { middleOf, sendSafarisMadeUpMove } from '../../stories/support/madeUpMove';
 
 /* Inline SVGs in the shape Lucide ships (24x24 viewBox, currentColor).
  * Pharos demos do not pull Lucide as a peer dep just for stories (D4
@@ -314,8 +315,7 @@ export const MouseRestingWhereItOpens: Story = {
     await waitFor(() => expect(first).toHaveFocus());
     const menu = page.getByRole('menu');
     await expect(menu.scrollTop).toBe(0);
-    const box = menu.getBoundingClientRect();
-    const mouse = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const mouse = middleOf(menu);
 
     const reached = page.getByRole('menuitem', { name: 'Project 30' });
     // The keys' step, and the scroll it brings, in one go: WebKit brings a
@@ -332,14 +332,3 @@ export const MouseRestingWhereItOpens: Story = {
     await expect(reached).toHaveAttribute('data-highlighted');
   },
 };
-
-/** What Safari sends to whatever lies under a mouse that stays still, once
- * the content under it has moved: no movement, at the place it rests. */
-function sendSafarisMadeUpMove(at: { x: number; y: number }) {
-  const under = document.elementFromPoint(at.x, at.y);
-  if (under === null) throw new Error(`nothing under the mouse at ${at.x},${at.y}`);
-  const where = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y };
-  under.dispatchEvent(new PointerEvent('pointerover', where));
-  under.dispatchEvent(new PointerEvent('pointermove', where));
-  under.dispatchEvent(new MouseEvent('mousemove', where));
-}
