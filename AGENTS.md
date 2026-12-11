@@ -432,11 +432,11 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
 - **A flaky flow fails the check.** In CI (`CI` set, as `pnpm test:e2e`
   sets it) a flow that fails is run once more (`retries: 1`), and one that
   passes only on that retry — Playwright calls it flaky — still fails its
-  profile's check (`failOnFlakyTests`, Playwright 1.52 and later); so does
-  the Next.js consumer's smoke in `rsc consumer (next build)`. An
-  intermittent failure is a defect that went unseen while the retry turned
-  it green. The record: the job's log lists the failed attempt with its
-  message (and any diagnostic the assertion carries) and ends in `1 flaky`;
+  profile's check (`failOnFlakyTests`); so does the Next.js consumer's smoke
+  in `rsc consumer (next build)`. An intermittent failure is a defect that
+  went unseen while the retry turned it green. The record: the job's log
+  lists the failed attempt with its message (and any diagnostic the
+  assertion carries), and its summary counts `N flaky` and names each flow;
   the run's `playwright-report-<profile>[-minimum-peers]` artifact (or
   `playwright-report-next-rsc`) is the HTML report, with both attempts and
   the retry's trace. What to do: fix it as a reported error (the [Fixing
@@ -600,7 +600,8 @@ engine has its own references, never compared with another engine's.
   `states` get no state captures: ask for them where the component has a
   hover or focus style worth guarding. `threshold` (0–1) replaces the global
   0.01 for that story only — raising it lets real changes through, so only
-  for a story that cannot be made stable otherwise. `ignore` lists CSS
+  for a story that cannot be made stable otherwise (a capture is never
+  retried either: see _Story tests_, _No retries_). `ignore` lists CSS
   selectors whose elements are painted over with flat magenta in every
   capture: what they show may change, their size and position still count,
   and each selector must match something. Adding or changing `ignore`
