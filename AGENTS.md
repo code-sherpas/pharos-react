@@ -455,6 +455,16 @@ every browser on iOS) and `android` (a Pixel 7 in Chromium).
   leaving the page's last control (Firefox keeps the focus there), and it
   compares positions to within half a pixel (`expectUnmoved`; WebKit can
   place a pinned edge 0.09 px off).
+- **The resting-mouse flows rely on Playwright's WebKit reporting movement.**
+  Base UI 1.7 and later tells the move WebKit makes up when content scrolls
+  under a still mouse from a real one by `movementX` / `movementY` alone
+  (mui/base-ui#5265): the made-up one, at the same place, has none. Safari
+  gives every real move its movement; Playwright's WebKit does in 1.65.2 (the
+  version the lockfile pins), and 1.61.1 gave none to any move, so no real
+  move highlighted an option there (measured 2026-12-11 in the pinned
+  container). `e2e/webkit-mouse.spec.ts` holds Playwright's WebKit to it, so a
+  release that goes back fails there first rather than in the flows that
+  depend on it.
 - **Not part of `pnpm test` nor `release.yml`**: browser-e2e flakiness must
   never gate an npm publish — same rule as the story tests.
 
