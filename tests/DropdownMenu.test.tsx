@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -140,6 +141,22 @@ describe('DropdownMenu', () => {
     expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
   });
 
+  it('still hands the consumer its ref to the menu', async () => {
+    const user = userEvent.setup();
+    const menuRef = createRef<HTMLDivElement>();
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+        <DropdownMenuContent ref={menuRef}>
+          <DropdownMenuItem>Edit</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    const menu = await screen.findByRole('menu');
+    expect(menuRef.current).toBe(menu);
+  });
+
   it('renders a group with an accessible label', async () => {
     const user = userEvent.setup();
     render(
@@ -193,9 +210,9 @@ describe('DropdownMenu', () => {
   // Safari's event need a browser: examples/saas-demo's e2e/low-window.spec.ts
   // drives them in every profile.
   describe('with the mouse resting over the menu', () => {
-    function renderLongMenu(onMouseMove?: () => void) {
+    function renderLongMenu(onMouseMove?: () => void, modal?: boolean) {
       render(
-        <DropdownMenu>
+        <DropdownMenu modal={modal}>
           <DropdownMenuTrigger>Workspace</DropdownMenuTrigger>
           <DropdownMenuContent>
             {['Alpha', 'Beta', 'Gamma', 'Delta'].map(function workspaceItem(name) {
@@ -264,6 +281,20 @@ describe('DropdownMenu', () => {
       await waitFor(() => expect(item('Beta')).toHaveFocus());
     });
 
+    // A busy Safari can send its made-up move before the frame that carries
+    // the `scroll` event of the scroll that brought it.
+    it('keeps the option when the content scrolled under a mouse the menu never saw move, before the scroll event', async () => {
+      const user = userEvent.setup();
+      renderLongMenu();
+      await openWithTheKeyboard(user);
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      await waitFor(() => expect(item('Delta')).toHaveFocus());
+
+      screen.getByRole('menu').scrollTop = 40;
+      fireEvent.mouseMove(item('Beta'), { clientX: 40, clientY: 60 });
+      expect(item('Delta')).toHaveFocus();
+    });
+
     it('takes a first move with movement as real, even after the page scrolled', async () => {
       const user = userEvent.setup();
       renderLongMenu();
@@ -321,6 +352,23 @@ describe('DropdownMenu', () => {
       } finally {
         addListener.mockRestore();
         removeListener.mockRestore();
+      }
+    });
+
+    // A scroll counts from where things were as the menu opened: a page
+    // scrolled before is no reason to doubt the mouse's first move. (A modal
+    // menu's scroll lock moves the page's scroll as it opens, which counts.)
+    it('highlights the option under the mouse on its first move when the page had scrolled before the menu opened', async () => {
+      const user = userEvent.setup();
+      document.documentElement.scrollTop = 120;
+      try {
+        renderLongMenu(undefined, false);
+        await openWithTheKeyboard(user);
+
+        fireEvent.mouseMove(item('Gamma'), { clientX: 40, clientY: 60 });
+        await waitFor(() => expect(item('Gamma')).toHaveFocus());
+      } finally {
+        document.documentElement.scrollTop = 0;
       }
     });
 

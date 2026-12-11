@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   Select,
   SelectTrigger,
@@ -12,6 +13,12 @@ import {
 } from './Select';
 import { IconButton } from './IconButton';
 import { LanguagesIcon } from '../icons/LanguagesIcon';
+import {
+  middleOf,
+  nextFrame,
+  scrollerOf,
+  sendSafarisMadeUpMove,
+} from '../../stories/support/madeUpMove';
 
 /**
  * `Select` is the **listbox** half of the selection family (Decision D17):
@@ -220,4 +227,64 @@ export const Disabled: Story = {
       </SelectContent>
     </Select>
   ),
+};
+
+const MANY_OPTIONS = Array.from({ length: 40 }, function optionName(_, index) {
+  return `Option ${index + 1}`;
+});
+
+/** The mouse rests where the listbox opens and has not moved since: the
+ * listbox never saw it. The keys move the focus down the options, the list
+ * scrolls them under the still mouse, and Safari sends a `mousemove` with no
+ * movement to the option now under it — on a busy machine before the
+ * `scroll` event, which waits for the next frame. That move does not take
+ * the option the keys reached; only a real move of the mouse does (ARIA APG
+ * listbox). The play function sends Safari's move itself, right after the
+ * scroll, in every engine: the order a busy Safari gives. */
+export const MouseRestingWhereItOpens: Story = {
+  parameters: {
+    // A behaviour, not a look: OpenListbox and LongOptions capture the list.
+    visual: { disable: true },
+  },
+  render: () => (
+    <Select>
+      <SelectTrigger aria-label="Option">
+        <SelectValue placeholder="Pick an option" />
+      </SelectTrigger>
+      <SelectContent>
+        {MANY_OPTIONS.map(function optionItem(name) {
+          return (
+            <SelectItem key={name} value={name}>
+              {name}
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    canvas.getByRole('combobox', { name: 'Option' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const first = await page.findByRole('option', { name: 'Option 1' });
+    await waitFor(() => expect(first).toHaveFocus());
+    const list = scrollerOf(first);
+    await expect(list.scrollTop).toBe(0);
+    const mouse = middleOf(list);
+
+    const reached = page.getByRole('option', { name: 'Option 30' });
+    // The keys' step, and the scroll it brings, in one go: WebKit brings a
+    // focused option into view later than `focus()` returns.
+    reached.focus({ preventScroll: true });
+    reached.scrollIntoView({ block: 'nearest' });
+    const scrolled = list.scrollTop;
+    sendSafarisMadeUpMove(mouse);
+    await expect(scrolled).toBeGreaterThan(0);
+
+    await nextFrame();
+    await nextFrame();
+    await expect(reached).toHaveFocus();
+    await expect(reached).toHaveAttribute('data-highlighted');
+  },
 };

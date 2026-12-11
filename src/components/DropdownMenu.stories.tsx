@@ -11,6 +11,7 @@ import {
 } from './DropdownMenu';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { middleOf, nextFrame, sendSafarisMadeUpMove } from '../../stories/support/madeUpMove';
 
 /* Inline SVGs in the shape Lucide ships (24x24 viewBox, currentColor).
  * Pharos demos do not pull Lucide as a peer dep just for stories (D4
@@ -212,15 +213,6 @@ export const Sides: Story = {
   ),
 };
 
-/** Resolves on the browser's next animation frame. */
-function nextFrame(): Promise<void> {
-  return new Promise(function onNextFrame(resolve) {
-    requestAnimationFrame(function frameArrived() {
-      resolve();
-    });
-  });
-}
-
 /* More projects than any window shows at once: what a low window — a phone
  * held sideways, a small laptop window — does to every menu. */
 const PROJECTS = Array.from({ length: 40 }, function projectName(_, index) {
@@ -287,5 +279,47 @@ export const LowWindow: Story = {
       expect(box.top).toBeGreaterThanOrEqual(Math.floor(visible.top));
       expect(box.bottom).toBeLessThanOrEqual(Math.ceil(visible.bottom));
     });
+  },
+};
+
+/** The mouse rests where the menu opens and has not moved since: the menu
+ * never saw it. The keys move the focus down the options, the menu scrolls
+ * them under the still mouse, and Safari sends a `mousemove` with no movement
+ * to the option now under it — on a busy machine before the `scroll` event,
+ * which waits for the next frame. That move does not take the option the
+ * keys reached; only a real move of the mouse does (ARIA APG menu). The play
+ * function sends Safari's move itself, right after the scroll, in every
+ * engine: the order a busy Safari gives. */
+export const MouseRestingWhereItOpens: Story = {
+  parameters: {
+    layout: 'fullscreen',
+    // A behaviour, not a look: LowWindow captures the scrolled menu.
+    visual: { disable: true },
+  },
+  render: LowWindow.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    canvas.getByRole('button', { name: 'Move to project' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const first = await page.findByRole('menuitem', { name: 'Project 1' });
+    await waitFor(() => expect(first).toHaveFocus());
+    const menu = page.getByRole('menu');
+    await expect(menu.scrollTop).toBe(0);
+    const mouse = middleOf(menu);
+
+    const reached = page.getByRole('menuitem', { name: 'Project 30' });
+    // The keys' step, and the scroll it brings, in one go: WebKit brings a
+    // focused option into view later than `focus()` returns.
+    reached.focus({ preventScroll: true });
+    reached.scrollIntoView({ block: 'nearest' });
+    const scrolled = menu.scrollTop;
+    sendSafarisMadeUpMove(mouse);
+    await expect(scrolled).toBeGreaterThan(0);
+
+    await nextFrame();
+    await nextFrame();
+    await expect(reached).toHaveFocus();
+    await expect(reached).toHaveAttribute('data-highlighted');
   },
 };

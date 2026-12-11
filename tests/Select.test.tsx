@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import {
   Select,
   SelectTrigger,
@@ -369,6 +369,20 @@ describe('Select with the mouse resting over the listbox', () => {
     expect(option('Public')).toHaveFocus();
   });
 
+  // A busy Safari can send its made-up move before the frame that carries the
+  // `scroll` event of the scroll that brought it.
+  it('keeps the option when the options scrolled under a mouse the listbox never saw move, before the scroll event', async () => {
+    const user = userEvent.setup();
+    renderOptions();
+    await openWithTheKeyboard(user);
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await waitFor(() => expect(option('Public')).toHaveFocus());
+
+    screen.getByRole('listbox').scrollTop = 40;
+    moveTo(option('Organization'), 40, 60);
+    expect(option('Public')).toHaveFocus();
+  });
+
   it('takes a first move with movement as real, even after the page scrolled', async () => {
     const user = userEvent.setup();
     renderOptions();
@@ -379,6 +393,25 @@ describe('Select with the mouse resting over the listbox', () => {
     fireEvent.scroll(document);
     moveTo(option('Organization'), 40, 60, 5);
     await waitFor(() => expect(option('Organization')).toHaveFocus());
+  });
+
+  it('still hands the consumer its ref to the listbox panel', async () => {
+    const user = userEvent.setup();
+    const panelRef = createRef<HTMLDivElement>();
+    render(
+      <Select>
+        <SelectTrigger aria-label="Visibility">
+          <SelectValue placeholder="Select visibility" />
+        </SelectTrigger>
+        <SelectContent ref={panelRef}>
+          <SelectItem value="Private">Private</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+    await openWithTheKeyboard(user);
+    expect(panelRef.current).not.toBeNull();
+    expect(panelRef.current).toHaveAttribute('data-pharos-slot', 'select-content');
+    expect(panelRef.current).toContainElement(option('Private'));
   });
 
   it('still hands every move to the option’s own onMouseMove', async () => {

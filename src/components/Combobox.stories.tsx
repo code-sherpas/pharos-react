@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import {
+  middleOf,
+  nextFrame,
+  scrollerOf,
+  sendSafarisMadeUpMove,
+} from '../../stories/support/madeUpMove';
 import {
   Combobox,
   ComboboxControl,
@@ -280,4 +286,62 @@ export const Sizes: Story = {
       ))}
     </div>
   ),
+};
+
+const MANY_RESULTS = Array.from({ length: 40 }, function resultName(_, index) {
+  return `Result ${index + 1}`;
+});
+
+/** The mouse rests where the list opens and has not moved since: the list
+ * never saw it. The list scrolls its results under the still mouse, and
+ * Safari sends a `mousemove` with no movement to the result now under it —
+ * on a busy machine before the `scroll` event, which waits for the next
+ * frame. That move does not take the result the keys reached; only a real
+ * move of the mouse does (ARIA APG combobox), and the focus stays in the
+ * field. The play function scrolls the list and sends Safari's move itself,
+ * in one go, in every engine: the order a busy Safari gives. */
+export const MouseRestingWhereItOpens: Story = {
+  parameters: {
+    // A behaviour, not a look: OpenList and LongOptions capture the list.
+    visual: { disable: true },
+  },
+  render: () => (
+    <Combobox items={MANY_RESULTS}>
+      <ComboboxControl>
+        <ComboboxInput placeholder="Search…" aria-label="Result" />
+        <ComboboxTrigger aria-label="Open" />
+      </ComboboxControl>
+      <ComboboxContent>
+        <ComboboxList>
+          {(item: string) => (
+            <ComboboxItem key={item} value={item}>
+              {item}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const field = canvas.getByRole('combobox', { name: 'Result' });
+    field.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const reached = await page.findByRole('option', { name: 'Result 1' });
+    await waitFor(() => expect(reached).toHaveAttribute('data-highlighted'));
+    const list = scrollerOf(reached);
+    await expect(list.scrollTop).toBe(0);
+    const mouse = middleOf(list);
+
+    list.scrollTop += 4 * reached.getBoundingClientRect().height;
+    const scrolled = list.scrollTop;
+    sendSafarisMadeUpMove(mouse);
+    await expect(scrolled).toBeGreaterThan(0);
+
+    await nextFrame();
+    await nextFrame();
+    await expect(reached).toHaveAttribute('data-highlighted');
+    await expect(field).toHaveFocus();
+  },
 };
