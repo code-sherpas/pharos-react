@@ -11,7 +11,7 @@ import {
 } from './DropdownMenu';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
-import { middleOf, sendSafarisMadeUpMove } from '../../stories/support/madeUpMove';
+import { middleOf, nextFrame, sendSafarisMadeUpMove } from '../../stories/support/madeUpMove';
 
 /* Inline SVGs in the shape Lucide ships (24x24 viewBox, currentColor).
  * Pharos demos do not pull Lucide as a peer dep just for stories (D4
@@ -212,15 +212,6 @@ export const Sides: Story = {
     </div>
   ),
 };
-
-/** Resolves on the browser's next animation frame. */
-function nextFrame(): Promise<void> {
-  return new Promise(function onNextFrame(resolve) {
-    requestAnimationFrame(function frameArrived() {
-      resolve();
-    });
-  });
-}
 
 /* More projects than any window shows at once: what a low window — a phone
  * held sideways, a small laptop window — does to every menu. */
