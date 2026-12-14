@@ -32,7 +32,7 @@ importers:
         version: 5.3.1
       '@fontsource/outfit':
         specifier: ^5.2.8
-        version: 5.3.0
+        version: 5.3.1
       '@storybook/addon-a11y':
         specifier: ^10.6.2
         version: 10.6.2(storybook@10.6.2(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -183,7 +183,7 @@ importers:
         version: 5.3.1
       '@fontsource/outfit':
         specifier: ^5.2.8
-        version: 5.3.0
+        version: 5.3.1
       lucide-react:
         specifier: ^1.24.0
         version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
@@ -777,8 +777,8 @@ packages:
   '@fontsource/inter@5.3.1':
     resolution: {integrity: sha512-RaUCOltVCcHt10SO6RK5+93r+TfQkvgqZNetztdxEfEwb/+nLNGrDryDKg3giaDv5w5b9jL3WGFh4PIBUHhRHw==}
 
-  '@fontsource/outfit@5.3.0':
-    resolution: {integrity: sha512-0AVHzTTVJSxWDOxPKSfMeHhZeBFDU3cmgrcOb76ZEyhGo0+xgyG3GsLF3h9+X8w0IX7G4jzjJgFQEBiWdX6VgA==}
+  '@fontsource/outfit@5.3.1':
+    resolution: {integrity: sha512-lawNhYEgHNDe6Bm99TPkCOa/rzVN19NAbU5NlM4wo04xpNBI1tguR2kdlRR0v8AldQbgBPyZN5Z9DequdfbVxA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4039,7 +4039,7 @@ snapshots:
 
   '@fontsource/inter@5.3.1': {}
 
-  '@fontsource/outfit@5.3.0': {}
+  '@fontsource/outfit@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
