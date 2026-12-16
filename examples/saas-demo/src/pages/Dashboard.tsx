@@ -10,6 +10,10 @@ import {
   CardTitle,
   ScrollArea,
   Separator,
+  Stat,
+  StatGroup,
+  StatLabel,
+  StatValue,
 } from '@code-sherpas/pharos-react';
 import { MEMBERS, PROJECT_TOPICS, initials, type ActivityEntry } from '../data';
 import { InviteDialog, type SentInvite } from '../components/InviteDialog';
@@ -25,6 +29,17 @@ interface DashboardPageProps {
   /** Records an invite the person sent, at the end of the activity. */
   onInvite: (invite: SentInvite) => void;
 }
+
+/** Figures as the page's locale writes them, the way a consumer formats a `StatValue`. */
+const formatCount = new Intl.NumberFormat('en').format;
+
+/** The plural category of a figure in the page's locale, as a message format picks it. */
+const pluralOf = new Intl.PluralRules('en').select.bind(new Intl.PluralRules('en')) as (
+  count: number,
+) => 'one' | 'other';
+
+/** What the team's size counts, by plural category (English has two). */
+const MEMBERS_LABEL = { one: 'member', other: 'members' } as const;
 
 function memberName(memberId: string): string {
   return MEMBERS.find((member) => member.id === memberId)?.name ?? 'A former member';
@@ -66,7 +81,9 @@ function ActivityEntryItem({ entry, canOpenMember, onNavigate }: ActivityEntryPr
 }
 
 /**
- * Overview screen: stat Cards with status Badges, the projects' topic tags in
+ * Overview screen: Cards whose figures are Pharos Stats — one with a status
+ * Badge, a StatGroup of open tasks, and the team's size as a Stat that links
+ * to the team — the projects' topic tags in
  * the brand accent (content identity, not state), an AvatarGroup of the team,
  * and the team's recent activity in a zone of fixed height that scrolls inside
  * it (ScrollArea), each name a link to the member's page for whoever may open
@@ -96,10 +113,15 @@ export function DashboardPage({
         <Card>
           <CardHeader>
             <CardTitle>Projects</CardTitle>
-            <CardDescription>Active this quarter</CardDescription>
           </CardHeader>
           <CardContent>
-            <span className="stat">3</span> <Badge variant="success">On track</Badge>
+            <div className="stat-with-status">
+              <Stat>
+                <StatValue>{formatCount(3)}</StatValue>
+                <StatLabel>active this quarter</StatLabel>
+              </Stat>
+              <Badge variant="success">On track</Badge>
+            </div>
             <ul className="project-topics" aria-label="Project topics">
               <li>
                 <Badge variant="accent">Q3 plan</Badge>
@@ -115,20 +137,34 @@ export function DashboardPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Open tasks</CardTitle>
+            <CardTitle id="open-tasks-title">Open tasks</CardTitle>
             <CardDescription>Across all projects</CardDescription>
           </CardHeader>
           <CardContent>
-            <span className="stat">12</span> <Badge variant="warning">4 due soon</Badge>
+            <StatGroup aria-labelledby="open-tasks-title">
+              <Stat>
+                <StatValue>{formatCount(12)}</StatValue>
+                <StatLabel>open</StatLabel>
+              </Stat>
+              <Stat>
+                <StatValue>{formatCount(4)}</StatValue>
+                <StatLabel>due this week</StatLabel>
+              </Stat>
+            </StatGroup>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle>Team</CardTitle>
-            <CardDescription>{MEMBERS.length} members</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="team-content">
+            {/* The count leads to what it counts: the team's list, through the
+                app's router link, the way a consumer hands it to `render`. */}
+            <Stat render={<TeamLink to={{ kind: 'list' }} onNavigate={onNavigate} />}>
+              <StatValue>{formatCount(MEMBERS.length)}</StatValue>
+              <StatLabel>{MEMBERS_LABEL[pluralOf(MEMBERS.length)]}</StatLabel>
+            </Stat>
             <AvatarGroup max={3}>
               {MEMBERS.map((m) => (
                 <Avatar key={m.id} aria-label={m.name}>

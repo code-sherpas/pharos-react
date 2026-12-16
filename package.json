@@ -114,6 +114,10 @@
       "types": "./dist/components/Spinner.d.ts",
       "import": "./dist/components/Spinner.js"
     },
+    "./Stat": {
+      "types": "./dist/components/Stat.d.ts",
+      "import": "./dist/components/Stat.js"
+    },
     "./Switch": {
       "types": "./dist/components/Switch.d.ts",
       "import": "./dist/components/Switch.js"

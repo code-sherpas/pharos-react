@@ -270,6 +270,8 @@ export type {
   AlertActionProps,
   AlertVariant,
 } from './components/Alert';
+export { Stat, StatValue, StatLabel, StatGroup } from './components/Stat';
+export type { StatProps, StatValueProps, StatLabelProps, StatGroupProps } from './components/Stat';
 export { ToastProvider, Toaster, useToast } from './components/Toast';
 export type {
   ToastProviderProps,
