@@ -156,9 +156,17 @@ body {
   border-block-end: 1px solid var(--pharos-color-neutral-200);
 }
 
-.stat {
-  font-size: 1.75rem;
-  font-weight: 700;
+.stat-with-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--pharos-spacing-2, 0.5rem) var(--pharos-spacing-3, 0.75rem);
+}
+
+.team-content {
+  display: grid;
+  justify-items: start;
+  gap: var(--pharos-spacing-3, 0.75rem);
 }
 
 .project-topics {

@@ -109,6 +109,10 @@ import {
   BreadcrumbText,
   BreadcrumbPage,
   BreadcrumbSeparator,
+  Stat,
+  StatValue,
+  StatLabel,
+  StatGroup,
   cn,
   type ButtonProps,
   type IconButtonProps,
@@ -156,6 +160,10 @@ import {
   type BreadcrumbTextProps,
   type BreadcrumbPageProps,
   type BreadcrumbSeparatorProps,
+  type StatProps,
+  type StatValueProps,
+  type StatLabelProps,
+  type StatGroupProps,
 } from '../dist/index.js';
 
 // (2) Deep-import subpaths (#80): each component's primary symbol (and a type
@@ -206,6 +214,12 @@ import {
   ToggleGroupItem as ToggleGroupItemDeep,
 } from '../dist/components/ToggleGroup.js';
 import { TreeView as TreeViewDeep } from '../dist/components/TreeView.js';
+import {
+  Stat as StatDeep,
+  StatValue as StatValueDeep,
+  StatLabel as StatLabelDeep,
+  StatGroup as StatGroupDeep,
+} from '../dist/components/Stat.js';
 
 // A couple of representative typed prop checks (surface shape, not just names).
 const _buttonProps: ButtonProps = { intent: 'primary', size: 'md' };
@@ -233,6 +247,9 @@ const _breadcrumbLinkProps: BreadcrumbLinkProps = { render: createElement('a', {
 // While it overflows the zone is a region: its name is required.
 const _scrollAreaProps: ScrollAreaProps = { 'aria-label': 'Brief summary' };
 const _alertDialogActionProps: AlertDialogActionProps = { intent: 'destructive' };
+// The list of figures must be named; `render` makes a Stat a link to what it counts.
+const _statGroupProps: StatGroupProps = { 'aria-labelledby': 'hosting' };
+const _statProps: StatProps = { render: createElement('a', { href: '/lessons' }) };
 const _buttonPropsDeep: ButtonPropsDeep = { intent: 'secondary' };
 
 // Type-level presence guard for the remaining public prop types (referencing
@@ -268,6 +285,8 @@ export type _PublicPropTypes = [
   BreadcrumbTextProps,
   BreadcrumbPageProps,
   BreadcrumbSeparatorProps,
+  StatValueProps,
+  StatLabelProps,
 ];
 
 // Touch every binding so nothing is flagged as unused (surface presence check).
@@ -408,6 +427,16 @@ export const _smoke = [
   BreadcrumbPageDeep,
   _breadcrumbProps,
   _breadcrumbLinkProps,
+  Stat,
+  StatValue,
+  StatLabel,
+  StatGroup,
+  StatDeep,
+  StatValueDeep,
+  StatLabelDeep,
+  StatGroupDeep,
+  _statGroupProps,
+  _statProps,
   _buttonProps,
   _iconButtonProps,
   _badgeProps,

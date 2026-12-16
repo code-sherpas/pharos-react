@@ -1,0 +1,102 @@
+/* Stat.module.css
+ *
+ * Per-component CSS Modules definition (Decision D9). Hashed into
+ * `dist/styles.css`. A quantity as typography, with no box of its own: the
+ * figure large, semibold and in tabular digits, and what it counts under it
+ * at body size (D3) in the secondary text colour. Several in a group sit in a
+ * row that wraps. Nothing is cut at any width down to 320 px (WCAG 1.4.10).
+ *
+ * A `Stat` that is a link or a button is seablue, as interaction is in
+ * Pharos, with its label underlined, so it is told from text by more than
+ * colour (WCAG 1.4.1); focus is Pharos's one shared ring.
+ * Logical properties only, so it follows the writing direction.
+ */
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--pharos-spacing-4) var(--pharos-spacing-8);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An item can be as wide as the row and no wider: a long figure or label
+ * wraps inside it rather than pushing the page sideways. */
+.item {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pharos-spacing-0-5);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-family: var(--pharos-font-family-sans);
+  color: var(--pharos-color-neutral-900);
+}
+
+.value {
+  display: block;
+  font-size: var(--pharos-font-size-2xl);
+  font-weight: var(--pharos-font-weight-semibold);
+  line-height: var(--pharos-font-line-height-tight);
+  letter-spacing: var(--pharos-font-letter-spacing-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  display: block;
+  font-size: var(--pharos-font-size-sm);
+  font-weight: var(--pharos-font-weight-regular);
+  line-height: 1.43; /* 14 / 20, D3 */
+  color: var(--pharos-color-neutral-600);
+}
+
+/* ---------- A Stat that leads to what it counts ---------- */
+
+/* A `<button>` drops the platform's look; an `<a>` its default colour. */
+.stat:is(a[href], button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pharos-radius-sm);
+  background: none;
+  font: inherit;
+  font-family: var(--pharos-font-family-sans);
+  color: var(--pharos-color-primary-600);
+  text-decoration: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.stat:is(a[href], button) .label {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.stat:is(a[href], button):hover {
+  color: var(--pharos-color-primary-700);
+}
+
+.stat:is(a[href], button):active {
+  color: var(--pharos-color-primary-800);
+}
+
+/* The ring every Pharos control shows: a white halo, then primary-600. */
+.stat:is(a[href], button):focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--pharos-color-base-white),
+    0 0 0 4px var(--pharos-color-primary-600);
+}

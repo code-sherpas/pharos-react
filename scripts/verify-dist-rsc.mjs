@@ -41,6 +41,7 @@ const CLIENT = [
   'Select',
   'Sheet',
   'SidePanel',
+  'Stat',
   'Switch',
   'TreeView',
 ];
