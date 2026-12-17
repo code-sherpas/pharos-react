@@ -316,6 +316,15 @@ function pressWithAPointer(target: HTMLElement, onPress?: () => void, onClick?: 
   onClick?.();
 }
 
+/**
+ * The browser scrolls `panel` on its own — revealing the focus, say — past
+ * any script-facing member of the panel.
+ */
+function scrollAsTheBrowser(panel: HTMLElement, top: number) {
+  Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollTop')!.set!.call(panel, top);
+  panel.dispatchEvent(new Event('scroll'));
+}
+
 /** A key goes down on the focused element (or the page). */
 function keyDown(key: string) {
   fireEvent.keyDown(document.activeElement ?? document.body, { key });
@@ -567,9 +576,8 @@ describe.each([
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     // WebKit, later than the panel's frame: the body to where the sticky
-    // footer lies in the flow, its end.
-    panel.scrollTop = 518;
-    panel.dispatchEvent(new Event('scroll'));
+    // footer lies in the flow, on its own (no script writes it).
+    scrollAsTheBrowser(panel, 518);
     expect(panel.scrollTop).toBe(120);
   });
 
@@ -584,6 +592,33 @@ describe.each([
     panel.scrollTop = 259;
     panel.dispatchEvent(new Event('scroll'));
     expect(panel.scrollTop).toBe(259);
+  });
+
+  it('leaves a script’s scroll to the end of the content after the frame in which a control in the pinned footer took the focus', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    panel.scrollTop = 518;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(518);
+  });
+
+  it('puts back the members a script scrolls the panel with once the hold ends', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(Object.prototype.hasOwnProperty.call(panel, 'scrollTop')).toBe(true);
+    await new Promise(function afterTheHold(resolve) {
+      setTimeout(resolve, 400);
+    });
+    await nextFrames();
+    expect(Object.prototype.hasOwnProperty.call(panel, 'scrollTop')).toBe(false);
   });
 
   it('lets the person scroll right after a control in the pinned footer took the focus', async () => {
