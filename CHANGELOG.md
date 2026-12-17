@@ -1,5 +1,28 @@
 # @code-sherpas/pharos-react
 
+## 7.2.0
+
+### Minor Changes
+
+- b5f60a8: Badge no longer looks like a Button beside it. Every variant takes `radius-md` instead of the pill,
+  which stays the shape of an action, and `outline` trades the `neutral-500` border that marks a
+  control for the `border-subtle` hairline of cards and dividers. A status and the action that
+  changes it, side by side in each row of a list, now read as information and action at a glance,
+  by shape and border rather than by colour. No API change: the variants and props are the same.
+- 8abc9e8: New `CopyButton` (D50): copies a text (`value`) with one press — a click, Enter or Space — and says whether it was copied. For two seconds the copy icon turns into a check and the label into `copiedLabel`, announced from a polite live region that exists before it is needed; the button keeps its width, so nothing beside it moves. Pressing it again copies again; a new `value` ends the confirmation at once. Where the browser refuses the Clipboard API (a permission, an `<iframe>` without `clipboard-write`, a page that is not secure) it copies the selection the older way; only if that fails too, a popover next to the button says `failedLabel`, explains how to copy it by hand (`manualCopyHint`) and holds the text in a read-only field, focused and selected; Escape returns the focus to the button, and `onCopyError` receives the failure for the application to report. `onCopy` says it copied. It is a `Button` (`secondary` by default, every `intent` and `size`), or, without children, an icon-only `IconButton` (`ghost`) named by the required `aria-label`. Pharos puts no text in it: the label, `copiedLabel`, `failedLabel` and `manualCopyHint` are required and come from the application, localised. To let the person see what is copied, put the text in a read-only `Input` beside it. Works at 320 px. Also at `@code-sherpas/pharos-react/CopyButton`. Adds `neverthrow` as a dependency.
+- 8a0cec6: New `Stat`, `StatValue`, `StatLabel` and `StatGroup` (D49): a quantity that means something, shown so the eye finds it without reading — the figure large, semibold and in tabular digits, and what it counts under it, at body size. Use it for the counts a person looks for or compares, instead of a number inside a sentence or a label and value of the same weight. Several that answer one question go in a `StatGroup`, a list (`<ul>`) in a row that wraps, named by the sentence that says what is counted (`aria-label` or `aria-labelledby`, required by its type). A `Stat` can lead to what it counts: `render={<a href="…" />}` (or a router link, or a `<button>`) makes the whole `Stat` the control, named by the figure and what it counts, seablue with its label underlined and Pharos's focus ring; inside a `StatGroup` it sits in its list item. The figure comes before the label in the DOM, as on screen, a word apart, so it reads as one ("5 lessons"). Pharos puts no text and formats no number: the application formats the figure for its locale and writes what it counts as a message whose plural follows the figure. No box; it wraps down to 320 px and mirrors right to left. Also at `@code-sherpas/pharos-react/Stat`.
+
+### Patch Changes
+
+- 04df567: Dialog, AlertDialog, Sheet and SidePanel: a layer that opens, or moves the focus, to a control in its
+  pinned header or footer keeps its content where it was in Safari too. WebKit scrolls the content
+  to where a sticky edge lies in the flow, and it could do so a frame after the layer had put it
+  back, so a Dialog that opened with the focus on its footer's button sometimes showed the end of its
+  text instead of its start. For a few frames after such a focus, and until the opening motion ends,
+  a scroll the browser makes on its own is undone. The person's scroll (a wheel, a touch, a key or a
+  press) and a script's (through the panel's `scrollTop`, `scrollTo`, `scroll` or `scrollBy`) end
+  that and are left where they land, as before. No API change.
+
 ## 7.1.0
 
 ### Minor Changes

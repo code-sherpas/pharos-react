@@ -1,5 +1,15 @@
 # @examples/next-rsc
 
+## 0.0.42
+
+### Patch Changes
+
+- Updated dependencies [b5f60a8]
+- Updated dependencies [8abc9e8]
+- Updated dependencies [04df567]
+- Updated dependencies [8a0cec6]
+  - @code-sherpas/pharos-react@7.2.0
+
 ## 0.0.41
 
 ### Patch Changes
