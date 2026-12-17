@@ -39,6 +39,7 @@ export default defineConfig({
         // that resolve from the consumer's install (#80).
         'class-variance-authority',
         'clsx',
+        'neverthrow',
       ],
       output: {
         // Per-component RSC granularity (#80): preserve the src module graph

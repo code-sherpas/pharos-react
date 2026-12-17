@@ -1,0 +1,95 @@
+/* CopyButton.module.css
+ *
+ * Per-component CSS Modules definition (Decision D9). The button itself is a
+ * Pharos Button or IconButton, with their intents, sizes and focus ring; this
+ * file only lays out what CopyButton adds inside it — the icon that turns into
+ * a check and the label that turns into the copied label — and the popover
+ * that offers the text to copy by hand. Every value is a `--pharos-*` token. */
+
+/* === Faces ===
+ * What the button shows before copying (the copy icon and the label) and
+ * after (a check and the copied label) are two faces in one grid cell. The
+ * hidden one still takes its room, so the button is as wide as the wider face
+ * and keeps that width when they swap: nothing beside it jumps. Each face
+ * centres its icon and its label as a unit. A hidden face is
+ * `visibility: hidden` and `aria-hidden`, out of the accessibility tree, so
+ * the button is named by the face it shows. A label still wraps between
+ * words when the button is narrower than it (Button.module.css). */
+.faces {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pharos-spacing-2);
+  min-width: 0;
+}
+
+.copyButton[data-pharos-size='sm'] .face {
+  gap: var(--pharos-spacing-1-5);
+}
+
+.concealed {
+  visibility: hidden;
+}
+
+/* === Icon ===
+ * 16 px beside a label at sm and md, 20 px at lg; alone in the icon-only
+ * button 16 / 20 / 24, as IconButton sizes an icon. */
+.glyph {
+  flex-shrink: 0;
+  width: var(--pharos-spacing-4);
+  height: var(--pharos-spacing-4);
+}
+
+.copyButton[data-pharos-size='lg'] .glyph,
+.iconOnly[data-pharos-size='md'] .glyph {
+  width: var(--pharos-spacing-5);
+  height: var(--pharos-spacing-5);
+}
+
+.iconOnly[data-pharos-size='lg'] .glyph {
+  width: var(--pharos-spacing-6);
+  height: var(--pharos-spacing-6);
+}
+
+/* The live region that announces the copy: in the accessibility tree, not
+ * on screen. Absolutely positioned, so it is never a flex or grid item of
+ * the row the button sits in. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* === Copying by hand ===
+ * The popover is a Pharos Popover's surface. Its title and hint stack with
+ * the field under them; the field takes the popover's width, which never
+ * exceeds the window (320 px included). */
+.manualCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pharos-spacing-2);
+  width: min(20rem, var(--available-width));
+}
+
+.manualCopy > * {
+  /* The gap spaces them; the Popover's own margins would add to it. */
+  margin: 0;
+}
+
+.manualCopyField {
+  width: 100%;
+  resize: none;
+}

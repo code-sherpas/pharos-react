@@ -66,6 +66,10 @@
       "types": "./dist/components/Combobox.d.ts",
       "import": "./dist/components/Combobox.js"
     },
+    "./CopyButton": {
+      "types": "./dist/components/CopyButton.d.ts",
+      "import": "./dist/components/CopyButton.js"
+    },
     "./Dialog": {
       "types": "./dist/components/Dialog.d.ts",
       "import": "./dist/components/Dialog.js"
@@ -192,7 +196,8 @@
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1"
+    "clsx": "^2.1.1",
+    "neverthrow": "^8.2.0"
   },
   "devDependencies": {
     "@base-ui/react": "^1.6.0",

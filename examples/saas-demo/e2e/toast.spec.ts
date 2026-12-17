@@ -47,9 +47,9 @@ test.describe('Toast', () => {
     await signIn(page);
     await page.getByRole('button', { name: 'Invite teammate' }).click();
     const panel = page.getByRole('dialog', { name: 'Invite teammate' });
-    await panel.getByRole('button', { name: 'Copy invite link' }).click();
+    await panel.getByRole('button', { name: 'Send me a preview' }).click();
 
-    const toast = page.getByRole('dialog', { name: 'Invite link copied.' });
+    const toast = page.getByRole('dialog', { name: 'Preview sent to your inbox.' });
     await expect(toast).toBeVisible();
     expect(await layerOf(toast)).toBeGreaterThan(await layerOf(panel));
 
