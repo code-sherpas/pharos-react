@@ -16,6 +16,11 @@ import styles from './Badge.module.css';
  * The semantic tones are for system state only; the accent tones are for
  * content identity only — a module mark, a topic tag, a category — never for
  * an action, a selection or a state, which stay blue or semantic.
+ *
+ * A Badge is information, never an action: it is a `<span>`, with no role of
+ * a control, and it does not look like a Button even beside one — a small
+ * radius where Button is a pill, and never the border that marks a control
+ * (see `Badge.module.css`).
  */
 const badgeVariants = cva(styles.badge, {
   variants: {

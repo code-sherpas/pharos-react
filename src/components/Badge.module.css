@@ -1,7 +1,24 @@
 /* Base layout. Same across every variant — only surface, label and border
  * change. Inline-flex so a child SVG (rendered by the consumer as plain
  * children) sits on the same baseline as the label. The font-relative SVG
- * sizing rule mirrors shadcn's `[&>svg]:size-3` utility. */
+ * sizing rule mirrors shadcn's `[&>svg]:size-3` utility.
+ *
+ * A Badge is information, never an action, so it must not look like a
+ * Button even when the two sit side by side (a status and the action that
+ * changes it, in every row of a list). Two cues, neither of them colour
+ * (WCAG 1.4.1), set it apart:
+ *
+ * - Shape: Button is a pill (`radius-full`); Badge takes `radius-md`. The
+ *   pill stays the one shape of an action. Spectrum and Material 3 do the
+ *   same (pill buttons, small-radius labels); Atlassian and Polaris keep
+ *   their labels at a small radius too.
+ * - No control boundary: the `neutral-500` border marks what can be operated
+ *   (Button secondary, Input). No Badge carries it. GOV.UK dropped the
+ *   outline from its Tag because people took tags for buttons and tried to
+ *   press them; Carbon keeps the border for the tags that can be pressed.
+ *
+ * Decided on 2026-12-16 (Notion: «Distinguir a simple vista una etiqueta de
+ * estado de un botón cuando aparecen juntos»). */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -9,7 +26,7 @@
   padding: 0 var(--pharos-spacing-2);
   height: var(--pharos-spacing-5);
   border: 1px solid transparent;
-  border-radius: var(--pharos-radius-full);
+  border-radius: var(--pharos-radius-md);
   font-family: var(--pharos-font-family-sans);
   font-size: var(--pharos-font-size-xs);
   font-weight: var(--pharos-font-weight-medium);
@@ -45,11 +62,13 @@
 .outline {
   background: transparent;
   color: var(--pharos-color-neutral-900);
-  /* `neutral-500` clears WCAG 1.4.11 (Non-text Contrast, 3:1 against the
-   * surrounding surface) and matches the resting border of Input and
-   * Button secondary so the system has one accessible boundary intensity
-   * across primitives. See `Input.module.css` for the cross-DS rationale. */
-  border-color: var(--pharos-color-neutral-500);
+  /* The low-emphasis badge that shows on any surface, also where the
+   * `secondary` fill would vanish (a grey card). Its border is the hairline
+   * of cards and dividers (`border-subtle`), not the `neutral-500` boundary
+   * of controls: that one says «this can be operated», and a Badge cannot.
+   * WCAG 1.4.11 does not ask this border for 3:1 — a Badge is not a user
+   * interface component, and its text, not its border, identifies it. */
+  border-color: var(--pharos-color-border-subtle);
 }
 
 .success {
