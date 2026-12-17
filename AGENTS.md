@@ -835,8 +835,9 @@ whoever ships it, without anyone having to ask:
    [pharos-react: nombres y API de componentes](https://app.notion.com/p/4071751eee10818fab08c348d3f2dd1e)
    (a new one for a new component); a new decision in Decisions; Status, if
    the phase changed.
-5. **The task** — moved to Done (Hecha) in Notion → Tasks, with the change
-   requests and the version.
+5. **The task** — moved to Done in Notion → Tasks, with the change requests,
+   the version and its «Tokens de agentes de IA» (a task does not close
+   without them).
 6. **The consumer who waits for it** — the application's task or session gets
    the version; adopting it stays theirs.
 
