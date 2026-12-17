@@ -17,7 +17,7 @@ import styles from './Stat.module.css';
  * item, how many recordings a deletion takes with it), never a number inside
  * a sentence. Names and parts follow Chakra and Elastic (`Stat`), the
  * shortest of the names design systems give it; shadcn, Base UI and the ARIA
- * APG have none (D48).
+ * APG have none (D49).
  *
  * - **Parts.** `StatValue` (the figure) then `StatLabel` (what it counts),
  *   in that order: the DOM order is the visual one, and a screen reader reads
