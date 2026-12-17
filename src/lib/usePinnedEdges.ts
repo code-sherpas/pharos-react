@@ -88,6 +88,75 @@ function motionAround(panel: HTMLElement): Animation[] {
   return running;
 }
 
+/** The panel's own scroll position, read and written past any watcher. */
+interface ScrollPosition {
+  get(): number;
+  set(top: number): void;
+}
+
+/** The `scrollTop` accessor the panel inherits (Element's, in a browser). */
+function scrollTopOf(panel: HTMLElement): ScrollPosition {
+  let owner: object | null = Object.getPrototypeOf(panel) as object | null;
+  let accessor: PropertyDescriptor | undefined;
+  while (owner !== null && accessor === undefined) {
+    accessor = Object.getOwnPropertyDescriptor(owner, 'scrollTop');
+    owner = Object.getPrototypeOf(owner) as object | null;
+  }
+  const get = accessor?.get;
+  const set = accessor?.set;
+  return {
+    get() {
+      return get === undefined ? panel.scrollTop : (get.call(panel) as number);
+    },
+    set(top: number) {
+      if (set === undefined) panel.scrollTop = top;
+      else set.call(panel, top);
+    },
+  };
+}
+
+const SCRIPT_SCROLLS = ['scrollTo', 'scroll', 'scrollBy'] as const;
+
+/**
+ * Calls `scripted` the first time a script scrolls `panel` — through its
+ * `scrollTop`, `scrollTo`, `scroll` or `scrollBy` — and then lets the scroll
+ * happen. The browser's own scrolls (revealing the focus, anchoring) do not
+ * go through them. Returns what stops watching, which puts the panel's own
+ * members back.
+ */
+function watchScriptScrolls(
+  panel: HTMLElement,
+  position: ScrollPosition,
+  scripted: () => void,
+): () => void {
+  Object.defineProperty(panel, 'scrollTop', {
+    configurable: true,
+    get() {
+      return position.get();
+    },
+    set(top: number) {
+      scripted();
+      position.set(top);
+    },
+  });
+  for (const name of SCRIPT_SCROLLS) {
+    const inherited = panel[name] as ((...args: unknown[]) => void) | undefined;
+    if (typeof inherited !== 'function') continue;
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      writable: true,
+      value: function scrollByScript(...args: unknown[]) {
+        scripted();
+        inherited.apply(panel, args);
+      },
+    });
+  }
+  return function stopWatching() {
+    Reflect.deleteProperty(panel, 'scrollTop');
+    for (const name of SCRIPT_SCROLLS) Reflect.deleteProperty(panel, name);
+  };
+}
+
 /** Whether pinning the header and the footer would leave the body too little room. */
 function leavesTooLittleRoom(
   panel: HTMLElement,
@@ -351,15 +420,16 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       /**
        * A control in a pinned edge is in view wherever the body is, so the
        * body stays where it rested. WebKit still scrolls the body for it, to
-       * where the sticky edge lies in the flow — the end of the content for
-       * the footer, its start for the header — and not always before the
-       * frame in which the panel put the body back: a Dialog that opened with
-       * the focus on its footer's button then showed the end of its text
-       * instead of its start. So, for a few frames after the focus and until
-       * the opening motion ends, a scroll that takes the body to that end is
-       * undone, unless the person made it (a wheel, a touch, a key or a
-       * press ends the hold). Any other scroll — a script's, once the frame
-       * after the focus has passed — is left where it lands.
+       * where the sticky edge lies in the flow, and not always before the
+       * frame in which the panel put the body back: in CI, up to 42 ms after
+       * it, and a Dialog that opened with the focus on its footer's button
+       * then showed the end of its text instead of its start. So, for a few
+       * frames after such a focus and until the opening motion ends, a
+       * scroll the browser makes on its own is undone. The person's scroll
+       * ends the hold (a wheel, a touch, a key or a press), and so does a
+       * script's: it goes through the panel's `scrollTop`, `scrollTo`,
+       * `scroll` or `scrollBy`, which the browser's own reveal does not, so
+       * while the hold lasts those are watched on the panel itself.
        */
       function holdBodyAt(control: HTMLElement, at: number) {
         stopHolding();
@@ -368,12 +438,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         const since = performance.now();
         let frames = 0;
         let frame = 0;
-        const inFooter = footer?.contains(control) ?? false;
-        /** Whether the body is at the end of its content on the control's edge. */
-        function atTheEdgesEnd(): boolean {
-          const last = panel.scrollHeight - panel.clientHeight;
-          return inFooter ? panel.scrollTop >= last - 1 : panel.scrollTop <= 1;
-        }
+        const position = scrollTopOf(panel);
         function held(): boolean {
           return (
             !stopped &&
@@ -389,8 +454,8 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
             release();
             return;
           }
-          if (panel.scrollTop !== at && atTheEdgesEnd()) {
-            panel.scrollTop = at;
+          if (position.get() !== at) {
+            position.set(at);
             restingScrollTop = at;
           }
         }
@@ -406,7 +471,9 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
           }
           frame = requestAnimationFrame(countFrame);
         }
+        const stopWatchingScripts = watchScriptScrolls(panel, position, release);
         function release() {
+          stopWatchingScripts();
           panel.removeEventListener('scroll', putBack);
           panel.removeEventListener('wheel', release);
           panel.removeEventListener('touchstart', release);
@@ -414,7 +481,10 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
           if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
           stopHolding = function notHolding() {};
         }
-        if (typeof requestAnimationFrame !== 'function') return;
+        if (typeof requestAnimationFrame !== 'function') {
+          release();
+          return;
+        }
         panel.addEventListener('scroll', putBack, { passive: true });
         panel.addEventListener('wheel', release, { passive: true });
         panel.addEventListener('touchstart', release, { passive: true });
