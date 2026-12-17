@@ -33,6 +33,7 @@ const CLIENT = [
   'IconButton',
   'Checkbox',
   'Combobox',
+  'CopyButton',
   'Dialog',
   'DropdownMenu',
   'Popover',

@@ -25,6 +25,7 @@ import {
   buttonVariants,
   IconButton,
   iconButtonVariants,
+  CopyButton,
   Badge,
   badgeVariants,
   Input,
@@ -116,6 +117,8 @@ import {
   cn,
   type ButtonProps,
   type IconButtonProps,
+  type CopyButtonProps,
+  type CopyToClipboardError,
   type BadgeProps,
   type InputProps,
   type TextareaProps,
@@ -174,6 +177,7 @@ import {
   type ButtonProps as ButtonPropsDeep,
 } from '../dist/components/Button.js';
 import { IconButton as IconButtonDeep } from '../dist/components/IconButton.js';
+import { CopyButton as CopyButtonDeep } from '../dist/components/CopyButton.js';
 import { Badge as BadgeDeep } from '../dist/components/Badge.js';
 import { Input as InputDeep } from '../dist/components/Input.js';
 import { Textarea as TextareaDeep } from '../dist/components/Textarea.js';
@@ -250,6 +254,22 @@ const _alertDialogActionProps: AlertDialogActionProps = { intent: 'destructive' 
 // The list of figures must be named; `render` makes a Stat a link to what it counts.
 const _statGroupProps: StatGroupProps = { 'aria-labelledby': 'hosting' };
 const _statProps: StatProps = { render: createElement('a', { href: '/lessons' }) };
+// A visible label, or an icon-only button named by `aria-label`; the copied,
+// failed and manual-copy texts are the application's, required.
+const _copyButtonProps: CopyButtonProps = {
+  value: 'https://example.com/consent',
+  copiedLabel: 'Link copied',
+  failedLabel: "The link couldn't be copied",
+  manualCopyHint: 'Select it and copy it with Ctrl+C.',
+  children: 'Copy the link',
+};
+const _iconOnlyCopyButtonProps: CopyButtonProps = {
+  value: 'ABC-123',
+  copiedLabel: 'Code copied',
+  failedLabel: "The code couldn't be copied",
+  manualCopyHint: 'Select it and copy it with Ctrl+C.',
+  'aria-label': 'Copy the code',
+};
 const _buttonPropsDeep: ButtonPropsDeep = { intent: 'secondary' };
 
 // Type-level presence guard for the remaining public prop types (referencing
@@ -287,6 +307,7 @@ export type _PublicPropTypes = [
   BreadcrumbSeparatorProps,
   StatValueProps,
   StatLabelProps,
+  CopyToClipboardError,
 ];
 
 // Touch every binding so nothing is flagged as unused (surface presence check).
@@ -295,6 +316,7 @@ export const _smoke = [
   buttonVariants,
   IconButton,
   iconButtonVariants,
+  CopyButton,
   Badge,
   badgeVariants,
   Input,
@@ -361,6 +383,9 @@ export const _smoke = [
   // deep-import subpaths
   ButtonDeep,
   IconButtonDeep,
+  CopyButtonDeep,
+  _copyButtonProps,
+  _iconOnlyCopyButtonProps,
   BadgeDeep,
   InputDeep,
   TextareaDeep,

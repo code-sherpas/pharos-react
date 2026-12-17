@@ -40,6 +40,19 @@ body {
   font-weight: 500;
 }
 
+/* A read-only field and the CopyButton that copies it, on one line while they
+ * fit and on two when the dialog is narrow. */
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pharos-spacing-2);
+}
+
+.copy-row > input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
 .hint-text {
   margin: 0;
   font-size: var(--pharos-font-size-xs, 0.75rem);
