@@ -35,6 +35,17 @@ const UNPINNED = 'data-pharos-unpinned';
  */
 const MIN_BODY_HEIGHT = tokens.spacing['12'];
 
+/**
+ * How long the body is held where it rested once a control in a pinned edge
+ * takes the focus: at least this many frames and milliseconds, and until the
+ * panel's opening motion has ended. WebKit reveals such a control by
+ * scrolling the body to where the sticky edge lies in the flow (its end, for
+ * the footer), and it can do so in a later frame than the one the panel
+ * placed the body in: measured in CI, 42 ms (about three frames) after.
+ */
+const HOLD_FRAMES = 6;
+const HOLD_MS = 200;
+
 /** The browser's default root font size (`medium`), when it cannot be read. */
 const DEFAULT_ROOT_FONT_SIZE = 16;
 
@@ -138,6 +149,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         return;
       }
       const panel = popup;
+      const page = panel.ownerDocument;
       let header: HTMLElement | null = null;
       let footer: HTMLElement | null = null;
 
@@ -163,6 +175,8 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       // for the motion to end gives way to any later one.
       let placements = 0;
       let stopped = false;
+      // Ends the hold of the body for a control in a pinned edge, if any.
+      let stopHolding = function notHolding() {};
 
       /** Which sides of the panel have content past what it shows. */
       function markOverflow(): boolean {
@@ -243,6 +257,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         const pinned = !panel.hasAttribute(UNPINNED);
         if (pinned && isInPinnedEdge(control)) {
           restingScrollTop = panel.scrollTop;
+          holdBodyAt(control, panel.scrollTop);
           return;
         }
         // First for anything around the panel, or inside it around the
@@ -331,6 +346,73 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
           });
         }
         waitForStillness(motion);
+      }
+
+      /**
+       * A control in a pinned edge is in view wherever the body is, so the
+       * body stays where it rested. WebKit still scrolls the body for it, to
+       * where the sticky edge lies in the flow, and not always before the
+       * frame in which the panel put the body back: a Dialog that opened with
+       * the focus on its footer's button then showed the end of its text
+       * instead of its start. So, for a few frames after the focus and until
+       * the opening motion ends, any scroll of the body that is not the
+       * person's (a wheel, a touch, a key, a press — each ends the hold) is
+       * undone. A script that wants the body elsewhere sets it after that.
+       */
+      function holdBodyAt(control: HTMLElement, at: number) {
+        stopHolding();
+        placements += 1;
+        const placement = placements;
+        const since = performance.now();
+        let frames = 0;
+        let frame = 0;
+        function held(): boolean {
+          return (
+            !stopped &&
+            placement === placements &&
+            control === placedControl &&
+            focusedControl() === control &&
+            pressed === null &&
+            !panel.hasAttribute(UNPINNED)
+          );
+        }
+        function putBack() {
+          if (!held()) {
+            release();
+            return;
+          }
+          if (panel.scrollTop !== at) {
+            panel.scrollTop = at;
+            restingScrollTop = at;
+          }
+        }
+        function countFrame() {
+          frames += 1;
+          const done =
+            frames >= HOLD_FRAMES &&
+            performance.now() - since >= HOLD_MS &&
+            motionAround(panel).length === 0;
+          if (done || !held()) {
+            release();
+            return;
+          }
+          frame = requestAnimationFrame(countFrame);
+        }
+        function release() {
+          panel.removeEventListener('scroll', putBack);
+          panel.removeEventListener('wheel', release);
+          panel.removeEventListener('touchstart', release);
+          page.removeEventListener('keydown', release, { capture: true });
+          if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+          stopHolding = function notHolding() {};
+        }
+        if (typeof requestAnimationFrame !== 'function') return;
+        panel.addEventListener('scroll', putBack, { passive: true });
+        panel.addEventListener('wheel', release, { passive: true });
+        panel.addEventListener('touchstart', release, { passive: true });
+        page.addEventListener('keydown', release, { capture: true });
+        stopHolding = release;
+        frame = requestAnimationFrame(countFrame);
       }
 
       function rememberRestingScroll() {
@@ -434,7 +516,6 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       panel.addEventListener('scroll', markOverflow, { passive: true });
       // Capture: a press is known before anything inside handles it, and its
       // end even when a handler stops the event.
-      const page = panel.ownerDocument;
       panel.addEventListener('pointerdown', pressStarts, { capture: true });
       page.addEventListener('pointerup', pressIsReleased, { capture: true });
       page.addEventListener('click', pressEndsOnceHandled, { capture: true });
@@ -450,6 +531,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       if (focusedOnOpen !== null) revealAfterTheBrowser(focusedOnOpen, 0);
       return function stopPinning() {
         stopped = true;
+        stopHolding();
         cancelPendingReveal();
         window.clearTimeout(pressEnd);
         panel.removeEventListener('scroll', rememberRestingScroll);
