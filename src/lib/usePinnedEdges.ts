@@ -351,13 +351,15 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
       /**
        * A control in a pinned edge is in view wherever the body is, so the
        * body stays where it rested. WebKit still scrolls the body for it, to
-       * where the sticky edge lies in the flow, and not always before the
+       * where the sticky edge lies in the flow — the end of the content for
+       * the footer, its start for the header — and not always before the
        * frame in which the panel put the body back: a Dialog that opened with
        * the focus on its footer's button then showed the end of its text
        * instead of its start. So, for a few frames after the focus and until
-       * the opening motion ends, any scroll of the body that is not the
-       * person's (a wheel, a touch, a key, a press — each ends the hold) is
-       * undone. A script that wants the body elsewhere sets it after that.
+       * the opening motion ends, a scroll that takes the body to that end is
+       * undone, unless the person made it (a wheel, a touch, a key or a
+       * press ends the hold). Any other scroll — a script's, once the frame
+       * after the focus has passed — is left where it lands.
        */
       function holdBodyAt(control: HTMLElement, at: number) {
         stopHolding();
@@ -366,6 +368,12 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
         const since = performance.now();
         let frames = 0;
         let frame = 0;
+        const inFooter = footer?.contains(control) ?? false;
+        /** Whether the body is at the end of its content on the control's edge. */
+        function atTheEdgesEnd(): boolean {
+          const last = panel.scrollHeight - panel.clientHeight;
+          return inFooter ? panel.scrollTop >= last - 1 : panel.scrollTop <= 1;
+        }
         function held(): boolean {
           return (
             !stopped &&
@@ -381,7 +389,7 @@ export function usePinnedEdges(popup: HTMLElement | null, slots: PinnedEdgeSlots
             release();
             return;
           }
-          if (panel.scrollTop !== at) {
+          if (panel.scrollTop !== at && atTheEdgesEnd()) {
             panel.scrollTop = at;
             restingScrollTop = at;
           }
