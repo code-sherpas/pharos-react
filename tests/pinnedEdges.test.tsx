@@ -556,6 +556,50 @@ describe.each([
     await waitFor(() => expect(panel.scrollTop).toBe(120));
   });
 
+  it('keeps the content where it was when the browser scrolls for a control in the pinned footer a frame after the panel put it back', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    panel.querySelector('input')!.focus();
+    panel.scrollTop = 120;
+    panel.dispatchEvent(new Event('scroll'));
+    screen.getByRole('button').focus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    // WebKit, later than the panel's frame: the body to where the sticky
+    // footer lies in the flow, its end.
+    panel.scrollTop = 518;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(120);
+  });
+
+  it('lets the person scroll right after a control in the pinned footer took the focus', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    fireEvent.wheel(panel, { deltaY: 200 });
+    panel.scrollTop = 200;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(200);
+  });
+
+  it('leaves a script’s scroll alone once the hold for a control in the pinned footer has ended', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    await new Promise(function afterTheHold(resolve) {
+      setTimeout(resolve, 400);
+    });
+    await nextFrames();
+    panel.scrollTop = 300;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(300);
+  });
+
   it('places the focused control again when the pinned edges grow after it took the focus', async () => {
     layout = { header: 74, footer: 64, content: 860, panel: 342 };
     const panel = await open();
