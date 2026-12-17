@@ -573,6 +573,19 @@ describe.each([
     expect(panel.scrollTop).toBe(120);
   });
 
+  it('leaves a script’s scroll after the frame in which a control in the pinned footer took the focus', async () => {
+    layout = { header: 90, footer: 80, content: 860, panel: 342 };
+    const panel = await open();
+    await waitFor(() => expect(panel).toHaveAttribute('data-pharos-scrollable'));
+    screen.getByRole('button').focus();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    // Halfway down, as the contract lets a script do once that frame passed.
+    panel.scrollTop = 259;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(259);
+  });
+
   it('lets the person scroll right after a control in the pinned footer took the focus', async () => {
     layout = { header: 90, footer: 80, content: 860, panel: 342 };
     const panel = await open();
