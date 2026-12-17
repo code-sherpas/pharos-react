@@ -173,9 +173,10 @@
   color: var(--pharos-color-neutral-900);
   /* `neutral-500` clears WCAG 1.4.11 (Non-text Contrast, 3:1 against the
    * surrounding surface). See Input.module.css for the full rationale and
-   * the cross-DS comparison; Button secondary, Input and Badge outline
-   * share the same border tone so the system has one accessible boundary
-   * intensity across primitives. */
+   * the cross-DS comparison; Button secondary and Input share the same
+   * border tone so the system has one accessible boundary intensity across
+   * the controls. It marks what can be operated: Badge, which cannot, never
+   * carries it (see Badge.module.css). */
   --button-border-width: 1px;
   border-color: var(--pharos-color-neutral-500);
   --button-focus-ring: var(--pharos-color-primary-600);

@@ -214,6 +214,37 @@ test.describe('Actions on an item, on a phone (375 px)', () => {
     await expect(item(page, /Leaves silence/)).toBeVisible();
   });
 
+  test('the element’s state beside its actions does not look like one of them', async ({
+    page,
+  }) => {
+    await openDetail(page, 'Leaves silence');
+    const { actions } = ownView(page, 'Leaves silence');
+    const more = actions.getByRole('button', { name: 'More actions' });
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Retire' }).click();
+
+    // The state is information: no control, nothing to Tab to.
+    const state = page.getByRole('main').getByText('Retired', { exact: true });
+    await expect(state).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Retired' })).toHaveCount(0);
+    await expect(state).not.toHaveAttribute('tabindex');
+
+    // Beside the action that changes it, it differs in two cues that are not
+    // colour (WCAG 1.4.1): its corner is not the action's pill, and it does
+    // not carry the border that marks what can be operated.
+    const badge = await state.evaluate(function cuesOf(element) {
+      const style = getComputedStyle(element);
+      return { radius: style.borderTopLeftRadius, border: style.borderTopColor };
+    });
+    const button = await more.evaluate(function cuesOf(element) {
+      const style = getComputedStyle(element);
+      return { radius: style.borderTopLeftRadius, border: style.borderTopColor };
+    });
+    expect(badge.radius).not.toBe(button.radius);
+    expect(Number.parseFloat(badge.radius)).toBeLessThan((await state.boundingBox())!.height / 2);
+    expect(badge.border).not.toBe(button.border);
+  });
+
   test('passes axe with the menu open', async ({ page }) => {
     await openDetail(page, 'Leaves silence');
     await ownView(page, 'Leaves silence')

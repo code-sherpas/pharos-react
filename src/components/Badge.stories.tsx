@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import { Badge } from './Badge';
+import { Button } from './Button';
 
 const VARIANTS = [
   'default',
@@ -144,4 +146,63 @@ export const Matrix: Story = {
       ))}
     </div>
   ),
+};
+
+/** The corner and the border colour a person sees on an element. */
+function cuesOf(element: Element) {
+  const style = getComputedStyle(element);
+  return { radius: style.borderTopLeftRadius, border: style.borderTopColor };
+}
+
+export const BesideItsAction: Story = {
+  name: 'Beside the action that changes it',
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'A state and the action that changes it, in each row of a list. The Badge is ' +
+          'information and the Button an action: the Badge has a small radius where the Button ' +
+          'is a pill, and no Badge carries the border that marks what can be operated — two ' +
+          'cues that are not colour.',
+      },
+    },
+  },
+  render: () => (
+    <ul
+      style={{
+        display: 'grid',
+        gap: 'var(--pharos-spacing-4)',
+        margin: 0,
+        padding: 0,
+        listStyle: 'none',
+      }}
+    >
+      {['Google Calendar', 'Outlook'].map((calendar) => (
+        <li
+          key={calendar}
+          style={{ display: 'grid', gap: 'var(--pharos-spacing-2)', justifyItems: 'start' }}
+        >
+          <span>{calendar}</span>
+          <Badge variant="outline">Not synced</Badge>
+          <Button intent="secondary" size="sm">
+            Sync
+          </Button>
+        </li>
+      ))}
+    </ul>
+  ),
+  play: async function stateDoesNotLookLikeItsAction({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const [state] = canvas.getAllByText('Not synced');
+    const [action] = canvas.getAllByRole('button', { name: 'Sync' });
+    await expect(canvas.queryByRole('button', { name: 'Not synced' })).toBeNull();
+    const badge = cuesOf(state!);
+    const button = cuesOf(action!);
+    await expect(badge.radius).not.toBe(button.radius);
+    await expect(Number.parseFloat(badge.radius)).toBeLessThan(
+      state!.getBoundingClientRect().height / 2,
+    );
+    await expect(badge.border).not.toBe(button.border);
+  },
 };
