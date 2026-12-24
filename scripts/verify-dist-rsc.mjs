@@ -38,6 +38,7 @@ const CLIENT = [
   'DropdownMenu',
   'FileUpload',
   'Popover',
+  'Progress',
   'RadioGroup',
   'ScrollArea',
   'Select',

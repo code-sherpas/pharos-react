@@ -80,3 +80,29 @@ export function requestBilling(attempt: number): Promise<BillingOutcome> {
         };
   return answerLater(outcome);
 }
+
+/** What became of one part of the workspace export. */
+export type ExportChunkOutcome = 'sent' | 'failed';
+
+/** The workspace export's size and the size of each part, in megabytes. */
+export const WORKSPACE_EXPORT_MB = 48;
+export const EXPORT_CHUNK_MB = 8;
+
+/** Exports that include archived projects fail halfway the first time, as a server error would. */
+let archivedExportAttempts = 0;
+
+/** Starts a new export: a failing one fails once, at half way. */
+export function beginWorkspaceExport(includeArchived: boolean): { failsAtMb: number | null } {
+  if (!includeArchived) return { failsAtMb: null };
+  archivedExportAttempts += 1;
+  return { failsAtMb: archivedExportAttempts === 1 ? WORKSPACE_EXPORT_MB / 2 : null };
+}
+
+/**
+ * Sends the next part of the export, answered after `REQUEST_MS` or when the
+ * e2e test releases it (see `HeldRequests`). Never rejects: a failure is an
+ * outcome.
+ */
+export function sendExportChunk(outcome: ExportChunkOutcome): Promise<ExportChunkOutcome> {
+  return answerLater(outcome);
+}
