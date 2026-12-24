@@ -16,8 +16,9 @@ inline into these files of the published `dist/`:
 - `components/Breadcrumb.js` — `chevron-right`
 - `components/CopyButton.js` — `copy`, `check`
 - `components/Progress.js` — `triangle-alert`, `circle-alert`, `circle-check`
+- `components/FileUpload.js` — `upload`, `file`, `circle-alert`
 
-`chevron-down`, `chevron-right`, `check`, `copy`, `minus`, `info` and `x`, and `circle-alert` and
+`chevron-down`, `chevron-right`, `check`, `copy`, `file`, `minus`, `info`, `upload` and `x`, and `circle-alert` and
 `triangle-alert` (Feather's `alert-circle` and `alert-triangle`), are among the
 Lucide icons derived from Feather, covered by the MIT licence quoted at the end
 of Lucide's licence below.

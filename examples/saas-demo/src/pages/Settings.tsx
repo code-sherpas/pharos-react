@@ -31,6 +31,7 @@ import { DATA_REGIONS, SKILLS, TIMEZONES } from '../data';
 import { WorkspaceSections } from '../components/WorkspaceSections';
 import { LeaveWorkspaceDialog } from '../components/LeaveWorkspaceDialog';
 import { ExportWorkspaceSheet } from '../components/ExportWorkspaceSheet';
+import { WorkspaceLogoField } from '../components/WorkspaceLogoField';
 import { BillingContactSheet } from '../components/BillingContactSheet';
 import { ReportProblemDialog } from '../components/ReportProblemDialog';
 import { DeleteDraftsDialog } from '../components/DeleteDraftsDialog';
@@ -273,6 +274,7 @@ export function SettingsPage({ onLeave }: { onLeave: () => void }) {
         </div>
       </form>
       <WorkspaceSections />
+      <WorkspaceLogoField />
       <ExportWorkspaceSheet />
       <div className="settings-more">
         <BillingContactSheet />
