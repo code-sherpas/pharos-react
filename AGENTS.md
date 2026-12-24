@@ -124,7 +124,7 @@ Edit it there, never here._
 - `class-variance-authority` + `clsx` for variant composition
 - Vitest (jsdom) + Testing Library
 - Storybook 10, hosted on Render (https://pharos-react-storybook.onrender.com),
-  with a preview per pull request
+  with a preview of a pull request when it carries the `render-preview` label
 - Story tests: every story's `play` and axe run with Vitest browser mode in
   Chromium, WebKit and Firefox, in the pinned Playwright container, one CI
   check per engine (see _Story tests_)

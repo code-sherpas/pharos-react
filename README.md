@@ -87,8 +87,8 @@ See [the rules for consumers](https://app.notion.com/p/4071751eee1081239c1efa6a8
 The live component reference runs on Storybook 10 + `@storybook/react-vite`.
 
 - Hosted: https://pharos-react-storybook.onrender.com, built from `main` by
-  Render. Every pull request gets its own preview, linked from the pull
-  request's Render deployment.
+  Render. A pull request gets its own preview when it carries the
+  `render-preview` label, linked from its Render deployment.
 - `pnpm storybook` — dev server on port 6006.
 - `pnpm build-storybook` — static build to `storybook-static/`.
 - `pnpm test:storybook` — every story's `play` and accessibility check (axe)
