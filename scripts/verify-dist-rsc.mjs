@@ -36,6 +36,7 @@ const CLIENT = [
   'CopyButton',
   'Dialog',
   'DropdownMenu',
+  'FileUpload',
   'Popover',
   'Progress',
   'RadioGroup',

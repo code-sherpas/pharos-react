@@ -481,6 +481,18 @@ body {
 }
 
 /* ---- Leave the workspace (a long AlertDialog) ---- */
+.workspace-logo {
+  margin-top: var(--pharos-spacing-8, 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pharos-spacing-4, 1rem);
+  max-width: 36rem;
+}
+
+.workspace-logo h2 {
+  margin: 0;
+}
+
 .export-workspace {
   margin-top: var(--pharos-spacing-8, 2rem);
   display: flex;

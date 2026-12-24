@@ -78,6 +78,10 @@
       "types": "./dist/components/DropdownMenu.d.ts",
       "import": "./dist/components/DropdownMenu.js"
     },
+    "./FileUpload": {
+      "types": "./dist/components/FileUpload.d.ts",
+      "import": "./dist/components/FileUpload.js"
+    },
     "./IconButton": {
       "types": "./dist/components/IconButton.d.ts",
       "import": "./dist/components/IconButton.js"

@@ -34,6 +34,7 @@ import {
   textareaVariants,
   Spinner,
   Progress,
+  FileUpload,
   spinnerVariants,
   Separator,
   ScrollArea,
@@ -126,6 +127,8 @@ import {
   type SpinnerProps,
   type ProgressProps,
   type ProgressStatus,
+  type FileUploadProps,
+  type FileRejection,
   type SeparatorProps,
   type ScrollAreaProps,
   type LanguagesIconProps,
@@ -186,6 +189,7 @@ import { Input as InputDeep } from '../dist/components/Input.js';
 import { Textarea as TextareaDeep } from '../dist/components/Textarea.js';
 import { Spinner as SpinnerDeep } from '../dist/components/Spinner.js';
 import { Progress as ProgressDeep } from '../dist/components/Progress.js';
+import { FileUpload as FileUploadDeep } from '../dist/components/FileUpload.js';
 import { Separator as SeparatorDeep } from '../dist/components/Separator.js';
 import { ScrollArea as ScrollAreaDeep } from '../dist/components/ScrollArea.js';
 import { LanguagesIcon as LanguagesIconDeep } from '../dist/icons/LanguagesIcon.js';
@@ -291,6 +295,30 @@ const _failedProgressProps: ProgressProps = {
 // @ts-expect-error A failed task without the words that announce it.
 const _silentFailureProps: ProgressProps = { label: 'Uploading', value: 3, status: 'failed' };
 const _progressStatus: ProgressStatus = 'stalled';
+// Every word is the application's: the label, what is accepted and the four
+// button and hint texts are required.
+const _fileUploadProps: FileUploadProps = {
+  label: 'Presentation file',
+  description: 'One .html file, 100 MB at most.',
+  accept: '.html,text/html',
+  maxSize: 100_000_000,
+  chooseLabel: 'Choose a file',
+  dropHint: 'or drop it here',
+  changeLabel: 'Choose another',
+  removeLabel: 'Remove',
+};
+// @ts-expect-error A FileUpload without the words of its buttons.
+const _wordlessFileUploadProps: FileUploadProps = { label: 'File', description: 'Any file.' };
+function _explainTheRejection(rejection: FileRejection): string {
+  switch (rejection.reason) {
+    case 'type':
+      return rejection.accept;
+    case 'size':
+      return `${rejection.size} > ${rejection.maxSize}`;
+    case 'count':
+      return `${rejection.files.length} files`;
+  }
+}
 const _buttonPropsDeep: ButtonPropsDeep = { intent: 'secondary' };
 
 // Type-level presence guard for the remaining public prop types (referencing
@@ -351,6 +379,10 @@ export const _smoke = [
   _failedProgressProps,
   _silentFailureProps,
   _progressStatus,
+  FileUpload,
+  _fileUploadProps,
+  _wordlessFileUploadProps,
+  _explainTheRejection,
   Separator,
   ScrollArea,
   LanguagesIcon,
@@ -417,6 +449,7 @@ export const _smoke = [
   TextareaDeep,
   SpinnerDeep,
   ProgressDeep,
+  FileUploadDeep,
   SeparatorDeep,
   ScrollAreaDeep,
   _scrollAreaProps,
