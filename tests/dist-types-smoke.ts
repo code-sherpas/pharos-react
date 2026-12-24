@@ -33,6 +33,7 @@ import {
   Textarea,
   textareaVariants,
   Spinner,
+  Progress,
   spinnerVariants,
   Separator,
   ScrollArea,
@@ -123,6 +124,8 @@ import {
   type InputProps,
   type TextareaProps,
   type SpinnerProps,
+  type ProgressProps,
+  type ProgressStatus,
   type SeparatorProps,
   type ScrollAreaProps,
   type LanguagesIconProps,
@@ -182,6 +185,7 @@ import { Badge as BadgeDeep } from '../dist/components/Badge.js';
 import { Input as InputDeep } from '../dist/components/Input.js';
 import { Textarea as TextareaDeep } from '../dist/components/Textarea.js';
 import { Spinner as SpinnerDeep } from '../dist/components/Spinner.js';
+import { Progress as ProgressDeep } from '../dist/components/Progress.js';
 import { Separator as SeparatorDeep } from '../dist/components/Separator.js';
 import { ScrollArea as ScrollAreaDeep } from '../dist/components/ScrollArea.js';
 import { LanguagesIcon as LanguagesIconDeep } from '../dist/icons/LanguagesIcon.js';
@@ -270,6 +274,23 @@ const _iconOnlyCopyButtonProps: CopyButtonProps = {
   manualCopyHint: 'Select it and copy it with Ctrl+C.',
   'aria-label': 'Copy the code',
 };
+// A status the person must be told about carries its words: `statusText` is
+// required for stalled, failed and complete, optional while progressing.
+const _progressProps: ProgressProps = {
+  label: 'Uploading panama.html',
+  value: 4.2,
+  max: 11,
+  valueText: '4.2 MB of 11 MB',
+};
+const _failedProgressProps: ProgressProps = {
+  label: 'Uploading panama.html',
+  value: null,
+  status: 'failed',
+  statusText: 'The upload failed.',
+};
+// @ts-expect-error A failed task without the words that announce it.
+const _silentFailureProps: ProgressProps = { label: 'Uploading', value: 3, status: 'failed' };
+const _progressStatus: ProgressStatus = 'stalled';
 const _buttonPropsDeep: ButtonPropsDeep = { intent: 'secondary' };
 
 // Type-level presence guard for the remaining public prop types (referencing
@@ -325,6 +346,11 @@ export const _smoke = [
   textareaVariants,
   Spinner,
   spinnerVariants,
+  Progress,
+  _progressProps,
+  _failedProgressProps,
+  _silentFailureProps,
+  _progressStatus,
   Separator,
   ScrollArea,
   LanguagesIcon,
@@ -390,6 +416,7 @@ export const _smoke = [
   InputDeep,
   TextareaDeep,
   SpinnerDeep,
+  ProgressDeep,
   SeparatorDeep,
   ScrollAreaDeep,
   _scrollAreaProps,

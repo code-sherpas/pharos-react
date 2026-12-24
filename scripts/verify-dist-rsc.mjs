@@ -37,6 +37,7 @@ const CLIENT = [
   'Dialog',
   'DropdownMenu',
   'Popover',
+  'Progress',
   'RadioGroup',
   'ScrollArea',
   'Select',

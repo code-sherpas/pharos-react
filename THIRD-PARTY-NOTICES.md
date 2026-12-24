@@ -15,6 +15,7 @@ inline into these files of the published `dist/`:
 - `components/Alert.js` — `circle-check`, `info`, `triangle-alert`, `circle-alert`
 - `components/Breadcrumb.js` — `chevron-right`
 - `components/CopyButton.js` — `copy`, `check`
+- `components/Progress.js` — `triangle-alert`, `circle-alert`, `circle-check`
 
 `chevron-down`, `chevron-right`, `check`, `copy`, `minus`, `info` and `x`, and `circle-alert` and
 `triangle-alert` (Feather's `alert-circle` and `alert-triangle`), are among the

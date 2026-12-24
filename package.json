@@ -90,6 +90,10 @@
       "types": "./dist/components/Popover.d.ts",
       "import": "./dist/components/Popover.js"
     },
+    "./Progress": {
+      "types": "./dist/components/Progress.d.ts",
+      "import": "./dist/components/Progress.js"
+    },
     "./RadioGroup": {
       "types": "./dist/components/RadioGroup.d.ts",
       "import": "./dist/components/RadioGroup.js"
