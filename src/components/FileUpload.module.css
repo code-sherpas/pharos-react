@@ -1,0 +1,183 @@
+/* FileUpload.module.css
+ *
+ * Per-component CSS Modules definition (Decision D9). A field: the label, the
+ * description of what is accepted, the zone, and the error under it.
+ *
+ * The zone's dashed border is what says a file can be dropped there, the way
+ * Carbon, Polaris, Spectrum and GOV.UK draw it; it takes the controls'
+ * neutral-500 (3:1 or more on the card, WCAG 1.4.11). Dragging a file over it
+ * turns the border solid primary-600 on a primary-50 fill; an error turns it
+ * red, besides the message and its icon, so neither rests on colour alone.
+ * Logical properties only.
+ */
+
+.fileUpload {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pharos-spacing-1-5);
+  inline-size: 100%;
+  min-inline-size: 0;
+
+  font-family: var(--pharos-font-family-sans);
+  font-size: var(--pharos-font-size-sm);
+  line-height: 1.43; /* 14 / 20, D3 */
+  color: var(--pharos-color-neutral-900);
+}
+
+.label {
+  font-weight: var(--pharos-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  color: var(--pharos-color-neutral-600);
+  overflow-wrap: anywhere;
+}
+
+.zone {
+  box-sizing: border-box;
+  margin-block-start: var(--pharos-spacing-1);
+  padding: var(--pharos-spacing-6) var(--pharos-spacing-4);
+  border: 2px dashed var(--pharos-color-neutral-500);
+  border-radius: var(--pharos-radius-xl);
+  background-color: var(--pharos-color-surface-card);
+  transition-property: border-color, background-color;
+  transition-duration: var(--pharos-duration-fast);
+  transition-timing-function: var(--pharos-easing-out);
+}
+
+.fileUpload[data-pharos-dragging] .zone {
+  border-style: solid;
+  border-color: var(--pharos-color-primary-600);
+  background-color: var(--pharos-color-primary-50);
+}
+
+.fileUpload[data-pharos-invalid] .zone {
+  border-color: var(--pharos-color-semantic-error-fg);
+}
+
+.fileUpload[data-pharos-disabled] .zone {
+  border-color: var(--pharos-color-neutral-300);
+  background-color: var(--pharos-color-paper-200);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone {
+    transition: none;
+  }
+}
+
+/* No file yet: the icon, the button and the hint, centred. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pharos-spacing-2);
+  text-align: center;
+}
+
+.zoneIcon {
+  inline-size: var(--pharos-spacing-6);
+  block-size: var(--pharos-spacing-6);
+  color: var(--pharos-color-neutral-600);
+}
+
+.dropHint {
+  color: var(--pharos-color-neutral-600);
+}
+
+/* Only where a pointer can drag a file: a phone has nothing to drop. */
+@media not (any-pointer: fine) {
+  .dropHint {
+    display: none;
+  }
+}
+
+/* A file chosen: its icon, name and size, then the two buttons; on a narrow
+ * screen the buttons wrap under the name. */
+.fileUpload[data-pharos-state='chosen'] .zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pharos-spacing-3) var(--pharos-spacing-4);
+  padding: var(--pharos-spacing-4);
+}
+
+.file {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: flex-start;
+  gap: var(--pharos-spacing-3);
+  min-inline-size: 0;
+}
+
+.fileIcon {
+  flex-shrink: 0;
+  inline-size: var(--pharos-spacing-5);
+  block-size: var(--pharos-spacing-5);
+  color: var(--pharos-color-neutral-600);
+}
+
+.fileText {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.fileName {
+  font-weight: var(--pharos-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.fileSize {
+  font-variant-numeric: tabular-nums;
+  color: var(--pharos-color-neutral-600);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pharos-spacing-2);
+}
+
+/* Always in the page and in the accessibility tree, so a message added
+ * later is announced; empty, it takes no room. */
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pharos-spacing-2);
+  color: var(--pharos-color-semantic-error-fg);
+  overflow-wrap: anywhere;
+}
+
+.error:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.errorIcon {
+  flex-shrink: 0;
+  inline-size: var(--pharos-spacing-5);
+  block-size: var(--pharos-spacing-5);
+}
+
+/* The native field is the picker's and the form's, never focused: the
+ * button opens it. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+}

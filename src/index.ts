@@ -18,6 +18,8 @@ export { Textarea, textareaVariants } from './components/Textarea';
 export type { TextareaProps } from './components/Textarea';
 export { Spinner, spinnerVariants } from './components/Spinner';
 export type { SpinnerProps } from './components/Spinner';
+export { FileUpload } from './components/FileUpload';
+export type { FileUploadProps, FileRejection } from './components/FileUpload';
 export { Separator } from './components/Separator';
 export type { SeparatorProps } from './components/Separator';
 export { ScrollArea } from './components/ScrollArea';
