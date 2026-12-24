@@ -243,6 +243,38 @@ export const Disabled: Story = {
   },
 };
 
+/**
+ * In a form, `name` sends the chosen file with it, as a native file field
+ * would; a file turned away afterwards leaves the earlier one in place.
+ */
+export const InAForm: Story = {
+  render: function InAFormStory() {
+    return (
+      <form aria-label="New presentation">
+        <Uploader name="presentation" />
+      </form>
+    );
+  },
+  parameters: { visual: { disable: true } },
+  play: async function sentWithTheForm({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const form = canvas.getByRole('form', { name: 'New presentation' }) as HTMLFormElement;
+    const zone = canvasElement.querySelector('[data-pharos-slot="file-upload-zone"]') as Element;
+    dropFiles(zone, [aFile('panama.html', 11 * MB)]);
+    await expect(await canvas.findByText('panama.html')).toBeVisible();
+    await waitFor(function sent() {
+      return expect((new FormData(form).get('presentation') as File | null)?.name).toBe(
+        'panama.html',
+      );
+    });
+    dropFiles(zone, [aFile('huge.html', 140 * MB)]);
+    await waitFor(function explained() {
+      return expect(canvas.getByRole('alert')).toHaveTextContent('huge.html is 140 MB');
+    });
+    await expect((new FormData(form).get('presentation') as File | null)?.name).toBe('panama.html');
+  },
+};
+
 /** Long names and messages wrap inside the column; nothing scrolls sideways at 320 px. */
 export const LongTexts: Story = {
   render: function LongTextsStory() {

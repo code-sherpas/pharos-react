@@ -85,6 +85,28 @@ test.describe('File upload', () => {
     await expect(field.getByRole('button', { name: 'Choose an image' })).toBeFocused();
   });
 
+  // Firefox does not open the picker again from a native field that already
+  // opened it, every time: about one choice in four after the first, and more
+  // when the person waits. FileUpload gives each choice a new field.
+  test('opens the picker every time it is asked, choice after choice', async ({ page }) => {
+    const field = await openLogo(page);
+    for (let choice = 0; choice < 6; choice += 1) {
+      const tooLarge = choice % 2 === 0;
+      const name = `logo-${choice}.png`;
+      await chooseInThePicker(
+        page,
+        field.getByRole('button', { name: 'Choose an image' }),
+        aPng(name, tooLarge ? 3_400_000 : 48_000),
+      );
+      if (tooLarge) {
+        await expect(field.getByRole('alert')).toContainText(name);
+        continue;
+      }
+      await expect(field.getByText(name, { exact: true })).toBeVisible();
+      await field.getByRole('button', { name: 'Remove' }).click();
+    }
+  });
+
   test('opens the picker from the keyboard', async ({ page }) => {
     const field = await openLogo(page);
     await chooseInThePicker(
