@@ -142,6 +142,9 @@ export function FileUpload({
   const [uncontrolledFile, setUncontrolledFile] = useState<File | null>(defaultFile);
   const file = controlledFile === undefined ? uncontrolledFile : controlledFile;
   const [dragging, setDragging] = useState(false);
+  // Each choice in the picker gets a new native field: Firefox does not open
+  // the picker again from a field that already opened it, every time.
+  const [fieldKey, setFieldKey] = useState(0);
   const dragDepth = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -161,7 +164,7 @@ export function FileUpload({
       if (!input.current || name === undefined) return;
       putInTheField(input.current, file);
     },
-    [file, name],
+    [file, name, fieldKey],
   );
 
   useEffect(
@@ -191,8 +194,8 @@ export function FileUpload({
         setFile(accepted);
       },
       function rejected(rejection) {
-        // The field goes back to the file chosen before, if any.
-        if (input.current) putInTheField(input.current, name === undefined ? null : file);
+        // The new native field gets the file chosen before, if any, from
+        // `keepTheFormFieldInStep`.
         onFileReject?.(rejection);
       },
     );
@@ -211,9 +214,11 @@ export function FileUpload({
   function chosenInThePicker(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     if (files.length === 0) return;
-    // Emptied, so choosing the same file again is a change; a form gets the
-    // accepted file back from `keepTheFormFieldInStep`.
-    if (name === undefined) event.currentTarget.value = '';
+    // A new field takes its place, empty, so choosing the same file again is
+    // a change; a form gets the accepted file in it from `keepTheFormFieldInStep`.
+    setFieldKey(function nextField(key) {
+      return key + 1;
+    });
     receive(files);
   }
 
@@ -339,6 +344,7 @@ export function FileUpload({
         )}
       </div>
       <input
+        key={fieldKey}
         ref={input}
         type="file"
         name={name}
