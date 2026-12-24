@@ -582,7 +582,8 @@ engine has its own references, never compared with another engine's.
   a mode guards how the component looks when it honours the preference —
   declared today by Spinner Default, Sheet Right and ScrollArea Default,
   whose reduced-motion captures equal their base ones until that look
-  changes.
+  changes, and by Progress Statuses, whose bar of unknown value stands still
+  and striped there instead of travelling.
   `safeArea: { top, right, bottom, left }` captures with
   `env(safe-area-inset-*)` reporting those pixels — the areas an iPhone's
   island and home bar take from an app that fills the screen — through
